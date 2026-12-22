@@ -16,6 +16,7 @@ import { art } from "./artwork";
 import { Sprite } from "./components/marks";
 import { ProviderError, type Provider, type Snapshot } from "./provider";
 import { describe, refreshAll } from "./refresh";
+import { connectNexon } from "./server/auth";
 import { go, ROUTES, useRoute } from "./route";
 
 const SELECTED = "memoa.selected";
@@ -140,7 +141,15 @@ export function App({ provider, initial, onSignedOut }: Props) {
       {source === null ? (
         <main className="entry">
           <h2>넥슨 계정 연결</h2>
-          <ConnectForm onConnected={apply} onExpired={onSignedOut} />
+          <ConnectForm
+            action="확인하고 연결"
+            onExpired={onSignedOut}
+            connect={async (key, replace) => {
+              const { outcome, dashboard } = await connectNexon(key, replace);
+              apply(dashboard);
+              return outcome;
+            }}
+          />
         </main>
       ) : route === "board" && heroes.length > 0 ? (
         <BossBoard heroes={heroes} weeks={weeks} now={now} onOpen={open} />

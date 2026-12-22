@@ -1,4 +1,4 @@
-import type { ConnectResult, Dashboard, Device, DeviceCode, RefreshResult } from "@memoa/contracts";
+import type { ConnectOutcome, ConnectResult, Dashboard, Device, DeviceCode, RefreshResult } from "@memoa/contracts";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { createApp } from "../src/app";
 import { cleanCode, newCode, OWNER, sha256 } from "../src/code";
@@ -274,4 +274,74 @@ test("모의 계정에는 실제 키를 넣을 수 없고 로그인하지 않으
   expect((await send(mock, "DELETE", "/connection", { records: true })).status).toBe(403);
   expect((await send("", "POST", "/connection", { key: KEY_A })).status).toBe(401);
   expect(keys).toEqual([]);
+});
+
+const enter = (key: string) => send("", "POST", "/auth/key", { key });
+const outcomeOf = async (response: Response) => (await response.json()) as ConnectOutcome;
+
+test("넥슨 키만으로 처음 들어오고 코드 없이 기기를 등록한 뒤 패스키로 들어온다", async () => {
+  const entered = await enter(KEY_A);
+  expect(await outcomeOf(entered.clone())).toEqual({ status: "connected" });
+  const cookie = cookieOf(entered);
+  const { heroes, connected } = await read<Dashboard>(send(cookie, "GET", "/dashboard"));
+  expect([heroes.length > 0, connected]).toEqual([true, true]);
+
+  const pc = await createAuthenticator(ORIGIN);
+  const options = await read<Parameters<Authenticator["create"]>[0]>(send(cookie, "POST", "/auth/register/options", {}));
+  expect((await send(cookie, "POST", "/auth/register", { response: await pc.create(options), name: "내 PC" })).status).toBe(204);
+  // 등록하면 새 세션으로 바뀌고 이전 세션은 끊긴다
+  expect(await status(cookie)).toBe(401);
+  expect((await read<Dashboard>(send(cookieOf(await login(pc)), "GET", "/dashboard"))).heroes).toEqual(heroes);
+});
+
+test("주인이 정해진 뒤에는 같은 넥슨 계정의 키만 받는다", async () => {
+  const cookie = cookieOf(await enter(KEY_A));
+  const { heroes } = await read<Dashboard>(send(cookie, "GET", "/dashboard"));
+  await send(cookie, "PUT", "/tracked", { ids: [heroes[0]!.id] });
+  const stranger = await enter(KEY_B);
+  expect(await outcomeOf(stranger.clone())).toEqual({ status: "not_owner" });
+  expect(stranger.headers.get("set-cookie")).toBeNull();
+  // 재발급한 키로 모든 기기를 잃은 뒤에도 같은 기록에 돌아온다
+  const back = await enter(KEY_A2);
+  expect((await read<Dashboard>(send(cookieOf(back), "GET", "/dashboard"))).tracked).toEqual([heroes[0]!.id]);
+  // 키만 지운 뒤에도 명단으로 대조한다
+  await send(cookieOf(back), "DELETE", "/connection", { records: false });
+  expect(await outcomeOf(await enter(KEY_B))).toEqual({ status: "not_owner" });
+  expect(await outcomeOf(await enter(KEY_A))).toEqual({ status: "connected" });
+});
+
+test("기록을 모두 지웠으면 등록한 기기로만 들어온다", async () => {
+  const pc = await createAuthenticator(ORIGIN);
+  const cookie = await owner(pc);
+  await send(cookie, "DELETE", "/connection", { records: true });
+  expect(await outcomeOf(await enter(KEY_B))).toEqual({ status: "not_owner" });
+  expect((await login(pc)).status).toBe(204);
+});
+
+test("거부된 키와 캐릭터가 없는 계정은 들어오지 못하고 주인도 되지 못한다", async () => {
+  reply = () => Response.json({ error: { name: "OPENAPI00005" } }, { status: 400 });
+  expect(await outcomeOf(await enter(KEY_B))).toMatchObject({ status: "failed", code: "credential" });
+  reply = () => Response.json({ account_list: [] });
+  expect(await outcomeOf(await enter(KEY_B))).toEqual({ status: "no_characters" });
+  reply = null;
+  expect(await outcomeOf(await enter(KEY_A))).toEqual({ status: "connected" });
+  expect((await enter("짧음")).status).toBe(400);
+});
+
+test("로그인 전 키 확인은 10분에 10번까지만 넥슨에 묻는다", async () => {
+  await enter(KEY_A);
+  now += 1000;
+  for (let i = 1; i < 10; i++) await enter(KEY_B);
+  keys = [];
+  expect(await outcomeOf(await enter(KEY_A))).toEqual({ status: "failed", code: "waiting", retryAt: now - 1000 + 10 * MINUTE });
+  expect(keys).toEqual([]);
+  now += 10 * MINUTE;
+  expect(await outcomeOf(await enter(KEY_A))).toEqual({ status: "connected" });
+});
+
+test("다른 곳을 모두 로그아웃하고, 로그인 없이 코드도 없으면 등록할 수 없다", async () => {
+  const [lost, mine] = [cookieOf(await enter(KEY_A)), cookieOf(await enter(KEY_A))];
+  expect((await send(mine, "DELETE", "/sessions")).status).toBe(204);
+  expect([await status(lost), await status(mine)]).toEqual([401, 200]);
+  expect((await send("", "POST", "/auth/register/options", {})).status).toBe(401);
 });

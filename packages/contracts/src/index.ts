@@ -64,6 +64,10 @@ export type ConnectOutcome =
   | { status: "connected" }
   /** 기존 기록과 겹치는 캐릭터가 없다. replace로 다시 요청하면 이전 기록을 지우고 바꾼다 */
   | { status: "different_account" }
+  /** 보유 캐릭터가 없어 어느 계정인지 확인할 수 없다 */
+  | { status: "no_characters" }
+  /** 로그인 전: 이 메모아를 쓰는 계정의 키가 아니다 */
+  | { status: "not_owner" }
   | { status: "failed"; code: FailureCode; retryAt: number | null };
 
 export interface ConnectResult {
@@ -88,7 +92,7 @@ export interface Device {
 }
 
 export interface EntryStatus {
-  /** 등록된 기기가 하나라도 있는지. 없으면 등록부터 안내한다 */
+  /** 등록된 기기가 하나라도 있는지. 없으면 넥슨 키 입력부터 안내한다 */
   registered: boolean;
 }
 

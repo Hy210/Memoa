@@ -60,8 +60,6 @@ small { font-size: .8125rem; }
 :is(.entry, .connect) label { display: block; margin-bottom: 10px; font-size: .875rem; color: var(--sub); }
 .connect button { width: 100%; }
 :is(.entry, .connect) input { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 8px 12px; border: 1px solid #56648c; border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; }
-.entry form p { margin: 0 0 14px; font-size: .9375rem; }
-.entry code { padding: 2px 6px; border-radius: 5px; background: var(--bg); color: var(--gold); }
 .entry form small, .connect small { display: block; margin-top: 10px; color: var(--sub); word-break: keep-all; }
 .checked { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 8px; color: var(--sub); }
 
@@ -283,7 +281,11 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4p
 .settings .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .settings .connect { margin-top: 16px; }
 .settings .code { word-break: keep-all; margin: 0 20px 16px; padding: 14px; border-radius: 10px; background: var(--bg); text-align: center; font-size: .9375rem; }
-.settings .code strong { display: block; margin: 6px 0; color: var(--gold); font-size: 1.5rem; letter-spacing: .06em; white-space: nowrap; }
+.settings > .actions { margin: 0; padding: 10px 20px 16px; }
+.qr { display: block; width: 200px; margin: 10px auto; }
+.qr svg { display: block; border-radius: 8px; }
+.settings .code p { margin: 0 0 8px; }
+.settings .code small { display: block; margin-top: 10px; }
 .settings .code small { color: var(--sub); }
 .settings footer { justify-content: space-between; }
 

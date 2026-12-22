@@ -25,9 +25,13 @@
 
 ### 입장 방식 (2026-12-22 사용자 결정, 구현)
 
-- 공개 가입은 없다. `npm run invite`로 만든 일회용 코드(24시간)로 소유자의 첫 기기를 등록하고, 이후 기기는 로그인한 기기에서 만든 코드(10분)로 추가한다. 코드는 해시만 저장하고 새로 만들면 이전 코드는 무효다.
+- 처음에는 넥슨 키를 넣는다. 명단 조회에 성공하면 그 계정이 주인이 되어 바로 들어오고, 이어서 지금 기기의 패스키 등록 창이 뜬다. 등록을 취소해도 들어온다.
+- 주인이 정해진 뒤에는 저장된 명단과 같은 캐릭터가 있는 키, 즉 같은 넥슨 계정의 키만 받는다. 재발급한 키도 된다. 기기를 모두 잃으면 키를 다시 넣어 같은 기록에 돌아온다.
+- 넥슨 키를 가진 사람은 들어올 수 있으므로 키가 유출되면 넥슨에서 폐기하고 ‘다른 곳 모두 로그아웃’을 누른다. 로그인 전 키 확인은 전체 10분에 10번으로 제한한다.
+- 휴대폰은 설정에서 만든 QR이나 링크(10분, 한 번)로 추가한다. 코드는 주소의 # 뒤에 있어 서버 로그에 남지 않고 DB에는 해시만 저장한다. 기록까지 모두 지웠으면 대조할 명단이 없어 등록한 기기로만 들어온다.
+- `npm run invite`는 키로도 기기로도 들어올 수 없을 때의 비상용이다.
 - 로그인은 휴대폰과 PC 모두 패스키다. 휴대폰은 지문·얼굴·화면 잠금, Windows는 Windows Hello로 잠금을 푼다. D1에는 공개키, 기기 이름, 등록일, 마지막 로그인만 둔다. 지문과 PIN은 서버에 오지 않는다.
-- 세션은 로그인부터 30일이다. 기기를 지우면 그 기기의 세션도 지워진다. 마지막 기기는 지울 수 없고, 모두 잃으면 초대 코드를 다시 만들어 같은 기록에 들어온다.
+- 세션은 로그인부터 30일이다. 기기를 지우면 그 기기의 세션도 지워진다. 마지막 기기는 지울 수 없다.
 - 패스키 요청 값은 5분 동안 한 번만 쓸 수 있고 검증 전에 지운다. 출처, 도메인, 본인 확인 여부를 서버에서 검증한다.
 - 모의 계정 입구는 `localhost`에서만 열리고 기기를 등록할 수 없다.
 
@@ -65,9 +69,12 @@
 | PATCH /api/revenue/party | 주차·캐릭터·보스별 인원 변경 | 없음 |
 | POST /api/refresh/plan | 만료된 항목 목록을 받고 전체 새로고침 2분 대기를 시작 | 없음 |
 | POST /api/refresh | 명단, 이벤트, 캐릭터 한 명 중 하나를 조회 | 만료됐을 때 최대 한 번 |
-| POST /api/auth/register/options, /api/auth/register | 등록 코드 확인, 패스키 등록과 로그인 | 만료된 명단만 |
-| POST /api/auth/login/options, /api/auth/login | 패스키 로그인 | 만료된 명단만 |
-| GET /api/devices, POST /api/devices/code, DELETE /api/devices/:id | 기기 목록, 추가 코드, 삭제 | 없음 |
+| GET /api/auth/status | 등록된 기기가 있는지 | 없음 |
+| POST /api/auth/key | 넥슨 키로 들어오기 | 명단 한 번 |
+| POST /api/auth/register/options, /api/auth/register | 로그인 상태나 등록 링크로 패스키 등록 | 없음 |
+| POST /api/auth/login/options, /api/auth/login | 패스키 로그인 | 없음 |
+| GET /api/devices, POST /api/devices/code, DELETE /api/devices/:id | 기기 목록, 추가 링크, 삭제 | 없음 |
+| DELETE /api/sessions | 다른 곳 모두 로그아웃 | 없음 |
 | POST /api/mock/session | localhost 전용 모의 계정 입구 | 만료된 명단만 |
 | POST /api/connection, DELETE /api/connection | 키 검증 및 연결, 해제 | 연결할 때 명단 한 번 |
 | DELETE /api/session | 현재 기기 로그아웃 | 없음 |

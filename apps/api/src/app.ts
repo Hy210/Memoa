@@ -1,14 +1,15 @@
-import { MOCK_ACCOUNTS, type ConnectResult, type ErrorBody, type Device, type DeviceCode, type EntryStatus, type ErrorCode, type MockAccount, type RefreshResult, type RefreshTarget } from "@memoa/contracts";
+import { MOCK_ACCOUNTS, type ConnectOutcome, type ConnectResult, type ErrorBody, type Device, type DeviceCode, type EntryStatus, type ErrorCode, type MockAccount, type RefreshResult, type RefreshTarget } from "@memoa/contracts";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { connect, disconnect, looksLikeKey } from "./connection";
+import { OWNER } from "./code";
+import { connect, disconnect, enterWithKey, looksLikeKey } from "./connection";
 import { readDashboard, saveParty, saveTracked } from "./dashboard";
 import type { Bindings, Connection, Runtime, Session } from "./env";
 import { deviceCode, hasDevice, listDevices, login, loginOptions, NAME_LIMIT, register, registrationOptions, removeDevice } from "./passkey";
 import { planAll, refresh } from "./refresh";
-import { closeSession, connectMock, COOKIE, openSession, SESSION_SECONDS, sessionOf } from "./session";
+import { closeOthers, closeSession, connectMock, COOKIE, MOCK_PREFIX, openSession, SESSION_SECONDS, sessionOf } from "./session";
 
 type Env = { Bindings: Bindings; Variables: { session: Session; connection: Connection } };
 
@@ -18,6 +19,11 @@ const fail = (c: Context, code: ErrorCode) => c.json<ErrorBody>({ code }, STATUS
 async function body(c: Context): Promise<Record<string, unknown>> {
   const value: unknown = await c.req.json().catch(() => null);
   return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+function keyOf({ key }: Record<string, unknown>): string | null {
+  const trimmed = typeof key === "string" ? key.trim() : key;
+  return looksLikeKey(trimmed) ? trimmed : null;
 }
 
 function targetOf({ kind, id }: Record<string, unknown>): RefreshTarget | null {
@@ -52,7 +58,14 @@ export function createApp(runtime: Runtime) {
   app.get("/auth/status", async (c) => c.json<EntryStatus>({ registered: await hasDevice(c.env.DB) }));
 
   app.post("/auth/register/options", async (c) => {
-    const { code } = await body(c);
+    // 이미 들어와 있으면 코드 없이 지금 기기를 등록한다
+    let { code } = await body(c);
+    if (code === undefined) {
+      const session = await sessionOf(c.env.DB, getCookie(c, COOKIE), runtime.now());
+      if (!session) return fail(c, "unauthorized");
+      if (session.mock) return fail(c, "forbidden");
+      ({ code } = await deviceCode(c.env.DB, session.user, runtime.now()));
+    }
     if (typeof code !== "string") return fail(c, "bad_request");
     const options = await registrationOptions(c.env.DB, new URL(c.req.url), code, runtime.now());
     return options ? c.json(options) : fail(c, "invalid_code");
@@ -74,12 +87,21 @@ export function createApp(runtime: Runtime) {
     return known ? enter(c, known.user, known.device) : fail(c, "passkey");
   });
 
+  app.post("/auth/key", async (c) => {
+    if (!c.env.KEY_SECRET) return fail(c, "unavailable");
+    const key = keyOf(await body(c));
+    if (!key) return fail(c, "bad_request");
+    const outcome = await enterWithKey(c.env.DB, runtime, c.env.KEY_SECRET, key);
+    if (outcome.status === "connected") await enter(c, OWNER, null);
+    return c.json<ConnectOutcome>(outcome);
+  });
+
   /** 내 PC에서 연 모의 서버에만 있는 입구 */
   app.post("/mock/session", async (c) => {
     if (!["localhost", "127.0.0.1"].includes(new URL(c.req.url).hostname)) return fail(c, "not_found");
     const { account } = await body(c);
     if (!MOCK_ACCOUNTS.includes(account as MockAccount)) return fail(c, "bad_request");
-    const user = `mock-${account}`;
+    const user = MOCK_PREFIX + account;
     const connection = await connectMock(c.env.DB, user, account as MockAccount);
     await refresh(c.env.DB, connection, { kind: "roster" }, runtime, undefined);
     return enter(c, user, null);
@@ -108,24 +130,30 @@ export function createApp(runtime: Runtime) {
 
   app.post("/devices/code", async (c) => {
     // 모의 계정으로 들어온 세션은 기기를 등록할 수 없다
-    if (!c.var.session.device) return fail(c, "forbidden");
+    if (c.var.session.mock) return fail(c, "forbidden");
     return c.json<DeviceCode>(await deviceCode(c.env.DB, c.var.session.user, runtime.now()));
   });
 
   app.delete("/devices/:id", async (c) =>
     (await removeDevice(c.env.DB, c.var.session.user, c.req.param("id"))) ? c.body(null, 204) : fail(c, "not_found"));
 
+  /** 지금 기기를 뺀 모든 곳에서 로그아웃한다 */
+  app.delete("/sessions", async (c) => {
+    await closeOthers(c.env.DB, c.var.session.user, getCookie(c, COOKIE)!);
+    return c.body(null, 204);
+  });
+
   app.get("/dashboard", async (c) => c.json(await dashboard(c)));
 
   app.post("/connection", async (c) => {
-    const { user, device, connection } = c.var.session;
+    const { user, mock, connection } = c.var.session;
     // 모의 계정에는 실제 키를 넣을 수 없다
-    if (!device || connection?.mock) return fail(c, "forbidden");
+    if (mock) return fail(c, "forbidden");
     if (!c.env.KEY_SECRET) return fail(c, "unavailable");
-    const { key, replace } = await body(c);
-    const trimmed = typeof key === "string" ? key.trim() : key;
-    if (!looksLikeKey(trimmed)) return fail(c, "bad_request");
-    const outcome = await connect(c.env.DB, runtime, c.env.KEY_SECRET, user, connection, trimmed, replace === true);
+    const input = await body(c);
+    const key = keyOf(input);
+    if (!key) return fail(c, "bad_request");
+    const outcome = await connect(c.env.DB, runtime, c.env.KEY_SECRET, user, connection, key, input["replace"] === true);
     return c.json<ConnectResult>({ outcome, dashboard: await dashboard(c, true) });
   });
 

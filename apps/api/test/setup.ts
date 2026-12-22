@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { getPlatformProxy } from "wrangler";
 import type { Bindings } from "../src/env";
 
-const TABLES = ["party", "income", "calls", "cache", "heroes", "sessions", "challenges", "invites", "credentials", "connections", "users"];
+const TABLES = ["attempts", "party", "income", "calls", "cache", "heroes", "sessions", "challenges", "invites", "credentials", "connections", "users"];
 
 /** 실행할 때와 같은 설정의 로컬 D1을 메모리에만 만들고 모든 마이그레이션을 적용한다. */
 export async function openDatabase() {

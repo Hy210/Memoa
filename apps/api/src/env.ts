@@ -25,7 +25,8 @@ export interface Connection {
 
 export interface Session {
   user: string;
-  /** 이 세션을 연 패스키. 모의 계정이면 null */
+  mock: boolean;
+  /** 이 세션을 연 패스키. 모의 계정이거나 넥슨 키로 들어왔으면 null */
   device: string | null;
   /** 아직 넥슨을 연결하지 않았으면 null */
   connection: Connection | null;

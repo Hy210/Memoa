@@ -1,17 +1,19 @@
-import type { Dashboard } from "@memoa/contracts";
+import type { ConnectOutcome } from "@memoa/contracts";
 import { useState } from "react";
 import { ProviderError } from "../provider";
 import { describe } from "../refresh";
-import { connectNexon, explain } from "../server/auth";
+import { explain } from "../server/auth";
 
 interface Props {
-  onConnected(dashboard: Dashboard): void;
-  /** 세션이 끝났을 때 */
-  onExpired(): void;
+  /** 버튼에 쓸 말 */
+  action: string;
+  /** 키를 서버로 보낸다. replace는 다른 계정으로 바꾸겠다고 확인했을 때만 true */
+  connect(key: string, replace: boolean): Promise<ConnectOutcome>;
+  onExpired?: () => void;
 }
 
-/** 키는 이 입력칸에만 있다가 서버로 한 번 보내고 지운다. 브라우저에 저장하지 않는다. */
-export function ConnectForm({ onConnected, onExpired }: Props) {
+/** 키는 이 입력칸에만 있다가 서버로 한 번 보낸다. 브라우저에 저장하지 않는다. */
+export function ConnectForm({ action, connect, onExpired }: Props) {
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -21,17 +23,17 @@ export function ConnectForm({ onConnected, onExpired }: Props) {
     setBusy(true);
     setMessage("");
     try {
-      const { outcome, dashboard } = await connectNexon(key, different);
-      if (outcome.status === "connected") {
-        setKey("");
-        return onConnected(dashboard);
-      }
+      const outcome = await connect(key, different);
+      if (outcome.status === "connected") return;
       if (outcome.status === "different_account") {
         setDifferent(true);
         setMessage("지금 기록과 겹치는 캐릭터가 없는 다른 계정의 키입니다. 계속하면 이전 계정의 기록을 모두 지웁니다.");
-      } else setMessage(describe({ ...outcome, stop: true }));
+      } else if (outcome.status === "not_owner") setMessage("이 메모아에 연결된 넥슨 계정의 키가 아닙니다.");
+      else if (outcome.status === "no_characters") setMessage("이 계정에는 메이플스토리 캐릭터가 없습니다.");
+      else if (outcome.code === "waiting") setMessage(`키를 여러 번 확인했습니다. 잠시 뒤 다시 시도하세요.`);
+      else setMessage(describe({ ...outcome, stop: true }));
     } catch (error) {
-      if (error instanceof ProviderError && error.code === "unauthorized") return onExpired();
+      if (onExpired && error instanceof ProviderError && error.code === "unauthorized") return onExpired();
       setMessage(explain(error));
     }
     setBusy(false);
@@ -47,7 +49,7 @@ export function ConnectForm({ onConnected, onExpired }: Props) {
       </label>
       <p role="status" className="unknown">{message}</p>
       <button type="submit" className="primary" disabled={busy}>
-        {busy ? "확인하는 중" : different ? "이전 기록을 지우고 연결" : "확인하고 연결"}
+        {busy ? "확인하는 중" : different ? "이전 기록을 지우고 연결" : action}
       </button>
       <small>
         <a href="https://openapi.nexon.com/" target="_blank" rel="noreferrer">넥슨 Open API</a>에서 본인 계정으로 발급한 키를 넣으세요.
