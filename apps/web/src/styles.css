@@ -195,6 +195,29 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4p
 .cell.none { color: var(--sub); }
 .guild-rows .old .cell { opacity: .5; }
 
+/* 결정 수익 */
+.week, .sales select { min-height: 44px; padding: 6px 10px; border: 1px solid #56648c; border-radius: 8px; background: var(--bg); color: inherit; font: inherit; font-size: .9375rem; }
+.week { margin-left: auto; min-width: 264px; }
+.income-total { display: flex; align-items: center; gap: 14px; padding: 16px 20px; border-radius: 12px; background: var(--panel); }
+.income-total output { display: block; color: var(--gold); font-size: 1.75rem; font-weight: 700; line-height: 1.3; letter-spacing: -.02em; }
+.income-total p small { margin-left: 6px; color: var(--sub); }
+.income-total + .note { margin: 6px 4px 10px; }
+.incomes { display: grid; gap: 8px; }
+.incomes details { padding: 0 14px; border-radius: 12px; background: var(--panel); }
+.incomes details[open] { padding-bottom: 12px; }
+.incomes summary { display: flex; align-items: center; gap: 10px; min-height: 58px; cursor: pointer; }
+.incomes summary::before { content: ""; flex: none; width: 8px; height: 8px; margin: 0 4px; border: solid var(--sub); border-width: 0 2px 2px 0; rotate: -45deg; }
+.incomes [open] summary::before { rotate: 45deg; }
+.incomes summary:hover strong { color: var(--warm); }
+.incomes summary b { flex: none; color: var(--mint); }
+.incomes summary .none { color: var(--sub); font-weight: 500; font-size: .9375rem; }
+.sales { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr)); gap: 6px; }
+.sales li { display: grid; grid-template-columns: 32px minmax(0, 1fr) 72px 128px; align-items: center; gap: 10px; min-height: 56px; padding: 5px 12px 5px 8px; border-radius: 8px; background: var(--raised); }
+.sale-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.share { text-align: right; font-size: .9375rem; }
+.share small { display: block; color: var(--sub); font-size: .75rem; }
+.incomes .small { margin-top: 10px; min-height: 44px; }
+
 /* 캐릭터 관리 */
 .manager { width: min(840px, 100vw - 32px); height: min(720px, 100dvh - 32px); max-width: none; max-height: none; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--text); }
 .manager::backdrop { background: #080a11b8; }
@@ -227,7 +250,7 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4p
 @media (max-width: 959px) {
   .topbar small { display: none; }
   .pages { margin-left: 8px; }
-  .pages a { padding: 0 8px; }
+  .pages a { flex-direction: column; justify-content: center; gap: 0; padding: 4px 8px; font-size: .8125rem; }
   .demo { flex-direction: column; align-items: flex-end; gap: 2px; }
   .guild-cards li { gap: 8px; padding: 10px; }
   .guild-cards .picture { width: 104px; }
@@ -245,12 +268,19 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4p
   .demo { flex-direction: row; align-items: center; gap: 10px; }
   body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   .pages { position: fixed; z-index: 5; inset: auto 0 0; gap: 0; margin: 0; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--line); background: var(--panel); }
-  .pages a { flex: 1; justify-content: center; min-height: 60px; border: solid transparent; border-width: 3px 0 0; font-size: .9375rem; }
+  .pages a { flex: 1; min-height: 60px; padding: 2px 4px 4px; border: solid transparent; border-width: 3px 0 0; }
   .board { padding: 12px 14px; }
   .board-head p { order: 1; width: 100%; }
   .strip { padding: 4px 12px 10px; }
   .strip-head time { display: none; }
-  .pages a { gap: 5px; padding: 0 4px; font-size: .8125rem; }
+  .board-head .week { flex: 1; min-width: 0; }
+  .income-total { padding: 14px; }
+  .income-total output { font-size: 1.375rem; }
+  .income-total p small { display: block; margin: 0; }
+  .incomes details { padding: 0 12px; }
+  .sales li { grid-template-columns: 32px minmax(0, 1fr) 68px 112px; gap: 8px; padding-right: 10px; }
+  .sale-name { flex-direction: column; align-items: flex-start; gap: 0; font-size: .875rem; }
+  .share { font-size: .8125rem; }
   .guild-cards { gap: 6px; }
   .guild-cards li { flex-direction: column; justify-content: flex-end; gap: 6px; padding: 10px 4px; text-align: center; }
   .guild-cards .picture { width: 100%; height: 104px; align-items: end; overflow: hidden; }

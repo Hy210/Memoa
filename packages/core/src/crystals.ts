@@ -76,18 +76,64 @@ export interface Revenue {
   reference: number;
 }
 
+export interface SaleLine extends Sale {
+  boss: string;
+  difficulty: string;
+  party: number;
+  maxParty: number;
+  reference: boolean;
+  /** 파티 인원으로 나눈 금액. 가격을 모르면 null */
+  share: number | null;
+}
+
+/** 한 캐릭터가 그 주에 완료한 보스별 내역 */
+export function salesOf(ledger: Ledger, week: string, id: string): SaleLine[] {
+  const entry = ledger[week]?.[id];
+  return (entry?.sales ?? []).map(({ name, price }) => {
+    const space = name.indexOf(" ");
+    const party = entry?.party[name] ?? 1;
+    return {
+      name, price, party,
+      boss: name.slice(space + 1),
+      difficulty: name.slice(0, Math.max(space, 0)),
+      maxParty: maxParty(name),
+      reference: isReferencePrice(name),
+      share: price === null ? null : Math.floor(price / party),
+    };
+  });
+}
+
 /** 기록이 없으면 0이 아니라 null */
 export function revenueOf(ledger: Ledger, week: string, id: string): Revenue | null {
-  const entry = ledger[week]?.[id];
-  if (!entry) return null;
+  if (!ledger[week]?.[id]) return null;
   const result: Revenue = { total: 0, unknown: 0, reference: 0 };
-  for (const { name, price } of entry.sales) {
-    if (price === null) {
+  for (const { share, reference } of salesOf(ledger, week, id)) {
+    if (share === null) {
       result.unknown++;
       continue;
     }
-    result.total += Math.floor(price / (entry.party[name] ?? 1));
-    if (isReferencePrice(name)) result.reference++;
+    result.total += share;
+    if (reference) result.reference++;
   }
   return result;
+}
+
+/** 여러 캐릭터의 합계. recorded는 그 주 기록이 있는 캐릭터 수 */
+export function revenueTotal(ledger: Ledger, week: string, ids: readonly string[]): Revenue & { recorded: number } {
+  const result = { total: 0, unknown: 0, reference: 0, recorded: 0 };
+  for (const id of ids) {
+    const revenue = revenueOf(ledger, week, id);
+    if (!revenue) continue;
+    result.total += revenue.total;
+    result.unknown += revenue.unknown;
+    result.reference += revenue.reference;
+    result.recorded++;
+  }
+  return result;
+}
+
+/** 기록이 있는 주차와 이번 주. 최신순 */
+export function weeksOf(ledger: Ledger, now: number): string[] {
+  const current = weekOf(now);
+  return [...new Set([current, ...Object.keys(ledger)])].filter((week) => week <= current).sort().reverse();
 }

@@ -1,8 +1,10 @@
-import { parseEvents, parseHeroes, parseSchedule } from "@memoa/core";
+import { parseEvents, parseHeroes, parseSchedule, recordSales, setParty, type Ledger, type Weekly } from "@memoa/core";
 import type { Provider } from "../provider";
 import demo from "./demo.json";
+import history from "./history.json";
 
 const TRACKED = "memoa.demo.tracked";
+const PARTY = "memoa.demo.party";
 
 function readTracked(): string[] {
   try {
@@ -12,6 +14,31 @@ function readTracked(): string[] {
     // 저장한 적이 없거나 읽을 수 없으면 기본 예시를 쓴다
   }
   return demo.tracked;
+}
+
+type PartyRow = [week: string, id: string, name: string, size: number];
+
+function readParty(): PartyRow[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(PARTY) ?? "");
+    if (Array.isArray(saved)) return saved.filter((row) => Array.isArray(row) && row.length === 4);
+  } catch {
+    // 저장한 적이 없거나 읽을 수 없으면 기본 인원을 쓴다
+  }
+  return [];
+}
+
+function buildLedger(weeks: Record<string, Weekly>): Ledger {
+  let ledger: Ledger = history;
+  for (const [id, weekly] of Object.entries(weeks)) ledger = recordSales(ledger, id, weekly, weekly.fetchedAt);
+  for (const row of readParty()) {
+    try {
+      ledger = setParty(ledger, ...row);
+    } catch {
+      // 인원 제한을 벗어난 저장값은 무시한다
+    }
+  }
+  return ledger;
 }
 
 /**
@@ -25,16 +52,24 @@ export function demoProvider(search: string): Provider {
   return {
     now: () => base + Math.floor(performance.now() - opened),
     saveTracked: (ids) => localStorage.setItem(TRACKED, JSON.stringify(ids)),
-    snapshot: () => ({
-      tracked: readTracked(),
-      heroes: parseHeroes(demo.roster, (id) => id),
-      events: parseEvents(demo.events),
-      weeks: Object.fromEntries(
+    saveParty: (week, id, name, size) => {
+      const others = readParty().filter((row) => row[0] !== week || row[1] !== id || row[2] !== name);
+      localStorage.setItem(PARTY, JSON.stringify([...others, [week, id, name, size]]));
+    },
+    snapshot: () => {
+      const weeks = Object.fromEntries(
         Object.entries(demo.schedules).map(([id, { fetchedAt, response }]) => [
           id,
           { ...parseSchedule(response), fetchedAt: Date.parse(fetchedAt) },
         ]),
-      ),
-    }),
+      );
+      return {
+        tracked: readTracked(),
+        heroes: parseHeroes(demo.roster, (id) => id),
+        events: parseEvents(demo.events),
+        weeks,
+        ledger: buildLedger(weeks),
+      };
+    },
   };
 }

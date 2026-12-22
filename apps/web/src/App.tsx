@@ -1,4 +1,4 @@
-import { accountEpic, formatKst, recordSales, revenueOf, weekOf, weekState, type Ledger } from "@memoa/core";
+import { accountEpic, formatKst, revenueOf, setParty, weekOf, weekState } from "@memoa/core";
 import { useEffect, useMemo, useState } from "react";
 import { BossBoard } from "./components/BossBoard";
 import { GuildBoard } from "./components/GuildBoard";
@@ -6,6 +6,7 @@ import { CharacterManager } from "./components/CharacterManager";
 import { CharacterBanner } from "./components/CharacterBanner";
 import { EpicPanel } from "./components/EpicPanel";
 import { EventPanel } from "./components/EventPanel";
+import { IncomeBoard } from "./components/IncomeBoard";
 import { Roster } from "./components/Roster";
 import { TaskTabs } from "./components/TaskTabs";
 import { art } from "./artwork";
@@ -36,14 +37,7 @@ export function App({ provider }: { provider: Provider }) {
   const [tracked, setTracked] = useState<ReadonlySet<string>>(() => new Set(snapshot.tracked));
   const [managing, setManaging] = useState(false);
   const heroes = snapshot.heroes.filter((h) => tracked.has(h.id));
-  const ledger = useMemo(
-    () =>
-      Object.entries(weeks).reduce<Ledger>(
-        (saved, [id, weekly]) => recordSales(saved, id, weekly, weekly.fetchedAt),
-        {},
-      ),
-    [weeks],
-  );
+  const [ledger, setLedger] = useState(snapshot.ledger);
   const [selected, setSelected] = useState(() => localStorage.getItem(SELECTED));
   const hero = heroes.find((h) => h.id === selected) ?? heroes[0];
 
@@ -61,6 +55,11 @@ export function App({ provider }: { provider: Provider }) {
     provider.saveTracked([...ids]);
     setTracked(ids);
     setManaging(false);
+  }
+
+  function saveParty(week: string, id: string, name: string, size: number) {
+    provider.saveParty(week, id, name, size);
+    setLedger((saved) => setParty(saved, week, id, name, size));
   }
 
   const weekly = hero && weeks[hero.id];
@@ -81,6 +80,8 @@ export function App({ provider }: { provider: Provider }) {
         <BossBoard heroes={heroes} weeks={weeks} now={now} onOpen={open} />
       ) : route === "guild" && heroes.length > 0 ? (
         <GuildBoard heroes={heroes} weeks={weeks} now={now} onOpen={open} />
+      ) : route === "income" && heroes.length > 0 ? (
+        <IncomeBoard heroes={heroes} ledger={ledger} now={now} selected={hero?.id} onOpen={open} onParty={saveParty} />
       ) : (
       <div className="layout">
         <Roster heroes={heroes} weeks={weeks} now={now} selected={hero?.id} onSelect={select} onManage={() => setManaging(true)} />

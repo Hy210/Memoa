@@ -14,3 +14,9 @@ export function formatKst(at: number): string {
   const iso = new Date(at + KST).toISOString();
   return `${iso.slice(5, 7)}.${iso.slice(8, 10)} ${iso.slice(11, 16)}`;
 }
+
+/** 주차 ID를 YYYY.MM.DD ~ MM.DD(수요일)로 표시 */
+export function formatWeek(week: string): string {
+  const last = new Date(Date.parse(week) + 6 * DAY).toISOString();
+  return `${week.replaceAll("-", ".")} ~ ${last.slice(5, 7)}.${last.slice(8, 10)}`;
+}

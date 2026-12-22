@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
-  accountEpic, activeEvents, boardTotals, countdown, guildOf, guildTotals, InvalidResponseError, isSunday, maxParty, parseEvents, parseHeroes,
-  parseSchedule, pendingOf, priceOf, progressOf, recordSales, revenueOf, setParty, weekOf, weekState,
+  accountEpic, activeEvents, boardTotals, countdown, formatWeek, guildOf, guildTotals, InvalidResponseError, isSunday, maxParty, parseEvents, parseHeroes,
+  parseSchedule, pendingOf, priceOf, progressOf, recordSales, revenueOf, revenueTotal, salesOf, setParty, weekOf, weeksOf, weekState,
   type Done, type TaskItem, type Weekly,
 } from "../src/index";
 import fixtures from "./fixtures/schedules.json";
@@ -149,6 +149,22 @@ describe("결정 수익", () => {
     expect(late).toBe(before);
     const newer = save(["하드 스우"], RESET + 10);
     expect(recordSales(newer, "a", { fetchedAt: RESET + 5, bosses: [] }, RESET + 20)).toBe(newer);
+  });
+  test("보스별 내역과 합계가 일치하고 기록 없는 캐릭터는 인원에서 뺀다", () => {
+    let ledger = save(["하드 스우", "익스트림 림보", "노멀 모르는보스"]);
+    ledger = recordSales(ledger, "b", { fetchedAt: RESET, bosses: clear("하드 스우") }, RESET);
+    ledger = setParty(setParty(ledger, WEEK, "a", "익스트림 림보", 3), WEEK, "b", "하드 스우", 2);
+    expect(salesOf(ledger, WEEK, "a").map((s) => [s.difficulty, s.boss, s.party, s.maxParty, s.reference, s.share])).toEqual([
+      ["하드", "스우", 1, 2, false, 48_900_000], ["익스트림", "림보", 3, 3, true, 2_500_000_000], ["노멀", "모르는보스", 1, 6, false, null],
+    ]);
+    expect(revenueTotal(ledger, WEEK, ["a", "b", "c"])).toEqual({ total: 2_573_350_000, unknown: 1, reference: 1, recorded: 2 });
+    expect(salesOf(ledger, WEEK, "c")).toEqual([]);
+  });
+  test("주차 목록은 이번 주를 포함해 최신순이고 해를 넘긴 기간도 표시한다", () => {
+    const ledger = save(["하드 스우"]);
+    expect(weeksOf(ledger, RESET + 7 * 86_400_000)).toEqual(["2026-12-31", "2026-12-24"]);
+    expect(weeksOf(ledger, RESET - 1)).toEqual(["2026-12-17"]);
+    expect(formatWeek("2026-12-31")).toBe("2026.12.31 ~ 01.06");
   });
   test("파티 상한", () => {
     expect(["하드 스우", "노멀 찬란한 흉성", "하드 루시드"].map(maxParty)).toEqual([2, 3, 6]);

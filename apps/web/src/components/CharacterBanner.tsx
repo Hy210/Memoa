@@ -1,6 +1,7 @@
 import { formatKst, progressOf, type Hero, type Progress, type Revenue, type Weekly, type WeekState } from "@memoa/core";
 import type { CSSProperties } from "react";
 import { art, jobArt } from "../artwork";
+import { revenueNotes } from "./IncomeBoard";
 import { Sprite } from "./marks";
 
 function Gauge({ progress }: { progress: Progress }) {
@@ -24,15 +25,12 @@ function Gauge({ progress }: { progress: Progress }) {
 function Income({ state, revenue }: { state: WeekState; revenue: Revenue | null }) {
   if (state === "unfetched") return null;
   if (!revenue) return <p className="income"><Sprite src={art("meso")} />이번 주 예상 수익 <b className="none">기록 없음</b></p>;
-  const notes = [
-    revenue.unknown > 0 && `가격 미확인 ${revenue.unknown}마리 제외`,
-    revenue.reference > 0 && `참고가 ${revenue.reference}마리 포함`,
-  ].filter(Boolean);
+  const notes = revenueNotes(revenue);
   return (
     <p className="income">
       <Sprite src={art("meso")} />
       이번 주 예상 수익 <b>{revenue.total.toLocaleString("ko-KR")} 메소</b>
-      {notes.length > 0 && <small>{notes.join(" · ")}</small>}
+      {notes && <small>{notes}</small>}
     </p>
   );
 }
