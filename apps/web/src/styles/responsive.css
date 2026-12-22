@@ -27,7 +27,7 @@
 }
 /* 모바일: 내 캐릭터를 상단 가로 전환으로 */
 @media (max-width: 719px) {
-  .topbar { padding: 10px 14px; }
+  .topbar { padding: calc(10px + env(safe-area-inset-top)) 14px 10px; }
   p.controls { flex-direction: row; align-items: center; gap: 10px; }
   .controls { gap: 6px; }
   .notice { padding: 8px 14px 0; }

@@ -1,5 +1,5 @@
 /* 상단 메뉴, 알림, 입구 */
-.topbar { white-space: nowrap; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.topbar { white-space: nowrap; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(12px + env(safe-area-inset-top)) 20px 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .topbar h1 { display: flex; align-items: center; gap: 6px; font-size: 1.375rem; letter-spacing: -.02em; }
 .topbar h1 img { height: 28px; }
 .topbar small { color: var(--warm); font-weight: 600; margin-left: 4px; }

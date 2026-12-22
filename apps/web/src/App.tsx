@@ -4,7 +4,7 @@ import { BossBoard } from "./components/BossBoard";
 import { CharacterBanner } from "./components/CharacterBanner";
 import { CharacterManager } from "./components/CharacterManager";
 import { ConnectForm } from "./components/ConnectForm";
-import { DeviceHint } from "./components/DeviceHint";
+import { DeviceHint, InstallHint } from "./components/Hints";
 import { EpicPanel } from "./components/EpicPanel";
 import { EventPanel } from "./components/EventPanel";
 import { GuildBoard } from "./components/GuildBoard";
@@ -126,6 +126,7 @@ export function App({ provider, initial, notice, onSignedOut }: Props) {
         )}
       </TopBar>
       <p className="notice" role="status">{message}</p>
+      {live && <InstallHint />}
       {live && !snapshot.deviceRegistered && <DeviceHint onRegister={actions.registerDevice} />}
       {page()}
       {showSettings && (

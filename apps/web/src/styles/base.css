@@ -25,6 +25,8 @@
 * { box-sizing: border-box; }
 body, h1, h2, p, ul { margin: 0; }
 ul { padding: 0; list-style: none; }
+/* 앱으로 열었을 때 화면 끝에서 당겨도 전체가 끌려오지 않게 한다 */
+html { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 h2 { font-size: 1rem; }
 h2 b { color: var(--warm); margin-left: 4px; }

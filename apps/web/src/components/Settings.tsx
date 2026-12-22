@@ -3,6 +3,7 @@ import { formatKst } from "@memoa/core";
 import { useEffect, useState } from "react";
 import { renderSVG } from "uqr";
 import { useModal } from "../dialog";
+import { installGuide, isInstalled, useInstall } from "../install";
 import { createDeviceCode, inviteLink, loadDevices, removeDevice, signOutOthers } from "../server/auth";
 import { explain, isSignedOut } from "../server/errors";
 import { LOCAL } from "../server/request";
@@ -119,6 +120,18 @@ function Devices({ mock, registered, onRegister, onExpired, busy, confirming, at
   );
 }
 
+function Install() {
+  const install = useInstall();
+  if (isInstalled()) return null;
+  return (
+    <section>
+      <h3>앱으로 쓰기</h3>
+      <p>홈 화면에 추가하면 주소창 없이 앱처럼 열립니다.{!install && ` ${installGuide(navigator.userAgent)}`}</p>
+      {install && <div className="actions"><button type="button" className="small refresh" onClick={() => void install()}>앱으로 추가</button></div>}
+    </section>
+  );
+}
+
 interface Props extends ConnectionProps {
   onClose(): void;
   onSignOut(): void;
@@ -163,6 +176,7 @@ export default function Settings({ onClose, onSignOut, onRegister, ...connection
         <button type="button" className="plain" onClick={onClose}>닫기</button>
       </header>
       <Connection {...connection} {...work} />
+      <Install />
       <Devices mock={source === "mock"} registered={registered} onRegister={onRegister} onExpired={onExpired} {...work} />
       <footer>
         <button type="button" className="plain" onClick={onSignOut}>나가기</button>

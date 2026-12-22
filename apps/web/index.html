@@ -2,10 +2,15 @@
 <html lang="ko">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <!-- 브라우저는 같은 출처의 API만 호출한다. 넥슨 API는 서버에서만 호출한다. -->
     <meta http-equiv="Content-Security-Policy" content="connect-src 'self'" />
-    <meta name="theme-color" content="#10131d" />
+    <meta name="theme-color" content="#191e2d" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="메모아" />
     <title>메모아</title>
     <link rel="icon" href="/favicon.png" type="image/png" />
   </head>

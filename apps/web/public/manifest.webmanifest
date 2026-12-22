@@ -1,0 +1,31 @@
+{
+  "id": "/",
+  "name": "메모아",
+  "short_name": "메모아",
+  "description": "메이플스토리 캐릭터별 보스, 길드, 주간 숙제와 결정 수익",
+  "lang": "ko",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#10131d",
+  "theme_color": "#191e2d",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

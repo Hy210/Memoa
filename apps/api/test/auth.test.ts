@@ -405,3 +405,23 @@ test("등록 창을 여러 번 띄워도 확인을 마친 창의 등록이 거�
   const [first] = [await ask(), await ask()];
   expect((await send(cookie, "POST", "/auth/register", { response: await pc.create(first), name: "내 PC" })).status).toBe(204);
 });
+
+test("앱 안의 브라우저로 등록한 기기는 그 앱에서만 앱 서명으로 들어온다", async () => {
+  const signature = (letter: string) => `android:apk-key-hash:${letter.repeat(43)}`;
+  const cookie = cookieOf(await start(KEY_A));
+  const phone = await createAuthenticator(ORIGIN);
+  const options = await read<Parameters<Authenticator["create"]>[0]>(send(cookie, "POST", "/auth/register/options", {}));
+  const added = await send(cookie, "POST", "/auth/register", { response: await phone.create(options, { origin: signature("A") }), name: "휴대폰" });
+  expect(added.status).toBe(204);
+  expect((await login(phone, { origin: signature("A") })).status).toBe(204);
+  expect((await login(phone)).status).toBe(204);
+  for (const origin of [signature("B"), "android:apk-key-hash:짧음", "https://evil.example"]) expect((await login(phone, { origin })).status, origin).toBe(400);
+
+  // 일반 브라우저로 등록한 기기는 어떤 앱 서명도 받지 않는다
+  const pc = await createAuthenticator(ORIGIN);
+  const { code } = await read<DeviceCode>(send(cookieOf(added), "POST", "/devices/code"));
+  expect((await register(pc, code)).status).toBe(204);
+  expect((await login(pc, { origin: signature("A") })).status).toBe(400);
+  // 앱 서명이어도 다른 사이트용 패스키는 거부한다
+  expect((await login(phone, { origin: signature("A"), rpId: "evil.example" })).status).toBe(400);
+});

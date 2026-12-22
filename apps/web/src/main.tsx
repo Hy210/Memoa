@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { demoProvider } from "./demo/provider";
+import { watchInstall } from "./install";
 import { Root } from "./Root";
 import { serverProvider } from "./server/provider";
 import "./styles/index.css";
@@ -10,6 +11,8 @@ if (!window.isSecureContext) location.replace(location.href.replace(/^http:/, "h
 
 // npm run dev와 build는 예시 모드, build:server는 메모아 서버를 쓴다
 const provider = import.meta.env.MODE === "server" ? serverProvider() : demoProvider(window.location.search);
+
+watchInstall();
 
 // 새 버전을 올리면 열려 있던 화면이 찾는 옛 파일이 사라진다. 한 번만 새로 불러온다
 const RELOADED = "memoa.reloaded";
