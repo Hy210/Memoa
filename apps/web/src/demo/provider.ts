@@ -68,20 +68,19 @@ export function demoProvider(search: string): Provider {
       eventsAt: null,
       weeks,
       ledger: buildLedger(weeks),
-      ledgerWeek: null,
     };
   };
   return {
     now,
     load,
-    saveTracked: (ids) => {
+    saveTracked: async (ids) => {
       localStorage.setItem(TRACKED, JSON.stringify(ids));
-      return load();
+      return { now: now(), tracked: ids };
     },
-    saveParty: (week, id, name, size) => {
+    saveParty: async (week, id, name, size) => {
       const others = readParty().filter((row) => row[0] !== week || row[1] !== id || row[2] !== name);
       localStorage.setItem(PARTY, JSON.stringify([...others, [week, id, name, size]]));
-      return load();
+      return { now: now(), ledger: (await load()).ledger };
     },
   };
 }

@@ -1,14 +1,12 @@
-import type { Device, DeviceCode } from "@memoa/contracts";
+// 이 파일은 무거운 패스키 라이브러리를 쓴다. 기록을 보는 요청까지 느려지지 않게 app.ts에서 필요할 때만 불러온다.
 import {
   generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
   type AuthenticationResponseJSON, type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
-import { isoBase64URL } from "@simplewebauthn/server/helpers";
-import { cleanCode, newCode, sha256 } from "./code";
+import { fromBase64Url, toBase64Url } from "./base64";
+import { findInvite } from "./devices";
 
 const CHALLENGE = 5 * 60_000;
-const DEVICE_CODE = 10 * 60_000;
-export const NAME_LIMIT = 40;
 
 interface Site {
   origin: string;
@@ -26,7 +24,7 @@ async function remember(db: D1Database, challenge: string, invite: string | null
 async function consume(db: D1Database, response: unknown, now: number): Promise<{ challenge: string; invite_hash: string | null } | null> {
   try {
     const encoded = (response as { response: { clientDataJSON: string } }).response.clientDataJSON;
-    const { challenge } = JSON.parse(isoBase64URL.toUTF8String(encoded)) as { challenge?: unknown };
+    const { challenge } = JSON.parse(new TextDecoder().decode(fromBase64Url(encoded))) as { challenge?: unknown };
     if (typeof challenge !== "string") return null;
     return await db.prepare("DELETE FROM challenges WHERE challenge = ?1 AND expires_at > ?2 RETURNING challenge, invite_hash")
       .bind(challenge, now).first();
@@ -34,15 +32,6 @@ async function consume(db: D1Database, response: unknown, now: number): Promise<
     return null;
   }
 }
-
-/** 코드가 유효하면 그 해시 */
-export async function findInvite(db: D1Database, code: string, now: number): Promise<{ hash: string; user: string } | null> {
-  const hash = await sha256(cleanCode(code));
-  const row = await db.prepare("SELECT user_id FROM invites WHERE code_hash = ?1 AND expires_at > ?2").bind(hash, now).first<{ user_id: string }>();
-  return row && { hash, user: row.user_id };
-}
-
-export const useInvite = (db: D1Database, hash: string) => db.prepare("DELETE FROM invites WHERE code_hash = ?1").bind(hash).run();
 
 /** 코드가 틀렸거나 만료됐으면 null */
 export async function registrationOptions(db: D1Database, site: Site, code: string, now: number) {
@@ -79,7 +68,7 @@ export async function register(db: D1Database, site: Site, response: Registratio
       `INSERT INTO credentials (id, user_id, public_key, counter, transports, name, created_at, used_at)
        SELECT ?3, user_id, ?4, ?5, ?6, ?7, ?2, ?2 FROM invites WHERE code_hash = ?1 AND expires_at > ?2
        ON CONFLICT (id) DO NOTHING RETURNING user_id`,
-    ).bind(pending.invite_hash, now, id, isoBase64URL.fromBuffer(publicKey), counter, JSON.stringify(transports ?? []), name),
+    ).bind(pending.invite_hash, now, id, toBase64Url(publicKey), counter, JSON.stringify(transports ?? []), name),
     db.prepare("DELETE FROM invites WHERE code_hash = ?1").bind(pending.invite_hash),
   ]);
   const user = saved?.results[0]?.user_id;
@@ -101,36 +90,11 @@ export async function login(db: D1Database, site: Site, response: Authentication
   const result = await verifyAuthenticationResponse({
     response, expectedChallenge: pending.challenge, expectedOrigin: site.origin, expectedRPID: site.hostname, requireUserVerification: true,
     credential: {
-      id: row.id, publicKey: isoBase64URL.toBuffer(row.public_key), counter: row.counter,
+      id: row.id, publicKey: fromBase64Url(row.public_key), counter: row.counter,
       transports: JSON.parse(row.transports) as string[],
     },
   }).catch(() => null);
   if (!result?.verified) return null;
   await db.prepare("UPDATE credentials SET counter = ?2, used_at = ?3 WHERE id = ?1").bind(row.id, result.authenticationInfo.newCounter, now).run();
   return { user: row.user_id, device: row.id };
-}
-
-export async function listDevices(db: D1Database, user: string, current: string | null): Promise<Device[]> {
-  const { results } = await db.prepare("SELECT id, name, created_at, used_at FROM credentials WHERE user_id = ?1 ORDER BY created_at, id")
-    .bind(user).all<{ id: string; name: string; created_at: number; used_at: number }>();
-  return results.map((row) => ({ id: row.id, name: row.name, createdAt: row.created_at, usedAt: row.used_at, current: row.id === current }));
-}
-
-/** 이전에 만든 코드는 무효가 된다. */
-export async function deviceCode(db: D1Database, user: string, now: number): Promise<DeviceCode> {
-  const code = newCode();
-  const expiresAt = now + DEVICE_CODE;
-  await db.batch([
-    db.prepare("DELETE FROM invites WHERE user_id = ?1 OR expires_at <= ?2").bind(user, now),
-    db.prepare("INSERT INTO invites (code_hash, user_id, expires_at) VALUES (?1, ?2, ?3)").bind(await sha256(cleanCode(code)), user, expiresAt),
-  ]);
-  return { code, expiresAt };
-}
-
-/** 마지막 기기는 지우지 않는다. 그 기기의 세션은 외래 키로 함께 지워진다. */
-export async function removeDevice(db: D1Database, user: string, id: string): Promise<boolean> {
-  const row = await db.prepare(
-    "DELETE FROM credentials WHERE id = ?1 AND user_id = ?2 AND (SELECT count(*) FROM credentials WHERE user_id = ?2) > 1 RETURNING id",
-  ).bind(id, user).first();
-  return row !== null;
 }

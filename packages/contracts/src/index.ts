@@ -18,9 +18,10 @@ export interface Dashboard {
   /** 이벤트를 조회한 적이 없으면 null */
   eventsAt: number | null;
   ledger: Ledger;
-  /** ledger에 담긴 주차. 변경 뒤 응답은 바뀐 주만 보내고, null이면 전체다 */
-  ledgerWeek: string | null;
 }
+
+/** 바뀐 부분만 담은 기록. weeks와 ledger는 캐릭터와 주차별로 합치고 나머지는 바꿔 끼운다. */
+export type DashboardPatch = Pick<Dashboard, "now"> & Partial<Pick<Dashboard, "heroes" | "tracked" | "weeks" | "events" | "eventsAt" | "ledger">>;
 
 export type RefreshTarget = { kind: "roster" } | { kind: "events" } | { kind: "hero"; id: string };
 
@@ -61,7 +62,8 @@ export type RefreshOutcome =
 
 export interface RefreshResult {
   outcome: RefreshOutcome;
-  dashboard: Dashboard;
+  /** 요청한 항목의 저장된 기록. 실패했으면 이전 기록이다 */
+  patch: DashboardPatch;
 }
 
 export type ConnectOutcome =

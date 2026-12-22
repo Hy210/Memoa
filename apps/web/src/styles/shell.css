@@ -1,0 +1,39 @@
+/* 상단 메뉴, 알림, 입구 */
+.topbar { white-space: nowrap; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.topbar h1 { display: flex; align-items: center; gap: 6px; font-size: 1.375rem; letter-spacing: -.02em; }
+.topbar h1 img { height: 28px; }
+.topbar small { color: var(--warm); font-weight: 600; margin-left: 4px; }
+.pages { display: flex; gap: 4px; margin: -12px auto -12px 24px; }
+.pages a { display: flex; align-items: center; gap: 8px; min-height: 58px; padding: 0 14px; border-bottom: 3px solid transparent; color: var(--sub); font-weight: 600; text-decoration: none; }
+.pages a:hover { color: var(--text); }
+.pages a[aria-current] { border-color: var(--warm); color: var(--warm); }
+.controls { display: flex; align-items: center; gap: 10px; font-size: .8125rem; color: var(--sub); }
+.controls b { padding: 3px 9px; border-radius: 6px; background: #43352f; color: var(--gold); }
+
+.notice { max-width: 1480px; margin: 0 auto; padding: 10px 20px 0; color: var(--gold); font-size: .875rem; }
+.notice:empty { display: none; }
+.hint { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: min(1440px, 100% - 40px); margin: 12px auto 0; padding: 8px 14px; border: 1px solid #5b4a37; border-radius: 10px; background: #2a2630; }
+.hint p { flex: 1 1 300px; font-size: .875rem; word-break: keep-all; }
+.hint b { color: var(--gold); }
+.entry { max-width: 420px; margin: 12vh auto 0; padding: 20px; text-align: center; }
+.entry h1 { display: flex; justify-content: center; align-items: center; gap: 8px; }
+.entry h1 img { height: 40px; }
+.entry p { margin: 12px 0; word-break: keep-all; }
+.entry button { width: 100%; margin-top: 8px; }
+.entry > .primary { margin-top: 24px; }
+.entry details { margin-top: 10px; border-radius: 12px; background: var(--panel); text-align: left; }
+.entry details[open] { padding-bottom: 14px; }
+.entry details > :not(summary) { margin-inline: 16px; }
+.entry details > button { width: calc(100% - 32px); }
+.entry summary { min-height: 48px; padding: 12px 16px; color: var(--sub); cursor: pointer; }
+.entry h2 { font-size: 1.375rem; }
+.connect { text-align: left; }
+.connect a { color: var(--warm); }
+.connect label { display: block; margin-bottom: 10px; font-size: .875rem; color: var(--sub); }
+.connect button { width: 100%; }
+.connect input { display: block; width: 100%; margin-top: 4px; }
+.connect small { display: block; margin-top: 10px; color: var(--sub); word-break: keep-all; }
+
+.layout { display: grid; grid-template-columns: 276px minmax(0, 1fr) 312px; gap: 18px; align-items: start; max-width: 1480px; margin: 0 auto; padding: 18px 20px; }
+main { display: grid; gap: 14px; min-width: 0; }
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; max-width: 1480px; margin: 0 auto; padding: 6px 20px 24px; color: var(--sub); font-size: .8125rem; }

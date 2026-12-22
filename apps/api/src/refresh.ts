@@ -29,17 +29,25 @@ const done = (db: D1Database, held: Held, data: string | null, at: number) =>
   db.prepare("UPDATE cache SET data = ?4, fetched_at = ?5, retry_at = 0 WHERE connection_id = ?1 AND resource = ?2 AND reservation = ?3")
     .bind(...held, data, at);
 
-/** heroes의 id는 넥슨 ocid다. 처음 보는 캐릭터에는 내부 ID를 새로 만든다. */
-export const rosterStatements = (db: D1Database, held: Held, heroes: readonly Hero[], at: number) => [
-  db.prepare(
-    `INSERT INTO heroes (connection_id, id, ocid, name, world, job, level, listed_at)
-     SELECT ?1, lower(hex(randomblob(16))), value ->> 'id', value ->> 'name', value ->> 'world', value ->> 'job', value ->> 'level', ?5
-     FROM json_each(?4) WHERE ${HELD}
-     ON CONFLICT (connection_id, ocid) DO UPDATE SET
-       name = excluded.name, world = excluded.world, job = excluded.job, level = excluded.level, listed_at = excluded.listed_at`,
-  ).bind(...held, JSON.stringify(heroes), at),
-  done(db, held, null, at),
-];
+/** heroes의 id는 넥슨 ocid다. 처음 보는 캐릭터에는 내부 ID를 만들고, 달라진 행만 쓴다. */
+export function rosterStatements(db: D1Database, held: Held, heroes: readonly Hero[], at: number) {
+  const list = JSON.stringify(heroes);
+  return [
+    db.prepare(
+      `INSERT INTO heroes (connection_id, id, ocid, name, world, job, level, listed_at)
+       SELECT ?1, lower(hex(randomblob(16))), value ->> 'id', value ->> 'name', value ->> 'world', value ->> 'job', value ->> 'level', ?5
+       FROM json_each(?4) WHERE ${HELD}
+       ON CONFLICT (connection_id, ocid) DO UPDATE SET
+         name = excluded.name, world = excluded.world, job = excluded.job, level = excluded.level, listed_at = excluded.listed_at, listed = 1
+       WHERE listed = 0 OR (name, world, job, level) IS NOT (excluded.name, excluded.world, excluded.job, excluded.level)`,
+    ).bind(...held, list, at),
+    db.prepare(
+      `UPDATE heroes SET listed = 0
+       WHERE connection_id = ?1 AND listed = 1 AND ocid NOT IN (SELECT value ->> 'id' FROM json_each(?4)) AND ${HELD}`,
+    ).bind(...held, list),
+    done(db, held, null, at),
+  ];
+}
 
 /**
  * 캐시 만료, 429 대기, 24시간 한도, 같은 항목의 중복을 한 트랜잭션에서 확인하고 호출 한 건을 예약한다.
@@ -137,14 +145,12 @@ export async function refresh(db: D1Database, connection: Connection, target: Re
 
 /** 만료된 항목만 고르고 2분 대기를 시작한다. 여기서는 넥슨을 호출하지 않는다. */
 export async function planAll(db: D1Database, connection: Connection, now: number): Promise<RefreshPlan> {
-  const rows = await db.prepare(
-    `SELECT resource, fetched_at FROM cache WHERE connection_id = ?1`,
-  ).bind(connection.id).all<{ resource: string; fetched_at: number | null }>();
-  const heroes = await db.prepare(
-    `SELECT id FROM heroes WHERE connection_id = ?1 AND tracked = 1 AND ${LISTED} ORDER BY level DESC, id`,
-  ).bind(connection.id).all<{ id: string }>();
-  const at = new Map(rows.results.map((row) => [row.resource, row.fetched_at]));
-  const all: RefreshTarget[] = [{ kind: "roster" }, { kind: "events" }, ...heroes.results.map(({ id }) => ({ kind: "hero" as const, id }))];
+  const [cache, heroes] = await db.batch<unknown>([
+    db.prepare("SELECT resource, fetched_at FROM cache WHERE connection_id = ?1").bind(connection.id),
+    db.prepare("SELECT id FROM heroes WHERE connection_id = ?1 AND tracked = 1 AND listed = 1 ORDER BY level DESC, id").bind(connection.id),
+  ]);
+  const at = new Map((cache!.results as { resource: string; fetched_at: number | null }[]).map((row) => [row.resource, row.fetched_at]));
+  const all: RefreshTarget[] = [{ kind: "roster" }, { kind: "events" }, ...(heroes!.results as { id: string }[]).map(({ id }) => ({ kind: "hero" as const, id }))];
   const targets = all.filter((target) => !isFresh(target.kind, at.get(resourceOf(target)), now));
   if (targets.length === 0) return { targets, retryAt: null };
   const started = await db.prepare(
@@ -154,6 +160,3 @@ export async function planAll(db: D1Database, connection: Connection, now: numbe
   const wait = await db.prepare("SELECT max(refresh_at, blocked_until) AS at FROM connections WHERE id = ?1").bind(connection.id).first<{ at: number }>();
   return { targets: [], retryAt: wait?.at ?? null };
 }
-
-/** 가장 최근 명단에 있는 캐릭터 */
-export const LISTED = "listed_at = (SELECT fetched_at FROM cache WHERE connection_id = ?1 AND resource = 'roster')";

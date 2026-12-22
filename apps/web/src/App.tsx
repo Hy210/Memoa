@@ -114,13 +114,13 @@ export function App({ provider, initial, onSignedOut }: Props) {
     <>
       <TopBar route={route}>
         {live ? (
-          <div className="demo">
+          <div className="controls">
             {source === "mock" ? <b>모의 서버</b> : source === "nexon" && !connected && <b>키 없음</b>}
             <button type="button" className="small" onClick={() => setShowSettings(true)}>설정</button>
             <button type="button" className="small refresh" disabled={busy || !connected} onClick={actions.refreshEverything}>새로고침</button>
           </div>
         ) : (
-          <p className="demo"><b>예시 모드</b><span>예시 시각 {formatKst(now)}</span></p>
+          <p className="controls"><b>예시 모드</b><span>예시 시각 {formatKst(now)}</span></p>
         )}
       </TopBar>
       <p className="notice" role="status">{message}</p>

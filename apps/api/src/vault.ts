@@ -1,4 +1,4 @@
-import { isoBase64URL } from "@simplewebauthn/server/helpers";
+import { fromBase64Url, toBase64Url } from "./base64";
 
 const VERSION = "v1";
 
@@ -15,7 +15,7 @@ const params = (iv: Uint8Array<ArrayBuffer>, connection: string) =>
 export async function seal(secret: string, connection: string, text: string): Promise<string> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const sealed = await crypto.subtle.encrypt(params(iv, connection), await load(secret), new TextEncoder().encode(text));
-  return [VERSION, isoBase64URL.fromBuffer(iv), isoBase64URL.fromBuffer(new Uint8Array(sealed))].join(".");
+  return [VERSION, toBase64Url(iv), toBase64Url(new Uint8Array(sealed))].join(".");
 }
 
 /** 비밀이 바뀌었거나 값이 변조됐으면 null. 키를 다시 연결해야 한다. */
@@ -23,7 +23,7 @@ export async function unseal(secret: string | undefined, connection: string, sea
   const [version, iv = "", data = ""] = sealed.split(".");
   if (!secret || version !== VERSION) return null;
   try {
-    const plain = await crypto.subtle.decrypt(params(isoBase64URL.toBuffer(iv), connection), await load(secret), isoBase64URL.toBuffer(data));
+    const plain = await crypto.subtle.decrypt(params(fromBase64Url(iv), connection), await load(secret), fromBase64Url(data));
     return new TextDecoder().decode(plain);
   } catch {
     return null;

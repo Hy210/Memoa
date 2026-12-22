@@ -1,4 +1,4 @@
-import type { Dashboard, RefreshPlan, RefreshResult, RefreshTarget } from "@memoa/contracts";
+import type { Dashboard, DashboardPatch, RefreshPlan, RefreshResult, RefreshTarget } from "@memoa/contracts";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { createApp } from "../src/app";
 import { mockTransport } from "../src/mock";
@@ -77,9 +77,9 @@ test("재방문은 저장본만 읽고 기한이 지난 뒤 명시적으로 요�
   expect((await refresh(cookie, hero(id))).outcome).toEqual({ status: "cached" });
   expect(calls).toEqual(["demo-1"]);
   now += 1;
-  const { outcome, dashboard } = await refresh(cookie, hero(id));
+  const { outcome, patch } = await refresh(cookie, hero(id));
   expect(outcome).toEqual({ status: "updated" });
-  expect(dashboard.weeks[id]).toMatchObject({ fetchedAt: now });
+  expect(patch.weeks![id]).toMatchObject({ fetchedAt: now });
   expect(calls).toEqual(["demo-1", "demo-1"]);
 });
 
@@ -148,7 +148,7 @@ test("Retry-After가 없거나 이상하면 15분을 기다린다", async () => 
 test("실패 직후에는 1분을 기다리고 잘못된 응답이 정상 기록을 덮지 않는다", async () => {
   const cookie = await enter();
   const [id = ""] = await track(cookie, "별빛산책");
-  const good = (await refresh(cookie, hero(id))).dashboard;
+  const good = (await refresh(cookie, hero(id))).patch;
   now += 6 * MINUTE;
   for (const [reply, code, stop] of [
     [() => Response.json({ boss_contents: [] }), "invalid_response", false],
@@ -200,11 +200,11 @@ test("늦게 온 응답은 다시 예약된 기록을 덮지 않는다", async (
   await expect.poll(() => calls.length).toBe(1);
   now += 2 * MINUTE;
   delete replies["demo-1"];
-  const { dashboard } = await refresh(cookie, hero(id));
+  const { patch } = await refresh(cookie, hero(id));
   release(Response.json({ boss_contents: [], weekly_contents: [] }));
   await slow;
   const after = await board(cookie);
-  expect([after.weeks, after.ledger]).toEqual([dashboard.weeks, dashboard.ledger]);
+  expect([after.weeks, after.ledger]).toEqual([patch.weeks, patch.ledger]);
 });
 
 test("목요일 0시에 걸친 응답은 어느 주에도 저장하지 않는다", async () => {
@@ -271,13 +271,13 @@ test("명단에서 사라진 캐릭터는 숨기고 돌아오면 추적과 기�
   await refresh(cookie, hero(id));
   now += 61 * MINUTE;
   replies["list"] = () => Response.json({ account_list: [{ character_list: [{ ocid: "demo-2", character_name: "새벽나무", character_level: 278 }] }] });
-  const gone = (await refresh(cookie, { kind: "roster" })).dashboard;
-  expect([gone.heroes.map((h) => h.level), gone.tracked]).toEqual([[278], []]);
+  const gone = (await refresh(cookie, { kind: "roster" })).patch;
+  expect([gone.heroes!.map((h) => h.level), gone.tracked]).toEqual([[278], []]);
   now += 61 * MINUTE;
   replies = {};
-  const back = (await refresh(cookie, { kind: "roster" })).dashboard;
+  const back = (await refresh(cookie, { kind: "roster" })).patch;
   expect(back.tracked).toEqual([id]);
-  expect(back.weeks[id]).toBeDefined();
+  expect((await board(cookie)).weeks[id]).toBeDefined();
 });
 
 test("세션이 없거나 끝났거나 만료되면 401이다", async () => {
@@ -339,16 +339,28 @@ test("30일 동안 갱신하지 않은 넥슨 기록은 보여 주지 않고 다
   expect(results).toEqual([{ resource: `hero:${second}` }]);
 });
 
-test("변경 뒤 응답은 이번 주나 바꾼 주의 수익만 담고, 전체 조회는 모든 주를 담는다", async () => {
+test("변경 뒤 응답은 바뀐 항목만 담고, 전체 조회는 모든 주를 담는다", async () => {
   const cookie = await enter();
-  const [id = ""] = await track(cookie, "별빛산책");
+  const [id = "", other = ""] = await track(cookie, "별빛산책", "새벽나무");
+  await refresh(cookie, hero(other));
   await refresh(cookie, hero(id));
   now += 7 * 86_400_000;
-  const { dashboard } = await refresh(cookie, hero(id));
-  expect([dashboard.ledgerWeek, Object.keys(dashboard.ledger)]).toEqual(["2026-12-24", ["2026-12-24"]]);
-  const changed = await send(cookie, "PATCH", "/revenue/party", { week: "2026-12-17", heroId: id, name: "하드 스우", size: 2 });
-  const past = (await changed.json()) as Dashboard;
-  expect([past.ledgerWeek, past.ledger["2026-12-17"]?.[id]?.party]).toEqual(["2026-12-17", { "하드 스우": 2 }]);
-  const full = await board(cookie);
-  expect([full.ledgerWeek, Object.keys(full.ledger).sort()]).toEqual([null, ["2026-12-17", "2026-12-24"]]);
+  const { patch } = await refresh(cookie, hero(id));
+  expect(Object.keys(patch).sort()).toEqual(["ledger", "now", "weeks"]);
+  expect([Object.keys(patch.weeks!), Object.keys(patch.ledger!)]).toEqual([[id], ["2026-12-24"]]);
+  expect(Object.keys((await refresh(cookie, { kind: "events" })).patch).sort()).toEqual(["events", "eventsAt", "now"]);
+  const past = (await (await send(cookie, "PATCH", "/revenue/party", { week: "2026-12-17", heroId: id, name: "하드 스우", size: 2 })).json()) as DashboardPatch;
+  expect(past.ledger).toMatchObject({ "2026-12-17": { [id]: { party: { "하드 스우": 2 } } } });
+  expect(Object.keys((await board(cookie)).ledger).sort()).toEqual(["2026-12-17", "2026-12-24"]);
+});
+
+test("명단과 선택을 다시 저장해도 달라진 캐릭터만 쓴다", async () => {
+  const cookie = await enter();
+  const [id = ""] = await track(cookie, "별빛산책");
+  const state = async () => (await db.prepare("SELECT id, level, tracked, listed, listed_at FROM heroes ORDER BY id").all()).results;
+  const before = await state();
+  now += 61 * MINUTE;
+  await refresh(cookie, { kind: "roster" });
+  await send(cookie, "PUT", "/tracked", { ids: [id] });
+  expect(await state()).toEqual(before);
 });

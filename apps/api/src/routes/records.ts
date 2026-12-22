@@ -1,0 +1,102 @@
+import type { ConnectResult, Device, DeviceCode, RefreshResult, RefreshTarget } from "@memoa/contracts";
+import type { Context } from "hono";
+import { getCookie } from "hono/cookie";
+import { connect, disconnect, keyOf } from "../connection";
+import { readDashboard, readTarget, saveParty, saveTracked } from "../dashboard";
+import { deviceCode, listDevices, removeDevice } from "../devices";
+import type { Runtime } from "../env";
+import { body, fail, type App, type Env } from "../http";
+import { planAll, refresh } from "../refresh";
+import { closeOthers, COOKIE, sessionOf } from "../session";
+
+function targetOf({ kind, id }: Record<string, unknown>): RefreshTarget | null {
+  if (kind === "roster" || kind === "events") return { kind };
+  return kind === "hero" && typeof id === "string" ? { kind, id } : null;
+}
+
+/** 로그인한 사용자의 경로. 모든 조회와 변경은 세션에서 얻은 사용자와 연결로만 한다. */
+export function recordRoutes(app: App, runtime: Runtime) {
+  app.use(async (c, next) => {
+    const session = await sessionOf(c.env.DB, getCookie(c, COOKIE), runtime.now());
+    if (!session) return fail(c, "unauthorized");
+    c.set("session", session);
+    await next();
+  });
+
+  /** 연결을 바꾼 뒤의 기록 전체. 연결이 달라졌으므로 세션을 다시 읽는다 */
+  async function everything(c: Context<Env>) {
+    const session = await sessionOf(c.env.DB, getCookie(c, COOKIE), runtime.now());
+    return readDashboard(c.env.DB, session ?? c.var.session, runtime.now());
+  }
+
+  app.get("/devices", async (c) => c.json<Device[]>(await listDevices(c.env.DB, c.var.session.user, c.var.session.device)));
+
+  app.post("/devices/code", async (c) => {
+    // 모의 계정으로 들어온 세션은 기기를 등록할 수 없다
+    if (c.var.session.mock) return fail(c, "forbidden");
+    return c.json<DeviceCode>(await deviceCode(c.env.DB, c.var.session.user, runtime.now()));
+  });
+
+  app.delete("/devices/:id", async (c) =>
+    (await removeDevice(c.env.DB, c.var.session.user, c.req.param("id"))) ? c.body(null, 204) : fail(c, "not_found"));
+
+  /** 지금 기기를 뺀 모든 곳에서 로그아웃한다 */
+  app.delete("/sessions", async (c) => {
+    await closeOthers(c.env.DB, c.var.session.user, getCookie(c, COOKIE)!);
+    return c.body(null, 204);
+  });
+
+  app.get("/dashboard", async (c) => c.json(await readDashboard(c.env.DB, c.var.session, runtime.now())));
+
+  app.post("/connection", async (c) => {
+    const { user, mock, connection } = c.var.session;
+    // 모의 계정에는 실제 키를 넣을 수 없다
+    if (mock) return fail(c, "forbidden");
+    if (!c.env.KEY_SECRET) return fail(c, "unavailable");
+    const input = await body(c);
+    const key = keyOf(input);
+    if (!key) return fail(c, "bad_request");
+    const outcome = await connect(c.env.DB, runtime, c.env.KEY_SECRET, user, connection, key, input["replace"] === true);
+    return c.json<ConnectResult>({ outcome, dashboard: await everything(c) });
+  });
+
+  // 여기부터는 넥슨 연결이나 남겨 둔 기록이 있어야 한다
+  app.use(async (c, next) => {
+    const { connection } = c.var.session;
+    if (!connection) return fail(c, "not_found");
+    c.set("connection", connection);
+    await next();
+  });
+
+  app.delete("/connection", async (c) => {
+    if (c.var.connection.mock) return fail(c, "forbidden");
+    const { records } = await body(c);
+    if (typeof records !== "boolean") return fail(c, "bad_request");
+    await disconnect(c.env.DB, c.var.connection.id, records);
+    return c.json(await everything(c));
+  });
+
+  app.put("/tracked", async (c) => {
+    const { ids } = await body(c);
+    if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string")) return fail(c, "bad_request");
+    const patch = await saveTracked(c.env.DB, c.var.connection.id, ids, runtime.now());
+    return patch ? c.json(patch) : fail(c, "not_found");
+  });
+
+  app.patch("/revenue/party", async (c) => {
+    const { week, heroId, name, size } = await body(c);
+    if (typeof week !== "string" || typeof heroId !== "string" || typeof name !== "string" || !Number.isInteger(size)) return fail(c, "bad_request");
+    const saved = await saveParty(c.env.DB, c.var.connection.id, { week, heroId, name, size: size as number }, runtime.now());
+    return typeof saved === "string" ? fail(c, saved) : c.json(saved);
+  });
+
+  app.post("/refresh/plan", async (c) => c.json(await planAll(c.env.DB, c.var.connection, runtime.now())));
+
+  app.post("/refresh", async (c) => {
+    const target = targetOf(await body(c));
+    if (!target) return fail(c, "bad_request");
+    const outcome = await refresh(c.env.DB, c.var.connection, target, runtime, c.env.KEY_SECRET);
+    if (!outcome) return fail(c, "not_found");
+    return c.json<RefreshResult>({ outcome, patch: await readTarget(c.env.DB, c.var.connection.id, target, runtime.now()) });
+  });
+}

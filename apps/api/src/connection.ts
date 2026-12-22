@@ -6,8 +6,11 @@ import { callNexon, NexonError, PATHS } from "./nexon";
 import { rosterStatements } from "./refresh";
 import { seal } from "./vault";
 
-/** HTTP 헤더에 넣을 수 있는 값인지만 본다. 키 형식은 넥슨이 바꿀 수 있다. */
-export const looksLikeKey = (key: unknown): key is string => typeof key === "string" && /^[\x21-\x7e]{16,512}$/.test(key);
+/** 앞뒤 공백을 뺀 키. HTTP 헤더에 넣을 수 있는 값인지만 본다. 키 형식은 넥슨이 바꿀 수 있다. */
+export function keyOf({ key }: Record<string, unknown>): string | null {
+  const trimmed = typeof key === "string" ? key.trim() : "";
+  return /^[\x21-\x7e]{16,512}$/.test(trimmed) ? trimmed : null;
+}
 
 type Failed = Extract<ConnectOutcome, { status: "failed" }>;
 

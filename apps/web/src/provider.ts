@@ -1,6 +1,7 @@
-import type { ConnectResult, Dashboard, ErrorCode, RefreshPlan, RefreshResult, RefreshTarget } from "@memoa/contracts";
+import type { ConnectResult, Dashboard, DashboardPatch, ErrorCode, RefreshPlan, RefreshResult, RefreshTarget } from "@memoa/contracts";
 
 export type Snapshot = Dashboard;
+export type Patch = DashboardPatch;
 
 export class ProviderError extends Error {
   override name = "ProviderError";
@@ -9,13 +10,13 @@ export class ProviderError extends Error {
   }
 }
 
-/** 화면은 데이터 출처를 모른다. 변경 함수는 저장이 끝난 뒤의 기록을 돌려준다. */
+/** 화면은 데이터 출처를 모른다. 변경 함수는 저장이 끝난 뒤 바뀐 부분만 돌려준다. */
 export interface Provider {
   now(): number;
   /** 저장된 기록만 읽는다. */
   load(): Promise<Snapshot>;
-  saveTracked(ids: string[]): Promise<Snapshot>;
-  saveParty(week: string, id: string, name: string, size: number): Promise<Snapshot>;
+  saveTracked(ids: string[]): Promise<Patch>;
+  saveParty(week: string, id: string, name: string, size: number): Promise<Patch>;
   /** 예시 모드에는 없다. */
   live?: {
     plan(): Promise<RefreshPlan>;
@@ -28,8 +29,9 @@ export interface Provider {
   };
 }
 
-/** 응답 순서가 뒤바뀌어도 더 새로운 기록을 남기고, 한 주만 온 수익은 나머지 주와 합친다. */
-export function mergeSnapshot(shown: Snapshot, next: Snapshot): Snapshot {
-  if (next.now < shown.now) return shown;
-  return next.ledgerWeek === null ? next : { ...next, ledger: { ...shown.ledger, ...next.ledger } };
+/** 바뀐 부분을 합친다. 캐릭터별 기록과 주차별 수익은 요청한 것만 바꾸고 나머지는 그대로 둔다. */
+export function mergePatch(shown: Snapshot, patch: Patch): Snapshot {
+  const ledger = { ...shown.ledger };
+  for (const [week, heroes] of Object.entries(patch.ledger ?? {})) ledger[week] = { ...ledger[week], ...heroes };
+  return { ...shown, ...patch, weeks: { ...shown.weeks, ...patch.weeks }, ledger };
 }

@@ -9,7 +9,7 @@ import eventRules from "../src/data/event-icons.json";
 import jobs from "../src/data/jobs.json";
 import demo from "@memoa/demo";
 import type { RefreshOutcome } from "@memoa/contracts";
-import { mergeSnapshot, type Snapshot } from "../src/provider";
+import { mergePatch, type Snapshot } from "../src/provider";
 import { refreshAll } from "../src/refresh";
 import { filterHeroes, NO_FILTER, optionsOf, trackedFirst } from "../src/tracking";
 
@@ -91,13 +91,16 @@ test("에픽 던전과 주간 콘텐츠 이름에 맞는 배너 그림을 쓴다
   expect(contentArt("[주간 퀘스트] 성실한 조사에 대한 보답")).toBeNull();
 });
 
-test("늦게 온 응답은 버리고, 한 주만 온 수익은 지난 주 기록과 합친다", () => {
-  const entry = (fetchedAt: number) => ({ a: { fetchedAt, sales: [], party: {} } });
-  const at = (now: number, ledgerWeek: string | null, ledger: Snapshot["ledger"]): Snapshot =>
-    ({ now, source: "nexon", connected: true, deviceRegistered: true, heroes: [], tracked: [], weeks: {}, events: [], eventsAt: null, ledger, ledgerWeek });
-  const shown = at(10, null, { "2026-12-10": entry(1), "2026-12-17": entry(2) });
-  expect(mergeSnapshot(shown, at(9, null, {}))).toBe(shown);
-  expect(mergeSnapshot(shown, at(11, "2026-12-17", { "2026-12-17": entry(3) })).ledger).toEqual({ "2026-12-10": entry(1), "2026-12-17": entry(3) });
-  // 연결을 지우면 전체 응답이 와서 지난 기록도 사라진다
-  expect(mergeSnapshot(shown, at(11, null, {})).ledger).toEqual({});
+test("바뀐 부분만 온 응답은 다른 캐릭터와 지난 주 기록을 건드리지 않는다", () => {
+  const entry = (fetchedAt: number) => ({ fetchedAt, sales: [], party: {} });
+  const week = (fetchedAt: number) => ({ fetchedAt, bosses: [], monthly: [], guild: [], quests: [], epic: [] });
+  const shown: Snapshot = {
+    now: 10, source: "nexon", connected: true, deviceRegistered: true, heroes: [], tracked: ["a", "b"], events: [], eventsAt: 5,
+    weeks: { a: week(1), b: week(2) }, ledger: { "2026-12-10": { a: entry(1) }, "2026-12-17": { a: entry(2), b: entry(3) } },
+  };
+  const merged = mergePatch(shown, { now: 11, weeks: { a: week(9) }, ledger: { "2026-12-17": { a: entry(9) } } });
+  expect(merged).toEqual({
+    ...shown, now: 11, weeks: { a: week(9), b: week(2) }, ledger: { "2026-12-10": { a: entry(1) }, "2026-12-17": { a: entry(9), b: entry(3) } },
+  });
+  expect(mergePatch(shown, { now: 12, tracked: ["b"] })).toEqual({ ...shown, now: 12, tracked: ["b"] });
 });

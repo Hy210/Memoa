@@ -1,0 +1,39 @@
+/* 캐릭터 관리 */
+.manager { width: min(840px, 100vw - 32px); height: min(720px, 100dvh - 32px); max-width: none; max-height: none; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--text); }
+.manager::backdrop { background: #080a11b8; }
+.manager form { display: flex; flex-direction: column; height: 100%; }
+.manager header, .manager footer { display: flex; align-items: center; gap: 10px; margin: 0; padding: 14px 20px; max-width: none; }
+.manager header h2 { font-size: 1.25rem; }
+.manager header output { flex: 1; color: var(--mint); font-size: .9375rem; }
+.manager footer { border-top: 1px solid var(--line); flex-wrap: nowrap; }
+.manager footer output { flex: 1; }
+.filters { display: grid; grid-template-columns: 1fr 150px 180px auto; gap: 8px; padding: 0 20px 12px; }
+.filters :is(input, select) { min-width: 0; }
+.picks { flex: 1; overflow-y: auto; border-top: 1px solid var(--line); }
+.picks label { position: relative; overflow: hidden; display: grid; grid-template-columns: 1.6fr 1fr 74px 1.3fr 44px; align-items: center; gap: 12px; min-height: 54px; padding: 6px 20px 6px 96px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.picks label:hover { background: var(--raised); }
+.picks label:has(:checked) { background: #1f3142; }
+.picks label:has(:focus-visible) { outline: 2px solid var(--gold); outline-offset: -2px; }
+.picks strong { overflow-wrap: anywhere; }
+.picks .level { color: var(--warm); }
+/* 설정 */
+.settings { width: min(480px, 100vw - 32px); height: fit-content; max-height: calc(100dvh - 32px); overflow-y: auto; }
+.settings li { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 20px; border-top: 1px solid var(--line); }
+.settings li div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.settings li small { display: block; color: var(--sub); }
+.settings li .here { display: inline; margin-left: 8px; color: var(--mint); }
+.settings section { padding: 0 20px 16px; }
+.settings h3 { margin: 0; padding: 0 20px 10px; font-size: 1rem; }
+.settings section h3 { padding: 0 0 4px; }
+.settings section p { color: var(--sub); font-size: .9375rem; }
+.settings section p.unknown { margin-top: 8px; color: var(--gold); }
+.settings .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.settings .connect { margin-top: 16px; }
+.settings .code { word-break: keep-all; margin: 0 20px 16px; padding: 14px; border-radius: 10px; background: var(--bg); text-align: center; font-size: .9375rem; }
+.settings > .actions { margin: 0; padding: 10px 20px 16px; }
+.qr { display: block; width: 200px; margin: 10px auto; }
+.qr svg { display: block; border-radius: 8px; }
+.settings .code p { margin: 0 0 8px; }
+.settings .code small { display: block; margin-top: 10px; color: var(--sub); }
+.settings footer { justify-content: flex-start; }
+.settings footer small { color: var(--sub); }

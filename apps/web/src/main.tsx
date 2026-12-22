@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { demoProvider } from "./demo/provider";
 import { Root } from "./Root";
 import { serverProvider } from "./server/provider";
-import "./styles.css";
+import "./styles/index.css";
 
 // workers.dev는 http도 그대로 열어 주므로 키를 넣기 전에 https로 옮긴다. 서버도 http 요청을 거부한다
 if (!window.isSecureContext) location.replace(location.href.replace(/^http:/, "https:"));

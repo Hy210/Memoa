@@ -1,0 +1,27 @@
+/* 이벤트 */
+.events { min-width: 0; }
+.events .heading { gap: 8px; min-height: 40px; padding: 0 4px 8px; }
+.events .heading h2 { flex: 1; }
+.events .heading small { color: var(--sub); }
+.events details { margin-bottom: 8px; border-radius: 12px; background: var(--panel); overflow: hidden; }
+.events summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; background: linear-gradient(#2c3751, #232c42); cursor: pointer; }
+.events summary:hover strong { color: var(--warm); }
+.events summary strong { font-size: .9375rem; }
+.events summary small { min-width: 20px; padding: 0 6px; border-radius: 99px; background: #0003; color: var(--sub); text-align: center; }
+.left { margin-left: auto; color: var(--mint); font-size: .8125rem; white-space: nowrap; }
+.soon { color: var(--warm); font-weight: 700; }
+.events li { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 60px; padding: 7px 14px 7px 12px; border-top: 1px solid var(--line); }
+.events li:first-child { border: 0; }
+.events li:hover { background: var(--raised); }
+.events li > img { justify-self: center; }
+.events li a { display: block; text-decoration: none; }
+.events a { color: inherit; }
+.events li strong { display: block; font-weight: 600; font-size: .9375rem; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
+.events li a:hover strong { color: var(--warm); }
+.tags { display: flex; gap: 5px; margin-bottom: 2px; font-size: .6875rem; line-height: 1.5; }
+.tags i { padding: 0 8px; border-radius: 99px; background: #3b4663; color: var(--soft); font-style: normal; }
+.tags b { padding: 0 6px; border-radius: 99px; background: #e0484f; color: #fff; }
+.sunday { position: relative; overflow: hidden; margin-bottom: 16px; padding: 30px 20px 20px; border-radius: 12px; background: linear-gradient(90deg, #3a1f38cc, #3a1f3840), var(--art) 50% 20% / cover; }
+.sunday img { position: absolute; top: -3px; right: -15px; width: 168px; }
+.sunday small { color: #ffd0a8; font-weight: 700; }
+.sunday p { color: #ffe3c9; font-size: .9375rem; }

@@ -1,0 +1,36 @@
+import type { ErrorBody, ErrorCode } from "@memoa/contracts";
+import type { Context } from "hono";
+import { getCookie, setCookie } from "hono/cookie";
+import { Hono } from "hono/quick";
+import type { Bindings, Connection, Runtime, Session } from "./env";
+import { closeSession, COOKIE, openSession, SESSION_SECONDS } from "./session";
+
+export type Env = { Bindings: Bindings; Variables: { session: Session; connection: Connection } };
+/** hono/quick은 서버가 깨어난 직후의 첫 요청이 빠르다 */
+export const newApp = () => new Hono<Env>().basePath("/api");
+export type App = ReturnType<typeof newApp>;
+
+const STATUS = {
+  bad_request: 400, invalid_code: 400, passkey: 400, unauthorized: 401, forbidden: 403, not_found: 404, too_many: 429, internal: 500, unavailable: 503,
+} as const satisfies Record<ErrorCode, number>;
+
+export const fail = (c: Context, code: ErrorCode) => c.json<ErrorBody>({ code }, STATUS[code]);
+
+/** 객체가 아닌 본문은 빈 객체로 본다. 값은 쓰는 곳에서 하나씩 확인한다. */
+export async function body(c: Context): Promise<Record<string, unknown>> {
+  const value: unknown = await c.req.json().catch(() => null);
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+/** 내 PC에서만 열리는 주소. 공개 주소는 Cloudflare가 호스트로 나누므로 이 값이 될 수 없다 */
+export const isLocal = (c: Context) => ["localhost", "127.0.0.1"].includes(new URL(c.req.url).hostname);
+
+/** 이전 세션을 끊고 새 세션을 연다. */
+export async function enter(c: Context<Env>, runtime: Runtime, user: string, device: string | null) {
+  await closeSession(c.env.DB, getCookie(c, COOKIE));
+  const token = await openSession(c.env.DB, user, device, runtime.now());
+  setCookie(c, COOKIE, token, {
+    path: "/", httpOnly: true, sameSite: "Strict", maxAge: SESSION_SECONDS, secure: new URL(c.req.url).protocol === "https:",
+  });
+  return c.body(null, 204);
+}

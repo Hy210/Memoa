@@ -1,0 +1,78 @@
+/* 보스 통합 */
+.board { max-width: 1480px; margin: 0 auto; padding: 18px 20px; }
+.board-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-bottom: 12px; }
+.board-head h2 { font-size: 1.375rem; }
+.board-head p { font-size: .9375rem; }
+.board-head p b { color: var(--warm); margin: 0 10px 0 4px; }
+.board-head small, .note { color: var(--sub); }
+.strips { display: grid; gap: 10px; }
+.strip { position: relative; min-width: 0; padding: 6px 14px 12px 158px; border-radius: 12px; background: var(--panel); overflow: hidden; }
+.strip .avatar { width: 166px; }
+.strip.unfetched .avatar, .strip.stale .avatar { opacity: .55; }
+.strip-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 4px 0; background: none; text-align: left; }
+.strip-head:hover strong { color: var(--warm); }
+.strip .warn { margin: 0 0 8px; }
+.stale .lanes { opacity: .55; }
+.note { padding: 4px 0; font-size: .875rem; }
+.lanes { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.lane { display: flex; flex-wrap: wrap; gap: 5px; }
+.lane li { position: relative; flex: none; width: 70px; border-radius: 8px; background: var(--raised); }
+.lane .done { background: #141926; color: var(--sub); }
+.face { display: grid; justify-items: center; gap: 2px; padding: 5px 0 7px; }
+.short { font-size: .8125rem; white-space: nowrap; }
+.question { position: absolute; top: 3px; right: 8px; color: var(--gold); }
+.monthly { flex: none; display: flex; gap: 10px; padding-left: 14px; border-left: 1px solid var(--line); }
+.monthly small { flex: none; color: var(--warm); }
+
+/* 길드 */
+.guild-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.guild-cards li { display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 124px; padding: 10px 18px; border-radius: 12px; background: var(--panel); }
+.guild-cards .picture { display: grid; place-items: center; flex: none; width: 118px; }
+.guild-cards h3 { margin: 0; font-size: 1rem; }
+.guild-cards b { color: var(--mint); font-size: 1.25rem; }
+.guild-cards small { display: block; color: var(--sub); }
+.guild-cards .twice { scale: 2; }
+/* 캐릭터 현황의 길드 탭 */
+.guild-cards.mine { margin: 0; }
+.guild-cards.mine li { position: relative; flex-direction: column; justify-content: flex-end; gap: 8px; min-height: 176px; padding: 14px 8px; border: 1px solid var(--line); background: var(--raised); text-align: center; }
+.guild-cards.mine .done { border-color: var(--done-line); background: var(--done); }
+.guild-cards.mine .picture { width: 100%; height: 104px; align-items: end; }
+.guild-cards.mine .picture:has(.twice) { align-items: center; }
+.guild-cards.mine .check { position: absolute; top: 8px; right: 8px; }
+.guild-cards.mine p { font-size: 1.0625rem; font-weight: 700; }
+.guild-cards .yes { color: var(--mint); }
+.guild-cards .none { color: var(--sub); }
+.guild-head, .guild-rows button { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); align-items: center; gap: 12px; padding: 8px 16px; }
+.guild-head { color: var(--sub); font-size: .875rem; }
+.guild-rows { display: grid; gap: 6px; }
+.guild-rows button { position: relative; overflow: hidden; width: 100%; min-height: 58px; border-radius: 10px; background: var(--panel); text-align: left; }
+.guild-rows button:hover { background: var(--raised); }
+.guild-rows .owner { min-width: 0; padding-left: 76px; }
+.guild-rows em { color: var(--gold); font-style: normal; }
+.guild-rows .message { grid-column: 2 / -1; color: var(--sub); font-size: .9375rem; }
+.cell { font-size: .9375rem; }
+.cell i { display: none; color: var(--sub); font-style: normal; font-size: .75rem; }
+.cell.yes { color: var(--mint); }
+.cell.none { color: var(--sub); }
+.guild-rows .old .cell { opacity: .5; }
+
+/* 결정 수익 */
+.week, .sales select { padding: 6px 10px; font-size: .9375rem; }
+.week { margin-left: auto; min-width: 264px; }
+.income-total { display: flex; align-items: center; gap: 14px; padding: 16px 20px; border-radius: 12px; background: var(--panel); }
+.income-total output { display: block; color: var(--gold); font-size: 1.75rem; font-weight: 700; line-height: 1.3; letter-spacing: -.02em; }
+.income-total p small { margin-left: 6px; color: var(--sub); }
+.income-total + .note { margin: 6px 4px 10px; }
+.incomes { display: grid; gap: 8px; }
+.incomes details { position: relative; overflow: hidden; padding: 0 14px; border-radius: 12px; background: var(--panel); }
+.incomes details[open] { padding-bottom: 12px; }
+.incomes summary { position: relative; display: flex; align-items: center; gap: 10px; min-height: 58px; margin: 0 -14px; padding: 0 16px 0 92px; cursor: pointer; }
+.incomes summary:hover strong { color: var(--warm); }
+.incomes summary b { flex: none; color: var(--mint); }
+.incomes summary .none { color: var(--sub); font-weight: 500; font-size: .9375rem; }
+.sales { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr)); gap: 6px; }
+.sales li { display: grid; grid-template-columns: 32px minmax(0, 1fr) 72px 128px; align-items: center; gap: 10px; min-height: 56px; padding: 5px 12px 5px 8px; border-radius: 8px; background: var(--raised); }
+.sale-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.share { text-align: right; font-size: .9375rem; }
+.share small { display: block; color: var(--sub); font-size: .75rem; }
+.incomes .small { margin-top: 10px; min-height: 44px; }

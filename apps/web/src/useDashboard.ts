@@ -1,7 +1,7 @@
 import type { ConnectOutcome, RefreshOutcome, RefreshTarget } from "@memoa/contracts";
 import { formatKstSeconds, isFresh } from "@memoa/core";
-import { useState } from "react";
-import { mergeSnapshot, type Provider, type Snapshot } from "./provider";
+import { useRef, useState } from "react";
+import { mergePatch, type Patch, type Provider, type Snapshot } from "./provider";
 import { describe, refreshAll } from "./refresh";
 import { explain, isSignedOut } from "./server/errors";
 
@@ -12,7 +12,15 @@ export function useDashboard(provider: Provider, initial: Snapshot, onSignedOut:
   const [message, setMessage] = useState("");
   const { live } = provider;
 
-  const apply = (next: Snapshot) => setSnapshot((shown) => mergeSnapshot(shown, next));
+  const apply = (patch: Patch) => setSnapshot((shown) => mergePatch(shown, patch));
+
+  /** 저장은 누른 순서대로 하나씩 보낸다. 응답이 뒤바뀌어 이전 값이 다시 보이지 않게 한다. */
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+  function save(work: () => Promise<Patch>): Promise<boolean> {
+    const result = saving.current.then(() => attempt(async () => apply(await work())));
+    saving.current = result;
+    return result;
+  }
 
   async function attempt(work: () => Promise<void>): Promise<boolean> {
     try {
@@ -35,8 +43,8 @@ export function useDashboard(provider: Provider, initial: Snapshot, onSignedOut:
   }
 
   async function fetchOne(target: RefreshTarget): Promise<RefreshOutcome> {
-    const { outcome, dashboard } = await live!.refresh(target);
-    apply(dashboard);
+    const { outcome, patch } = await live!.refresh(target);
+    apply(patch);
     return outcome;
   }
 
@@ -55,18 +63,18 @@ export function useDashboard(provider: Provider, initial: Snapshot, onSignedOut:
       if (live && snapshot.connected && !isFresh("hero", snapshot.weeks[id]?.fetchedAt, provider.now()))
         void fetching(async () => describe(await fetchOne({ kind: "hero", id })));
     },
-    saveTracked: (ids: ReadonlySet<string>) => attempt(async () => apply(await provider.saveTracked([...ids]))),
+    saveTracked: (ids: ReadonlySet<string>) => save(() => provider.saveTracked([...ids])),
     saveParty: (week: string, id: string, name: string, size: number) =>
-      attempt(async () => apply(await provider.saveParty(week, id, name, size))),
+      save(() => provider.saveParty(week, id, name, size)),
     async connect(key: string, replace: boolean): Promise<ConnectOutcome> {
       const { outcome, dashboard } = await live!.connect(key, replace);
-      apply(dashboard);
+      setSnapshot(dashboard);
       return outcome;
     },
-    disconnect: async (records: boolean) => apply(await live!.disconnect(records)),
+    disconnect: async (records: boolean) => setSnapshot(await live!.disconnect(records)),
     async registerDevice() {
       setMessage("지문이나 PIN으로 확인하세요.");
-      if (await attempt(async () => apply(await live!.registerDevice()))) setMessage("이 기기를 등록했습니다. 다음부터 지문이나 PIN으로 들어옵니다.");
+      if (await attempt(async () => setSnapshot(await live!.registerDevice()))) setMessage("이 기기를 등록했습니다. 다음부터 지문이나 PIN으로 들어옵니다.");
     },
     signOut: () => attempt(async () => {
       await live!.signOut();
