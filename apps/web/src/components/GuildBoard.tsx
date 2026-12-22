@@ -3,13 +3,14 @@ import {
   type GuildCount, type GuildKey, type Hero, type Weekly,
 } from "@memoa/core";
 import { useState } from "react";
-import { art, jobArt } from "../artwork";
+import { jobArt } from "../artwork";
+import { GuildPicture } from "./GuildCards";
 import { Sprite } from "./marks";
 
-const CARDS: Record<GuildKey, { picture: string; done: string; rest(count: GuildCount): string }> = {
-  flag: { picture: "Guild/flag", done: "완주", rest: (c) => rest(["미완주", c.pending], ["확인 필요", c.unknown]) },
-  culvert: { picture: "Guild/culvert", done: "참여", rest: (c) => rest(["기록 없음", c.unknown]) },
-  mission: { picture: "Events/quest", done: "달성", rest: (c) => rest(["미달성", c.pending], ["확인 필요", c.unknown]) },
+const CARDS: Record<GuildKey, { done: string; rest(count: GuildCount): string }> = {
+  flag: { done: "완주", rest: (c) => rest(["미완주", c.pending], ["확인 필요", c.unknown]) },
+  culvert: { done: "참여", rest: (c) => rest(["기록 없음", c.unknown]) },
+  mission: { done: "달성", rest: (c) => rest(["미달성", c.pending], ["확인 필요", c.unknown]) },
 };
 
 const rest = (...parts: [string, number][]) =>
@@ -87,7 +88,7 @@ export function GuildBoard({ heroes, weeks, now, onOpen }: Props) {
           const card = CARDS[key];
           return (
             <li key={key}>
-              <span className="picture"><Sprite src={art(card.picture)} /></span>
+              <GuildPicture content={key} />
               <div>
                 <h3>{label}</h3>
                 <p>{card.done} <b>{totals[key].done}</b>명</p>

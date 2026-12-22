@@ -207,6 +207,17 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4p
 .guild-cards h3 { margin: 0; font-size: 1rem; }
 .guild-cards b { color: var(--mint); font-size: 1.25rem; }
 .guild-cards small { display: block; color: var(--sub); }
+.guild-cards .twice { scale: 2; }
+/* 캐릭터 현황의 길드 탭 */
+.guild-cards.mine { margin: 0; }
+.guild-cards.mine li { position: relative; flex-direction: column; justify-content: flex-end; gap: 8px; min-height: 176px; padding: 14px 8px; border: 1px solid var(--line); background: var(--raised); text-align: center; }
+.guild-cards.mine .done { border-color: #242c3e; background: #171d29; }
+.guild-cards.mine .picture { width: 100%; height: 104px; align-items: end; }
+.guild-cards.mine .picture:has(.twice) { align-items: center; }
+.guild-cards.mine .check { position: absolute; top: 8px; right: 8px; }
+.guild-cards.mine p { font-size: 1.0625rem; font-weight: 700; }
+.guild-cards .yes { color: var(--mint); }
+.guild-cards .none { color: var(--sub); }
 .guild-head, .guild-rows button { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); align-items: center; gap: 12px; padding: 8px 16px; }
 .guild-head { color: var(--sub); font-size: .875rem; }
 .guild-rows { display: grid; gap: 6px; }
@@ -333,7 +344,9 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4p
   .guild-cards { gap: 6px; }
   .guild-cards li { flex-direction: column; justify-content: flex-end; gap: 6px; padding: 10px 4px; text-align: center; }
   .guild-cards .picture { width: 100%; height: 104px; align-items: end; overflow: hidden; }
+  .guild-cards .picture:has(.twice) { align-items: center; }
   .guild-cards h3 { font-size: .875rem; }
+  .guild-cards.mine p { font-size: .9375rem; }
   .guild-head { display: none; }
   .guild-rows button { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px 12px; }
   .guild-rows .owner, .guild-rows .message { grid-column: 1 / -1; }

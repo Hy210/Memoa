@@ -1,6 +1,7 @@
 import { pendingOf, progressOf, type BossItem, type TaskItem, type Weekly } from "@memoa/core";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { bossIcon, difficultyArt } from "../artwork";
+import { GuildCards } from "./GuildCards";
 import { Check, Sprite } from "./marks";
 
 const TABS = [
@@ -27,7 +28,7 @@ function BossRow({ item }: { item: BossItem }) {
 
 const TaskRow = ({ item }: { item: TaskItem }) => (
   <>
-    <span className="name">{item.name.replace(/^\[길드\]\s*/, "")}</span>
+    <span className="name">{item.name}</span>
     <span className={item.done === null ? "status unknown" : "status"}>{item.status}</span>
     {item.done && <Check />}
   </>
@@ -82,7 +83,9 @@ export function TaskTabs({ weekly, live }: { weekly: Weekly | undefined; live: b
         </button>
       </div>
       <div role="tabpanel" id="task-panel" aria-labelledby={`tab-${active}`} tabIndex={0}>
-        {items.length > 0 ? (
+        {items.length > 0 && active === "guild" ? (
+          <GuildCards weekly={weekly} pendingOnly={pendingOnly} />
+        ) : items.length > 0 ? (
           <ul className="rows">
             {items.map((item, i) => (
               <li key={`${item.name}-${i}`} className={item.done ? "done" : undefined}>
