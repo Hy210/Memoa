@@ -175,6 +175,26 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4p
 .monthly { flex: none; display: flex; gap: 10px; padding-left: 14px; border-left: 1px solid var(--line); }
 .monthly small { flex: none; color: var(--warm); }
 
+/* 길드 */
+.guild-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.guild-cards li { display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 124px; padding: 10px 18px; border-radius: 12px; background: var(--panel); }
+.guild-cards .picture { display: grid; place-items: center; flex: none; width: 118px; }
+.guild-cards h3 { margin: 0; font-size: 1rem; }
+.guild-cards b { color: var(--mint); font-size: 1.25rem; }
+.guild-cards small { display: block; color: var(--sub); }
+.guild-head, .guild-rows button { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); align-items: center; gap: 12px; padding: 8px 16px; }
+.guild-head { color: var(--sub); font-size: .875rem; }
+.guild-rows { display: grid; gap: 6px; }
+.guild-rows button { width: 100%; min-height: 58px; border-radius: 10px; background: var(--panel); text-align: left; }
+.guild-rows button:hover { background: var(--raised); }
+.guild-rows .owner { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.guild-rows .message { grid-column: 2 / -1; color: var(--sub); font-size: .9375rem; }
+.cell { font-size: .9375rem; }
+.cell i { display: none; color: var(--sub); font-style: normal; font-size: .75rem; }
+.cell.yes { color: var(--mint); }
+.cell.none { color: var(--sub); }
+.guild-rows .old .cell { opacity: .5; }
+
 /* 캐릭터 관리 */
 .manager { width: min(840px, 100vw - 32px); height: min(720px, 100dvh - 32px); max-width: none; max-height: none; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--text); }
 .manager::backdrop { background: #080a11b8; }
@@ -205,6 +225,14 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4p
   .events { grid-column: 2; }
 }
 @media (max-width: 959px) {
+  .topbar small { display: none; }
+  .pages { margin-left: 8px; }
+  .pages a { padding: 0 8px; }
+  .demo { flex-direction: column; align-items: flex-end; gap: 2px; }
+  .guild-cards li { gap: 8px; padding: 10px; }
+  .guild-cards .picture { width: 104px; }
+  .guild-cards h3 { word-break: keep-all; }
+  .guild-cards b { font-size: 1.125rem; }
   .scene::after { background: linear-gradient(90deg, #171a2b 20%, #171a2bc0 60%, #171a2b40); }
   .scene .portrait { right: -10px; }
   [role="tablist"] { flex-basis: 100%; }
@@ -214,6 +242,7 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4p
 /* 모바일: 추적 목록을 상단 가로 전환으로 */
 @media (max-width: 719px) {
   .topbar { padding: 10px 14px; }
+  .demo { flex-direction: row; align-items: center; gap: 10px; }
   body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   .pages { position: fixed; z-index: 5; inset: auto 0 0; gap: 0; margin: 0; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--line); background: var(--panel); }
   .pages a { flex: 1; justify-content: center; min-height: 60px; border: solid transparent; border-width: 3px 0 0; font-size: .9375rem; }
@@ -221,6 +250,16 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4p
   .board-head p { order: 1; width: 100%; }
   .strip { padding: 4px 12px 10px; }
   .strip-head time { display: none; }
+  .pages a { gap: 5px; padding: 0 4px; font-size: .8125rem; }
+  .guild-cards { gap: 6px; }
+  .guild-cards li { flex-direction: column; justify-content: flex-end; gap: 6px; padding: 10px 4px; text-align: center; }
+  .guild-cards .picture { width: 100%; height: 104px; align-items: end; overflow: hidden; }
+  .guild-cards h3 { font-size: .875rem; }
+  .guild-head { display: none; }
+  .guild-rows button { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px 12px; }
+  .guild-rows .owner, .guild-rows .message { grid-column: 1 / -1; }
+  .cell { font-size: .875rem; }
+  .cell i { display: block; }
   /* 보스 줄만 가로로 움직인다 */
   .lanes { overflow-x: auto; justify-content: flex-start; margin: 0 -12px; padding: 0 12px 4px; scrollbar-width: thin; }
   .lane { flex-wrap: nowrap; }

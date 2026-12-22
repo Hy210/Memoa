@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  accountEpic, activeEvents, boardTotals, countdown, InvalidResponseError, isSunday, maxParty, parseEvents, parseHeroes,
+  accountEpic, activeEvents, boardTotals, countdown, guildOf, guildTotals, InvalidResponseError, isSunday, maxParty, parseEvents, parseHeroes,
   parseSchedule, pendingOf, priceOf, progressOf, recordSales, revenueOf, setParty, weekOf, weekState,
   type Done, type TaskItem, type Weekly,
 } from "../src/index";
@@ -79,6 +79,29 @@ test("플래그, 수로, 퀘스트 상태", () => {
   expect(smoke.quests.map((q) => [q.status, q.done])).toEqual([
     ["완료", true], ["진행 중", false], ["확인 필요", null], ["3 / 3", true], ["1,200 점/회", null],
   ]);
+});
+
+test("길드 비교는 세 콘텐츠를 이름으로 찾고 이번 주 기록만 센다", () => {
+  const guild = (flag: number, culvert: number, mission: number) => parseSchedule({
+    boss_contents: [],
+    weekly_contents: [
+      { content_name: "[길드] 지하 수로", now_count: culvert },
+      { content_name: "[길드] 플래그 레이스", now_count: flag },
+      { content_name: "[길드] 주간 미션 포인트", now_count: mission, max_count: 10 },
+    ],
+  }).guild;
+  const records = [
+    weekly(RESET, { guild: guild(1000, 0, 10) }), weekly(RESET, { guild: guild(0, 500, 3) }), weekly(RESET),
+    weekly(RESET - 1, { guild: guild(1000, 500, 10) }), undefined,
+  ];
+  expect(guildOf(records[0]).flag?.status).toBe("완주 · 1,000점");
+  expect(guildOf(records[2])).toEqual({ flag: undefined, culvert: undefined, mission: undefined });
+  expect(guildTotals(records, RESET)).toEqual({
+    // 수로 0점은 미참여로 단정하지 않으므로 pending이 아니라 unknown이다
+    flag: { done: 1, pending: 1, unknown: 0 },
+    culvert: { done: 1, pending: 0, unknown: 1 },
+    mission: { done: 1, pending: 1, unknown: 0 },
+  });
 });
 
 describe("주차 전환", () => {

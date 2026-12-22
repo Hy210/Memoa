@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 export const ROUTES = [
   { path: "home", label: "캐릭터 현황", icon: "Events/calendar" },
   { path: "board", label: "보스 통합", icon: "Events/arena" },
+  { path: "guild", label: "길드", icon: "Events/guild" },
 ] as const;
 export type Route = (typeof ROUTES)[number]["path"];
 

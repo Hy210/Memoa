@@ -1,6 +1,7 @@
 import { accountEpic, formatKst, recordSales, revenueOf, weekOf, weekState, type Ledger } from "@memoa/core";
 import { useEffect, useMemo, useState } from "react";
 import { BossBoard } from "./components/BossBoard";
+import { GuildBoard } from "./components/GuildBoard";
 import { CharacterManager } from "./components/CharacterManager";
 import { CharacterBanner } from "./components/CharacterBanner";
 import { EpicPanel } from "./components/EpicPanel";
@@ -78,6 +79,8 @@ export function App({ provider }: { provider: Provider }) {
       </header>
       {route === "board" && heroes.length > 0 ? (
         <BossBoard heroes={heroes} weeks={weeks} now={now} onOpen={open} />
+      ) : route === "guild" && heroes.length > 0 ? (
+        <GuildBoard heroes={heroes} weeks={weeks} now={now} onOpen={open} />
       ) : (
       <div className="layout">
         <Roster heroes={heroes} weeks={weeks} now={now} selected={hero?.id} onSelect={select} onManage={() => setManaging(true)} />

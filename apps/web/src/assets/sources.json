@@ -546,5 +546,15 @@
   {
     "file": "town.png",
     "path": "Map/Back/Lacheln.img/back/44"
+  },
+  {
+    "file": "Guild/flag.png",
+    "path": "UI/GuildUI2.img/guild/main/pages/guildContents/backgrnd",
+    "note": "플래그 레이스 칸의 캐릭터만 잘라 창 배경을 투명하게 했다"
+  },
+  {
+    "file": "Guild/culvert.png",
+    "path": "UI/GuildUI2.img/guild/main/pages/guildContents/backgrnd",
+    "note": "지하 수로 칸의 캐릭터만 잘라 창 배경을 투명하게 했다"
   }
 ]
