@@ -1,24 +1,6 @@
-import type { ErrorBody, MockAccount, RefreshPlan, RefreshResult } from "@memoa/contracts";
-import { ProviderError, type Provider, type Snapshot } from "../provider";
-
-async function request(method: string, path: string, body?: unknown): Promise<Response> {
-  let response: Response;
-  try {
-    response = await fetch(`/api${path}`, {
-      method,
-      ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
-    });
-  } catch {
-    throw new ProviderError("offline");
-  }
-  if (response.ok) return response;
-  const error = (await response.json().catch(() => null)) as ErrorBody | null;
-  throw new ProviderError(error?.code ?? "internal");
-}
-
-const read = async <T>(...args: Parameters<typeof request>): Promise<T> => (await request(...args)).json() as Promise<T>;
-
-export const enterMock = (account: MockAccount) => request("POST", "/mock/session", { account });
+import type { RefreshPlan, RefreshResult } from "@memoa/contracts";
+import type { Provider, Snapshot } from "../provider";
+import { read, request } from "./request";
 
 /** 같은 출처의 메모아 서버. 시계는 마지막 응답의 서버 시각을 따른다. */
 export function serverProvider(): Provider {

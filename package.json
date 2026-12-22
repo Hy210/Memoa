@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": "^22.12.0 || >=24.0.0"
+    "node": "^22.18.0 || >=24.0.0"
   },
   "workspaces": [
     "packages/*",
@@ -15,7 +15,8 @@
     "preview": "npm run preview -w @memoa/web",
     "test": "vitest run",
     "typecheck": "tsc -p packages/core && tsc -p packages/contracts && tsc -p apps/api && tsc -p apps/web",
-    "dev:server": "npm run build:server -w @memoa/web && npm run dev -w @memoa/api"
+    "dev:server": "npm run build:server -w @memoa/web && npm run dev -w @memoa/api",
+    "invite": "npm run invite -w @memoa/api --silent"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

@@ -13,6 +13,13 @@ export interface Runtime {
   sleep(ms: number): Promise<void>;
 }
 
+export interface Session {
+  user: string;
+  /** 이 세션을 연 패스키. 모의 계정이면 null */
+  credential: string | null;
+  connection: Connection;
+}
+
 export interface Connection {
   id: string;
   mock_account: string;

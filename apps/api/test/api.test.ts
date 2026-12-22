@@ -1,18 +1,14 @@
-import { readFileSync } from "node:fs";
 import type { Dashboard, RefreshPlan, RefreshResult, RefreshTarget } from "@memoa/contracts";
-import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { getPlatformProxy } from "wrangler";
 import { createApp } from "../src/app";
-import type { Bindings } from "../src/env";
 import { mockTransport } from "../src/mock";
 import { DAILY_LIMIT } from "../src/refresh";
+import { openDatabase } from "./setup";
 
 const MINUTE = 60_000;
 const START = Date.parse("2026-12-22T13:00:00+09:00");
-const TABLES = ["party", "income", "calls", "cache", "heroes", "sessions", "connections", "users"];
 
-let platform: Awaited<ReturnType<typeof getPlatformProxy<Bindings & Record<string, unknown>>>>;
+let store: Awaited<ReturnType<typeof openDatabase>>;
 let db: D1Database;
 let now = START;
 /** 가짜 넥슨이 받은 경로. ocid가 있으면 ocid만 남긴다 */
@@ -34,15 +30,12 @@ const app = createApp({
 });
 
 beforeAll(async () => {
-  // 실행할 때와 같은 설정의 로컬 D1을 메모리에만 만든다
-  platform = await getPlatformProxy({ configPath: fileURLToPath(new URL("../wrangler.jsonc", import.meta.url)), persist: false });
-  db = platform.env.DB;
-  const sql = readFileSync(new URL("../migrations/0001_init.sql", import.meta.url), "utf8").replace(/--.*$/gm, "");
-  await db.batch(sql.split(";").filter((part) => part.trim()).map((part) => db.prepare(part)));
+  store = await openDatabase();
+  db = store.db;
 });
-afterAll(() => platform.dispose());
+afterAll(() => store.close());
 beforeEach(async () => {
-  await db.batch(TABLES.map((table) => db.prepare(`DELETE FROM ${table}`)));
+  await store.clear();
   [now, calls, slept, replies] = [START, [], [], {}];
 });
 

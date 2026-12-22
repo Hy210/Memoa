@@ -5,6 +5,7 @@ import { BossBoard } from "./components/BossBoard";
 import { GuildBoard } from "./components/GuildBoard";
 import { CharacterManager } from "./components/CharacterManager";
 import { CharacterBanner } from "./components/CharacterBanner";
+import { DeviceManager } from "./components/DeviceManager";
 import { EpicPanel } from "./components/EpicPanel";
 import { EventPanel } from "./components/EventPanel";
 import { IncomeBoard } from "./components/IncomeBoard";
@@ -42,6 +43,7 @@ export function App({ provider, initial, onSignedOut }: Props) {
   }, [route]);
   const [snapshot, setSnapshot] = useState(initial);
   const [managing, setManaging] = useState(false);
+  const [showDevices, setShowDevices] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const { weeks, events, ledger } = snapshot;
@@ -126,7 +128,7 @@ export function App({ provider, initial, onSignedOut }: Props) {
         {live ? (
           <div className="demo">
             <b>모의 서버</b>
-            <button type="button" className="small" onClick={() => attempt(async () => { await live.signOut(); onSignedOut(); })}>나가기</button>
+            <button type="button" className="small" onClick={() => setShowDevices(true)}>기기</button>
             <button type="button" className="small refresh" disabled={busy} onClick={refreshEverything}>새로고침</button>
           </div>
         ) : (
@@ -168,6 +170,13 @@ export function App({ provider, initial, onSignedOut }: Props) {
           live={live && { busy, checkedAt: snapshot.eventsAt, onRefresh: () => fetching(async () => describe(await fetchOne({ kind: "events" }))) }}
         />
       </div>
+      )}
+      {live && showDevices && (
+        <DeviceManager
+          onClose={() => setShowDevices(false)}
+          onSignOut={() => { setShowDevices(false); void attempt(async () => { await live.signOut(); onSignedOut(); }); }}
+          onExpired={onSignedOut}
+        />
       )}
       {managing && (
         <CharacterManager

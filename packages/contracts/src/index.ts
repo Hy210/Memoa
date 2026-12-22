@@ -59,7 +59,27 @@ export interface PartyChange {
   size: number;
 }
 
-export type ErrorCode = "unauthorized" | "forbidden" | "not_found" | "bad_request" | "unavailable" | "internal";
+export interface Device {
+  id: string;
+  name: string;
+  createdAt: number;
+  usedAt: number;
+  /** 지금 쓰는 기기인지 */
+  current: boolean;
+}
+
+export interface DeviceCode {
+  code: string;
+  expiresAt: number;
+}
+
+export type ErrorCode =
+  | "unauthorized"
+  /** 등록 코드가 틀렸거나 만료됐다 */
+  | "invalid_code"
+  /** 패스키 응답을 확인하지 못했거나 등록되지 않은 기기다 */
+  | "passkey"
+  | "forbidden" | "not_found" | "bad_request" | "unavailable" | "internal";
 export interface ErrorBody {
   code: ErrorCode;
 }
