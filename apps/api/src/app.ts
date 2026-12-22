@@ -1,6 +1,5 @@
-import { bodyLimit } from "hono/body-limit";
 import type { Runtime } from "./env";
-import { fail, newApp } from "./http";
+import { BODY_LIMIT, fail, newApp } from "./http";
 import { authRoutes } from "./routes/auth";
 import { recordRoutes } from "./routes/records";
 
@@ -9,13 +8,13 @@ const LOOPBACK = /(^|\.)localhost$|^127\.0\.0\.1$/;
 export function createApp(runtime: Runtime) {
   const app = newApp();
 
-  app.use(bodyLimit({ maxSize: 64 * 1024 }));
   app.use(async (c, next) => {
     c.header("Cache-Control", "no-store");
     const url = new URL(c.req.url);
     if (url.protocol === "http:" && !LOOPBACK.test(url.hostname)) return fail(c, "forbidden");
     // 다른 사이트에서 보낸 변경 요청을 막는다
     if (c.req.method !== "GET") {
+      if (Number(c.req.header("Content-Length") ?? 0) > BODY_LIMIT) return fail(c, "bad_request");
       const site = c.req.header("Sec-Fetch-Site");
       if (site ? site !== "same-origin" : c.req.header("Origin") !== url.origin) return fail(c, "forbidden");
     }

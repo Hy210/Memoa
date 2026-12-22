@@ -2,7 +2,7 @@ import type { ConnectResult, Device, DeviceCode, RefreshResult, RefreshTarget } 
 import type { Context } from "hono";
 import { getCookie } from "hono/cookie";
 import { connect, disconnect, keyOf } from "../connection";
-import { readDashboard, readTarget, saveParty, saveTracked } from "../dashboard";
+import { readDashboard, saveParty, saveTracked } from "../dashboard";
 import { deviceCode, listDevices, removeDevice } from "../devices";
 import type { Runtime } from "../env";
 import { body, fail, type App, type Env } from "../http";
@@ -95,8 +95,7 @@ export function recordRoutes(app: App, runtime: Runtime) {
   app.post("/refresh", async (c) => {
     const target = targetOf(await body(c));
     if (!target) return fail(c, "bad_request");
-    const outcome = await refresh(c.env.DB, c.var.connection, target, runtime, c.env.KEY_SECRET);
-    if (!outcome) return fail(c, "not_found");
-    return c.json<RefreshResult>({ outcome, patch: await readTarget(c.env.DB, c.var.connection.id, target, runtime.now()) });
+    const result = await refresh(c.env.DB, c.var.connection, target, runtime, c.env.KEY_SECRET);
+    return result ? c.json<RefreshResult>(result) : fail(c, "not_found");
   });
 }

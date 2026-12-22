@@ -1,6 +1,7 @@
 import { MOCK_ACCOUNTS, type ConnectOutcome, type EntryStatus, type MockAccount } from "@memoa/contracts";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import { deleteCookie, getCookie } from "hono/cookie";
+import { loginOptions } from "../challenge";
 import { OWNER } from "../code";
 import { enterWithKey, findOwner, keyOf } from "../connection";
 import { deviceCode, findInvite, NAME_LIMIT, useInvite } from "../devices";
@@ -41,7 +42,7 @@ export function authRoutes(app: App, runtime: Runtime) {
     return enter(c, runtime, added.user, added.device);
   });
 
-  app.post("/auth/login/options", async (c) => c.json(await (await passkey()).loginOptions(c.env.DB, new URL(c.req.url), runtime.now())));
+  app.post("/auth/login/options", async (c) => c.json(await loginOptions(c.env.DB, new URL(c.req.url), runtime.now())));
 
   app.post("/auth/login", async (c) => {
     const { response } = await body(c);

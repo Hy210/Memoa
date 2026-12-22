@@ -16,9 +16,19 @@ const STATUS = {
 
 export const fail = (c: Context, code: ErrorCode) => c.json<ErrorBody>({ code }, STATUS[code]);
 
-/** 객체가 아닌 본문은 빈 객체로 본다. 값은 쓰는 곳에서 하나씩 확인한다. */
+/** 본문은 가장 큰 패스키 응답도 몇 KB다. */
+export const BODY_LIMIT = 64 * 1024;
+
+/** 객체가 아니거나 너무 긴 본문은 빈 객체로 본다. 값은 쓰는 곳에서 하나씩 확인한다. */
 export async function body(c: Context): Promise<Record<string, unknown>> {
-  const value: unknown = await c.req.json().catch(() => null);
+  const text = await c.req.text();
+  if (text.length > BODY_LIMIT) return {};
+  let value: unknown = null;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    // 빈 객체로 본다
+  }
   return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 

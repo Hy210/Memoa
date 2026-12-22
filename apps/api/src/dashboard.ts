@@ -1,7 +1,9 @@
 import type { Dashboard, DashboardPatch, PartyChange, RefreshTarget } from "@memoa/contracts";
-import { maxParty, weekOf, type CharacterWeek, type Hero, type Ledger, type Notice, type Sale, type Weekly } from "@memoa/core";
+import { maxParty, type CharacterWeek, type Hero, type Ledger, type Notice, type Sale, type Weekly } from "@memoa/core";
 import type { Session } from "./env";
-import { KEEP } from "./refresh";
+
+/** 넥슨에서 받은 기록은 30일 안에 갱신하거나 지워야 한다 */
+export const KEEP = 30 * 86_400_000;
 
 type HeroRow = Hero & { tracked: number };
 interface CacheRow { resource: string; data: string; fetched_at: number }
@@ -60,21 +62,23 @@ const ledgerEntry = (db: D1Database, connection: string, week: string, hero: str
   db.prepare("SELECT week, hero_id, boss, size FROM party WHERE connection_id = ?1 AND week = ?2 AND hero_id = ?3").bind(connection, week, hero),
 ];
 
-/** 방금 조회한 항목만 읽는다. */
-export async function readTarget(db: D1Database, connection: string, target: RefreshTarget, now: number): Promise<DashboardPatch> {
-  if (target.kind === "roster") return { now, ...roster((await heroesOf(db, connection).all<HeroRow>()).results) };
-  const cached = (resource: string) =>
-    db.prepare("SELECT data, fetched_at FROM cache WHERE connection_id = ?1 AND resource = ?2 AND data IS NOT NULL").bind(connection, resource);
-  if (target.kind === "events") {
-    const row = await cached("events").first<CacheRow>();
-    return row ? { now, events: JSON.parse(row.data) as Notice[], eventsAt: row.fetched_at } : { now };
-  }
-  const [cache, income, party] = await db.batch<unknown>([cached(`hero:${target.id}`), ...ledgerEntry(db, connection, weekOf(now), target.id)]);
-  const [row] = cache!.results as CacheRow[];
+/** 한 항목의 저장된 기록을 읽는 문장. 저장하는 batch 뒤에 붙이면 DB를 한 번만 오간다. */
+export function targetStatements(db: D1Database, connection: string, target: RefreshTarget, week: string): D1PreparedStatement[] {
+  if (target.kind === "roster") return [heroesOf(db, connection)];
+  const cached = db.prepare("SELECT data, fetched_at FROM cache WHERE connection_id = ?1 AND resource = ?2 AND data IS NOT NULL")
+    .bind(connection, target.kind === "hero" ? `hero:${target.id}` : "events");
+  return target.kind === "hero" ? [cached, ...ledgerEntry(db, connection, week, target.id)] : [cached];
+}
+
+/** targetStatements의 결과를 화면이 합칠 수 있는 모양으로 바꾼다. */
+export function targetPatch(target: RefreshTarget, results: readonly D1Result<unknown>[], now: number): DashboardPatch {
+  if (target.kind === "roster") return { now, ...roster(results[0]!.results as HeroRow[]) };
+  const [row] = results[0]!.results as CacheRow[];
+  if (target.kind === "events") return row ? { now, events: JSON.parse(row.data) as Notice[], eventsAt: row.fetched_at } : { now };
   return {
     now,
     ...(row && { weeks: { [target.id]: JSON.parse(row.data) as Weekly } }),
-    ledger: ledgerOf(income!.results as IncomeRow[], party!.results as PartyRow[]),
+    ledger: ledgerOf(results[1]!.results as IncomeRow[], results[2]!.results as PartyRow[]),
   };
 }
 

@@ -1,5 +1,6 @@
-import type { FailureCode, RefreshOutcome, RefreshPlan, RefreshTarget } from "@memoa/contracts";
-import { InvalidResponseError, isFresh, parseEvents, parseHeroes, parseSchedule, recordSales, staleBefore, weekOf, type Hero } from "@memoa/core";
+import type { FailureCode, RefreshOutcome, RefreshPlan, RefreshResult, RefreshTarget } from "@memoa/contracts";
+import { InvalidResponseError, isFresh, parseEvents, parseHeroes, parseSchedule, recordSales, staleBefore, weekOf, type Hero, type Weekly } from "@memoa/core";
+import { KEEP, targetPatch, targetStatements } from "./dashboard";
 import type { Connection, Runtime } from "./env";
 import { callNexon, NexonError, PATHS } from "./nexon";
 import { unseal } from "./vault";
@@ -9,8 +10,6 @@ export const DAILY_LIMIT = 800;
 const SPACING = 350;
 const RETRY = 60_000;
 const REFRESH_ALL = 2 * 60_000;
-/** 넥슨에서 받은 기록은 30일 안에 갱신하거나 지워야 한다 */
-export const KEEP = 30 * DAY;
 
 /** 한 항목의 문제라 다른 항목은 계속 조회해도 되는 실패 */
 const LOCAL: readonly FailureCode[] = ["waiting", "not_found", "invalid_response", "preparing"];
@@ -49,6 +48,20 @@ export function rosterStatements(db: D1Database, held: Held, heroes: readonly He
   ];
 }
 
+function heroStatements(db: D1Database, held: Held, hero: string, weekly: Weekly) {
+  const week = weekOf(weekly.fetchedAt);
+  const sales = recordSales({}, hero, weekly, weekly.fetchedAt)[week]?.[hero]?.sales ?? [];
+  return [
+    db.prepare(
+      `INSERT INTO income (connection_id, week, hero_id, fetched_at, sales)
+       SELECT ?1, ?4, ?5, ?6, ?7 WHERE ${HELD}
+       ON CONFLICT (connection_id, week, hero_id) DO UPDATE SET fetched_at = excluded.fetched_at, sales = excluded.sales
+       WHERE excluded.fetched_at >= income.fetched_at`,
+    ).bind(...held, week, hero, weekly.fetchedAt, JSON.stringify(sales)),
+    done(db, held, JSON.stringify(weekly), weekly.fetchedAt),
+  ];
+}
+
 /**
  * 캐시 만료, 429 대기, 24시간 한도, 같은 항목의 중복을 한 트랜잭션에서 확인하고 호출 한 건을 예약한다.
  * 호출 시각은 연결 전체에서 350ms 이상 떨어지게 잡는다.
@@ -56,16 +69,20 @@ export function rosterStatements(db: D1Database, held: Held, heroes: readonly He
 async function reserve(db: D1Database, connection: string, target: RefreshTarget, now: number) {
   const resource = resourceOf(target);
   const token = crypto.randomUUID();
-  const results = await db.batch<{ at: number }>([
+  const hero = target.kind === "hero" ? target.id : null;
+  const mine = "SELECT ocid FROM heroes WHERE connection_id = ?1 AND id = ?2 AND tracked = 1";
+  const [heroes, , , calls] = await db.batch<{ ocid: string; at: number }>([
+    db.prepare(mine).bind(connection, hero),
     db.prepare("DELETE FROM calls WHERE connection_id = ?1 AND at <= ?2").bind(connection, now - DAY),
     db.prepare(
       `INSERT INTO cache (connection_id, resource, reservation, retry_at)
        SELECT id, ?2, ?3, ?4 + ${RETRY} FROM connections
        WHERE id = ?1 AND blocked_until <= ?4
          AND (SELECT count(*) FROM calls WHERE connection_id = ?1) < ${DAILY_LIMIT}
+         AND (?6 IS NULL OR EXISTS (${mine.replace("?2", "?6")}))
        ON CONFLICT (connection_id, resource) DO UPDATE SET reservation = excluded.reservation, retry_at = excluded.retry_at
        WHERE cache.retry_at <= ?4 AND (cache.fetched_at IS NULL OR cache.fetched_at <= ?5)`,
-    ).bind(connection, resource, token, now, staleBefore(target.kind, now)),
+    ).bind(connection, resource, token, now, staleBefore(target.kind, now), hero),
     db.prepare(
       `INSERT INTO calls (connection_id, at)
        SELECT ?1, max(?4, coalesce((SELECT max(at) FROM calls WHERE connection_id = ?1), 0) + ${SPACING})
@@ -73,8 +90,8 @@ async function reserve(db: D1Database, connection: string, target: RefreshTarget
     ).bind(connection, resource, token, now),
     db.prepare("DELETE FROM cache WHERE connection_id = ?1 AND resource NOT IN ('roster', ?2) AND fetched_at <= ?3").bind(connection, resource, now - KEEP),
   ]);
-  const slot = results[2]?.results[0];
-  return slot ? { resource, token, at: slot.at } : null;
+  const at = calls?.results[0]?.at;
+  return { resource, token, at: at ?? null, ocid: heroes?.results[0]?.ocid ?? null };
 }
 
 /** 예약하지 못한 이유 */
@@ -90,57 +107,44 @@ async function refusal(db: D1Database, connection: string, target: RefreshTarget
   return failed("quota", (row.oldest ?? now) + DAY);
 }
 
-/** 외부 호출은 요청 하나에 최대 한 번이다. 추적하지 않는 캐릭터나 남의 ID면 null */
-export async function refresh(db: D1Database, connection: Connection, target: RefreshTarget, runtime: Runtime, secret: string | undefined): Promise<RefreshOutcome | null> {
-  let path: string = target.kind === "roster" ? PATHS.roster : PATHS.events;
-  if (target.kind === "hero") {
-    const hero = await db.prepare("SELECT ocid FROM heroes WHERE connection_id = ?1 AND id = ?2 AND tracked = 1")
-      .bind(connection.id, target.id).first<{ ocid: string }>();
-    if (!hero) return null;
-    path = PATHS.schedule(hero.ocid);
-  }
+/** 조회하지 않았거나 실패했을 때 이전 기록을 읽는다. */
+async function stored(db: D1Database, connection: string, target: RefreshTarget, outcome: RefreshOutcome, now: number): Promise<RefreshResult> {
+  return { outcome, patch: targetPatch(target, await db.batch(targetStatements(db, connection, target, weekOf(now))), now) };
+}
 
-  const { mock } = connection;
-  const key = mock ?? (connection.credential && (await unseal(secret, connection.id, connection.credential)));
-  if (!key) return failed("credential");
-
+/** 외부 호출은 요청 하나에 최대 한 번이다. 고르지 않은 캐릭터나 남의 ID면 null */
+export async function refresh(db: D1Database, connection: Connection, target: RefreshTarget, runtime: Runtime, secret: string | undefined): Promise<RefreshResult | null> {
+  const { id, mock } = connection;
   const asked = runtime.now();
-  const slot = await reserve(db, connection.id, target, asked);
-  if (!slot) return refusal(db, connection.id, target, asked);
+  const giveUp = (outcome: RefreshOutcome) => stored(db, id, target, outcome, runtime.now());
+  const key = mock ?? (connection.credential && (await unseal(secret, id, connection.credential)));
+  if (!key) return giveUp(failed("credential"));
+
+  const slot = await reserve(db, id, target, asked);
+  if (target.kind === "hero" && slot.ocid === null) return null;
+  if (slot.at === null) return giveUp(await refusal(db, id, target, asked));
   if (slot.at > asked) await runtime.sleep(slot.at - asked);
 
   const at = runtime.now();
-  const held = [connection.id, slot.resource, slot.token] as const;
+  const held: Held = [id, slot.resource, slot.token];
+  const path = target.kind === "hero" ? PATHS.schedule(slot.ocid!) : PATHS[target.kind];
+  let writes: D1PreparedStatement[];
   try {
     const node = await callNexon(mock ? runtime.mock : runtime.transport, key, path, runtime.now);
-    if (target.kind === "roster") {
-      await db.batch(rosterStatements(db, held, parseHeroes(node, (ocid) => ocid), at));
-    } else if (target.kind === "events") {
-      await done(db, held, JSON.stringify(parseEvents(node)), at).run();
-    } else {
-      // 초기화 시각에 걸친 응답은 어느 주의 기록인지 알 수 없어 버린다
-      if (weekOf(at) !== weekOf(runtime.now())) return failed("waiting", asked + RETRY);
-      const weekly = { ...parseSchedule(node), fetchedAt: at };
-      const week = weekOf(at);
-      const sales = recordSales({}, target.id, weekly, at)[week]?.[target.id]?.sales ?? [];
-      await db.batch([
-        db.prepare(
-          `INSERT INTO income (connection_id, week, hero_id, fetched_at, sales)
-           SELECT ?1, ?4, ?5, ?6, ?7 WHERE ${HELD}
-           ON CONFLICT (connection_id, week, hero_id) DO UPDATE SET fetched_at = excluded.fetched_at, sales = excluded.sales
-           WHERE excluded.fetched_at >= income.fetched_at`,
-        ).bind(...held, week, target.id, at, JSON.stringify(sales)),
-        done(db, held, JSON.stringify(weekly), at),
-      ]);
-    }
-    return { status: "updated" };
+    if (target.kind === "roster") writes = rosterStatements(db, held, parseHeroes(node, (ocid) => ocid), at);
+    else if (target.kind === "events") writes = [done(db, held, JSON.stringify(parseEvents(node)), at)];
+    // 초기화 시각에 걸친 응답은 어느 주의 기록인지 알 수 없어 버린다
+    else if (weekOf(at) !== weekOf(runtime.now())) return giveUp(failed("waiting", asked + RETRY));
+    else writes = heroStatements(db, held, target.id, { ...parseSchedule(node), fetchedAt: at });
   } catch (error) {
-    if (error instanceof InvalidResponseError) return failed("invalid_response", asked + RETRY);
+    if (error instanceof InvalidResponseError) return giveUp(failed("invalid_response", asked + RETRY));
     if (!(error instanceof NexonError)) throw error;
-    if (error.code !== "rate_limited") return failed(error.code, asked + RETRY);
-    await db.prepare("UPDATE connections SET blocked_until = max(blocked_until, ?2) WHERE id = ?1").bind(connection.id, error.retryAt).run();
-    return failed("rate_limited", error.retryAt);
+    if (error.code !== "rate_limited") return giveUp(failed(error.code, asked + RETRY));
+    await db.prepare("UPDATE connections SET blocked_until = max(blocked_until, ?2) WHERE id = ?1").bind(id, error.retryAt).run();
+    return giveUp(failed("rate_limited", error.retryAt));
   }
+  const results = await db.batch([...writes, ...targetStatements(db, id, target, weekOf(at))]);
+  return { outcome: { status: "updated" }, patch: targetPatch(target, results.slice(writes.length), runtime.now()) };
 }
 
 /** 만료된 항목만 고르고 2분 대기를 시작한다. 여기서는 넥슨을 호출하지 않는다. */

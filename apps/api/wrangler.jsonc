@@ -3,6 +3,8 @@
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "memoa",
   "main": "src/index.ts",
+  // 묶은 코드를 읽는 시간을 줄인다. 필요할 때만 쓰는 코드도 파일은 나누지 않는다. 나누면 읽는 비용이 그 요청의 CPU로 잡힌다
+  "minify": true,
   "compatibility_date": "2026-12-17",
   "send_metrics": false,
   "assets": {

@@ -1,24 +1,11 @@
 // 이 파일은 무거운 패스키 라이브러리를 쓴다. 기록을 보는 요청까지 느려지지 않게 app.ts에서 필요할 때만 불러온다.
 import {
-  generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
+  generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
   type AuthenticationResponseJSON, type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
 import { fromBase64Url, toBase64Url } from "./base64";
+import { remember, type Site } from "./challenge";
 import { findInvite } from "./devices";
-
-const CHALLENGE = 5 * 60_000;
-
-interface Site {
-  origin: string;
-  hostname: string;
-}
-
-async function remember(db: D1Database, challenge: string, invite: string | null, now: number) {
-  await db.batch([
-    db.prepare("DELETE FROM challenges WHERE expires_at <= ?1").bind(now),
-    db.prepare("INSERT INTO challenges (challenge, invite_hash, expires_at) VALUES (?1, ?2, ?3)").bind(challenge, invite, now + CHALLENGE),
-  ]);
-}
 
 /** 응답에 담긴 요청 값을 꺼내 바로 지운다. 검증에 실패해도 다시 쓸 수 없다. */
 async function consume(db: D1Database, response: unknown, now: number): Promise<{ challenge: string; invite_hash: string | null } | null> {
@@ -73,12 +60,6 @@ export async function register(db: D1Database, site: Site, response: Registratio
   ]);
   const user = saved?.results[0]?.user_id;
   return user ? { user, device: id } : null;
-}
-
-export async function loginOptions(db: D1Database, site: Site, now: number) {
-  const options = await generateAuthenticationOptions({ rpID: site.hostname, userVerification: "required" });
-  await remember(db, options.challenge, null, now);
-  return { ...options, hints: ["client-device" as const] };
 }
 
 export async function login(db: D1Database, site: Site, response: AuthenticationResponseJSON, now: number) {

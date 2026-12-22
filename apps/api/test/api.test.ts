@@ -314,7 +314,7 @@ test("응답에 ocid, 넥슨 원문, 캐시 허용이 없고 잘못된 요청은
   expect(session.headers.get("set-cookie")).toMatch(/HttpOnly.*SameSite=Strict/);
   for (const [method, path, body, status] of [
     ["GET", "/nothing", undefined, 404], ["POST", "/refresh", { kind: "url", id: "https://example.com" }, 400],
-    ["PUT", "/tracked", { ids: [1] }, 400], ["PUT", "/tracked", undefined, 400], ["PATCH", "/revenue/party", { size: 1.5 }, 400],
+    ["PUT", "/tracked", { ids: [1] }, 400], ["PUT", "/tracked", undefined, 400], ["PUT", "/tracked", { ids: ["x".repeat(70_000)] }, 400], ["PATCH", "/revenue/party", { size: 1.5 }, 400],
   ] as const) {
     const answer = await send(cookie, method, path, body);
     expect(answer.status, path).toBe(status);
