@@ -1,4 +1,4 @@
-import { boardTotals, formatKst, pendingOf, progressOf, weekState, type BossItem, type Hero, type Weekly } from "@memoa/core";
+import { boardTotals, pendingOf, progressOf, weekState, type BossItem, type Hero, type Weekly } from "@memoa/core";
 import { useState } from "react";
 import { bossIcon, difficultyArt } from "../artwork";
 import { Check, Crown, Face, Sprite, Toggle } from "./marks";
@@ -50,7 +50,6 @@ function Strip({ hero, weekly, now, pendingOnly, onOpen }: StripProps) {
           <strong>{hero.name}</strong>
           <small>{hero.world} · Lv.{hero.level} {hero.job}</small>
         </span>
-        {weekly && <time dateTime={new Date(weekly.fetchedAt).toISOString()}>{formatKst(weekly.fetchedAt)} 조회</time>}
         <span className={state === "complete" ? "badge crowned" : "badge"}>
           {state === "unfetched" ? "미조회"
             : state === "stale" ? "지난 주"

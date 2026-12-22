@@ -215,7 +215,6 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4p
 .strip.unfetched .avatar, .strip.stale .avatar { opacity: .55; }
 .strip-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 4px 0; background: none; text-align: left; }
 .strip-head:hover strong { color: var(--warm); }
-.strip-head time { color: var(--sub); font-size: .8125rem; }
 .strip .warn { margin: 0 0 8px; }
 .stale .lanes { opacity: .55; }
 .note { padding: 4px 0; font-size: .875rem; }
@@ -367,7 +366,6 @@ input[role="switch"]:checked::after { translate: 20px; background: #12352a; }
   .board-head p { order: 1; width: 100%; }
   .strip { padding: 4px 12px 10px; }
   .guild-rows .avatar { inset: 0 auto auto 0; height: 56px; }
-  .strip-head time { display: none; }
   .board-head .week { flex: 1; min-width: 0; }
   .income-total { padding: 14px; }
   .income-total output { font-size: 1.375rem; }
