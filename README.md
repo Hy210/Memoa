@@ -13,7 +13,8 @@ Node.js 22.18 이상의 22 버전 또는 24 이상이 필요하다. 22.20.0과 n
 | `npm ci` | 잠금 파일대로 설치 |
 | `npm run dev` | http://localhost:5173 에서 예시 화면 실행 |
 | `npm run dev:server` | http://localhost:8787 에서 화면과 API, 로컬 DB를 함께 실행. 화면을 고치면 다시 실행한다 |
-| `npm run invite` | 비상용. 넥슨 키로도 들어올 수 없을 때 쓸 기기 등록 링크를 만든다. 평소에는 필요 없다 |
+| `npm run deploy` | 검사한 뒤 Cloudflare에 올린다. 처음이면 DB와 암호화 비밀도 만든다. 먼저 `npx wrangler login`이 필요하다 |
+| `npm run invite` | 배포한 주소에 처음 들어갈 링크를 만들거나 비상용으로 쓴다. 배포 주소는 뒤에 `-- https://…`로 붙인다. 로컬에서는 평소에 필요 없다 |
 | `npm test` | 계산 규칙, C# 결과 비교, 서버 테스트 |
 | `npm run typecheck` | 타입 검사 |
 | `npm run build` | `apps/web/dist`에 정적 파일 생성 |

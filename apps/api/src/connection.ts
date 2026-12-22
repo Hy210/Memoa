@@ -79,23 +79,34 @@ async function countAttempt(db: D1Database, now: number): Promise<number | null>
   return added!.results.length > 0 ? null : oldest!.results[0]!.at + WINDOW;
 }
 
+export interface Owner {
+  connection: string | null;
+  devices: number;
+}
+
+export async function findOwner(db: D1Database): Promise<Owner> {
+  const row = await db.prepare(
+    `SELECT (SELECT id FROM connections WHERE user_id = ?1) AS connection, (SELECT count(*) FROM credentials WHERE user_id = ?1) AS devices`,
+  ).bind(OWNER).first<Owner>();
+  return row ?? { connection: null, devices: 0 };
+}
+
 /**
- * 넥슨 키로 들어온다. 아직 주인이 없으면 이 계정이 주인이 되고, 그 뒤에는 같은 넥슨 계정의 키만 받는다.
+ * 넥슨 키로 들어온다. 아직 주인이 없고 claimable이면 이 계정이 주인이 되고, 그 뒤에는 같은 넥슨 계정의 키만 받는다.
  * 기록을 모두 지워 대조할 명단이 없으면 등록한 기기로만 들어올 수 있다.
  */
-export async function enterWithKey(db: D1Database, runtime: Runtime, secret: string, key: string): Promise<ConnectOutcome> {
+export async function enterWithKey(db: D1Database, runtime: Runtime, secret: string, key: string, claimable: boolean): Promise<ConnectOutcome> {
+  const owner = await findOwner(db);
+  const unclaimed = !owner.connection && owner.devices === 0;
+  if (unclaimed && !claimable) return { status: "closed" };
   const retryAt = await countAttempt(db, runtime.now());
   if (retryAt !== null) return { status: "failed", code: "waiting", retryAt };
   const found = await verify(runtime, key);
   if ("status" in found) return found;
   if (found.heroes.length === 0) return { status: "no_characters" };
-  const owner = await db.prepare(
-    `SELECT (SELECT id FROM connections WHERE user_id = ?1) AS connection, (SELECT count(*) FROM credentials WHERE user_id = ?1) AS devices`,
-  ).bind(OWNER).first<{ connection: string | null; devices: number }>();
-  const same = owner?.connection ? await sameAccount(db, owner.connection, found.heroes) : null;
-  const unclaimed = !owner?.connection && !owner?.devices;
+  const same = owner.connection ? await sameAccount(db, owner.connection, found.heroes) : null;
   if (!same && !unclaimed) return { status: "not_owner" };
-  await store(db, secret, OWNER, owner?.connection ?? crypto.randomUUID(), key, found.heroes, found.at, null);
+  await store(db, secret, OWNER, owner.connection ?? crypto.randomUUID(), key, found.heroes, found.at, null);
   return { status: "connected" };
 }
 

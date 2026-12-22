@@ -1,4 +1,4 @@
-// 로컬 실행 전용. 운영 DB와 주소는 배포 단계에서 정한다. 비밀은 .dev.vars에만 둔다.
+// 바깥쪽은 로컬 실행용, env.production은 배포용이다. 비밀은 로컬 .dev.vars와 Workers Secret에만 둔다.
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "memoa",
@@ -10,5 +10,19 @@
     "run_worker_first": ["/api/*"]
   },
   "d1_databases": [{ "binding": "DB", "database_name": "memoa", "database_id": "local" }],
-  "dev": { "port": 8787, "ip": "127.0.0.1" }
+  "dev": { "port": 8787, "ip": "127.0.0.1" },
+  "env": {
+    "production": {
+      "name": "memoa",
+      "workers_dev": true,
+      "preview_urls": false,
+      // npm run deploy가 처음 한 번 DB를 만들고 id를 채운다. id는 비밀이 아니다
+      "d1_databases": [{ "binding": "DB", "database_name": "memoa", "database_id": "TODO", "migrations_dir": "migrations" }],
+      // Cloudflare 위치별 근사 제한이다. 한 곳에서 1분에 허용할 횟수
+      "ratelimits": [
+        { "name": "ENTRY_LIMIT", "namespace_id": "87871", "simple": { "limit": 20, "period": 60 } },
+        { "name": "API_LIMIT", "namespace_id": "87872", "simple": { "limit": 120, "period": 60 } }
+      ]
+    }
+  }
 }

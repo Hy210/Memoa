@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/secret.mjs && wrangler d1 migrations apply DB --local && wrangler dev",
-    "invite": "node scripts/invite.mjs"
+    "invite": "node scripts/invite.mjs",
+    "deploy": "node scripts/deploy.mjs"
   },
   "dependencies": {
     "@memoa/contracts": "*",

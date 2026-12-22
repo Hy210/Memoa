@@ -4,6 +4,10 @@ export interface Bindings {
   DB: D1Database;
   /** 넥슨 키를 암호화하는 32바이트(base64). 없으면 키를 연결할 수 없다 */
   KEY_SECRET?: string;
+  /** 로그인 전 요청의 횟수 제한. 로컬에는 없다 */
+  ENTRY_LIMIT?: RateLimit;
+  /** 전체 API의 횟수 제한 */
+  API_LIMIT?: RateLimit;
 }
 
 /** 테스트에서 시계와 외부 호출을 바꾼다. */

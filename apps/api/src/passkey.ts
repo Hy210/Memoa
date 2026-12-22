@@ -84,9 +84,6 @@ export async function loginOptions(db: D1Database, site: Site, now: number) {
   return { ...options, hints: ["client-device" as const] };
 }
 
-export const hasDevice = async (db: D1Database): Promise<boolean> =>
-  (await db.prepare("SELECT 1 FROM credentials LIMIT 1").first()) !== null;
-
 export async function login(db: D1Database, site: Site, response: AuthenticationResponseJSON, now: number) {
   const pending = await consume(db, response, now);
   if (!pending || pending.invite_hash || typeof response.id !== "string") return null;

@@ -3,6 +3,7 @@ import { ProviderError } from "../provider";
 const SERVER: Partial<Record<ProviderError["code"], string>> = {
   invalid_code: "등록 링크의 기한이 지났거나 이미 썼습니다. 새로 만들어 주세요.",
   passkey: "등록된 기기인지 확인하지 못했습니다. 다시 시도하거나 넥슨 키로 들어오세요.",
+  too_many: "요청이 너무 잦습니다. 1분 뒤 다시 시도하세요.",
   bad_request: "입력한 값을 확인하세요.",
   offline: "메모아 서버에 연결하지 못했습니다.",
 };

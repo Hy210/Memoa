@@ -28,6 +28,7 @@ export function ConnectForm({ action, connect, onExpired }: Props) {
         setDifferent(true);
         setMessage("지금 기록과 겹치는 캐릭터가 없는 다른 계정의 키입니다. 계속하면 이전 계정의 기록을 모두 지웁니다.");
       } else if (outcome.status === "not_owner") setMessage("이 메모아에 연결된 넥슨 계정의 키가 아닙니다.");
+      else if (outcome.status === "closed") setMessage("아직 시작하지 않은 메모아입니다. 배포할 때 받은 시작 링크로 여세요.");
       else if (outcome.status === "no_characters") setMessage("이 계정에는 메이플스토리 캐릭터가 없습니다.");
       else if (outcome.code === "waiting") setMessage("키를 여러 번 확인했습니다. 잠시 뒤 다시 시도하세요.");
       else setMessage(describe({ ...outcome, stop: true }));

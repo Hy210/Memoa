@@ -16,7 +16,8 @@
     "test": "vitest run",
     "typecheck": "tsc -p packages/core && tsc -p packages/contracts && tsc -p apps/api && tsc -p apps/web",
     "dev:server": "npm run build:server -w @memoa/web && npm run dev -w @memoa/api",
-    "invite": "npm run invite -w @memoa/api --silent"
+    "invite": "npm run invite -w @memoa/api --silent --",
+    "deploy": "npm run typecheck && npm test && npm run build:server -w @memoa/web && npm run deploy -w @memoa/api"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

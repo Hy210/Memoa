@@ -8,22 +8,25 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { OWNER } from "./code";
-import { connect, disconnect, enterWithKey, looksLikeKey } from "./connection";
+import { connect, disconnect, enterWithKey, findOwner, looksLikeKey } from "./connection";
 import { readDashboard, saveParty, saveTracked } from "./dashboard";
 import type { Bindings, Connection, Runtime, Session } from "./env";
-import { deviceCode, hasDevice, listDevices, login, loginOptions, NAME_LIMIT, register, registrationOptions, removeDevice } from "./passkey";
+import { deviceCode, listDevices, login, loginOptions, NAME_LIMIT, register, registrationOptions, removeDevice } from "./passkey";
 import { planAll, refresh } from "./refresh";
 import { closeOthers, closeSession, connectMock, COOKIE, MOCK_PREFIX, openSession, SESSION_SECONDS, sessionOf } from "./session";
 
 type Env = { Bindings: Bindings; Variables: { session: Session; connection: Connection } };
 
-const STATUS = { bad_request: 400, invalid_code: 400, passkey: 400, unauthorized: 401, forbidden: 403, not_found: 404, internal: 500, unavailable: 503 } as const;
+const STATUS = { bad_request: 400, invalid_code: 400, passkey: 400, unauthorized: 401, forbidden: 403, not_found: 404, too_many: 429, internal: 500, unavailable: 503 } as const;
 const fail = (c: Context, code: ErrorCode) => c.json<ErrorBody>({ code }, STATUS[code]);
 
 async function body(c: Context): Promise<Record<string, unknown>> {
   const value: unknown = await c.req.json().catch(() => null);
   return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
+
+/** 내 PC에서만 열리는 주소. 공개 주소는 Cloudflare가 호스트로 나누므로 이 값이 될 수 없다 */
+const isLocal = (c: Context) => ["localhost", "127.0.0.1"].includes(new URL(c.req.url).hostname);
 
 function keyOf({ key }: Record<string, unknown>): string | null {
   const trimmed = typeof key === "string" ? key.trim() : key;
@@ -47,6 +50,9 @@ export function createApp(runtime: Runtime) {
       const same = site ? site === "same-origin" : c.req.header("Origin") === new URL(c.req.url).origin;
       if (!same) return fail(c, "forbidden");
     }
+    const from = c.req.header("CF-Connecting-IP") ?? "local";
+    const limiter = new URL(c.req.url).pathname.startsWith("/api/auth/") ? c.env.ENTRY_LIMIT : c.env.API_LIMIT;
+    if (limiter && !(await limiter.limit({ key: from })).success) return fail(c, "too_many");
     await next();
   });
 
@@ -59,7 +65,10 @@ export function createApp(runtime: Runtime) {
     return c.body(null, 204);
   }
 
-  app.get("/auth/status", async (c) => c.json<EntryStatus>({ registered: await hasDevice(c.env.DB) }));
+  app.get("/auth/status", async (c) => {
+    const { connection, devices } = await findOwner(c.env.DB);
+    return c.json<EntryStatus>({ registered: devices > 0, keyEntry: connection !== null || (devices === 0 && isLocal(c)) });
+  });
 
   app.post("/auth/register/options", async (c) => {
     // 이미 들어와 있으면 코드 없이 지금 기기를 등록한다
@@ -95,14 +104,14 @@ export function createApp(runtime: Runtime) {
     if (!c.env.KEY_SECRET) return fail(c, "unavailable");
     const key = keyOf(await body(c));
     if (!key) return fail(c, "bad_request");
-    const outcome = await enterWithKey(c.env.DB, runtime, c.env.KEY_SECRET, key);
+    const outcome = await enterWithKey(c.env.DB, runtime, c.env.KEY_SECRET, key, isLocal(c));
     if (outcome.status === "connected") await enter(c, OWNER, null);
     return c.json<ConnectOutcome>(outcome);
   });
 
   /** 내 PC에서 연 모의 서버에만 있는 입구 */
   app.post("/mock/session", async (c) => {
-    if (!["localhost", "127.0.0.1"].includes(new URL(c.req.url).hostname)) return fail(c, "not_found");
+    if (!isLocal(c)) return fail(c, "not_found");
     const { account } = await body(c);
     if (!MOCK_ACCOUNTS.includes(account as MockAccount)) return fail(c, "bad_request");
     const user = MOCK_PREFIX + account;

@@ -70,6 +70,8 @@ export type ConnectOutcome =
   | { status: "no_characters" }
   /** 로그인 전: 이 메모아를 쓰는 계정의 키가 아니다 */
   | { status: "not_owner" }
+  /** 로그인 전: 공개 주소인데 아직 주인이 없다. 시작 링크로만 처음 들어온다 */
+  | { status: "closed" }
   | { status: "failed"; code: FailureCode; retryAt: number | null };
 
 export interface ConnectResult {
@@ -96,6 +98,8 @@ export interface Device {
 export interface EntryStatus {
   /** 등록된 기기가 하나라도 있는지. 없으면 넥슨 키 입력부터 안내한다 */
   registered: boolean;
+  /** 넥슨 키로 들어올 수 있는지. 공개 주소에서는 주인이 정해진 뒤에만 연다 */
+  keyEntry: boolean;
 }
 
 export interface DeviceCode {
@@ -105,6 +109,8 @@ export interface DeviceCode {
 
 export type ErrorCode =
   | "unauthorized"
+  /** 같은 곳에서 너무 자주 요청했다 */
+  | "too_many"
   /** 등록 코드가 틀렸거나 만료됐다 */
   | "invalid_code"
   /** 패스키 응답을 확인하지 못했거나 등록되지 않은 기기다 */

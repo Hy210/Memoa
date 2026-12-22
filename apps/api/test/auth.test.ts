@@ -79,13 +79,13 @@ const status = async (cookie: string) => (await send(cookie, "GET", "/dashboard"
 test("초대 코드로 기기를 등록하고 이후에는 패스키만으로 들어온다", async () => {
   const pc = await createAuthenticator(ORIGIN);
   const code = await invite();
-  expect(await read(send("", "GET", "/auth/status"))).toEqual({ registered: false });
+  expect(await read(send("", "GET", "/auth/status"))).toEqual({ registered: false, keyEntry: false });
   expect(await read(send("", "POST", "/auth/register/options", { code }))).toMatchObject({
     hints: ["client-device"], authenticatorSelection: { authenticatorAttachment: "platform", residentKey: "required", userVerification: "required" },
   });
   const registered = await register(pc, code.toLowerCase().replaceAll("-", " "));
   expect(registered.status).toBe(204);
-  expect(await read(send("", "GET", "/auth/status"))).toEqual({ registered: true });
+  expect(await read(send("", "GET", "/auth/status"))).toEqual({ registered: true, keyEntry: false });
   expect(registered.headers.get("set-cookie")).toMatch(/HttpOnly; Secure; SameSite=Strict/);
   expect(await read(send(cookieOf(registered), "GET", "/dashboard"))).toMatchObject({ source: null, connected: false, heroes: [] });
   const { dashboard: first } = await connect(cookieOf(registered), KEY_A);
@@ -276,11 +276,15 @@ test("모의 계정에는 실제 키를 넣을 수 없고 로그인하지 않으
   expect(keys).toEqual([]);
 });
 
+/** 주인이 없을 때 키로 시작하는 것은 내 PC에서만 된다 */
+const start = async (key: string) => app.request("http://localhost/api/auth/key", {
+  method: "POST", headers: { "Sec-Fetch-Site": "same-origin" }, body: JSON.stringify({ key }),
+}, { DB: store.db, KEY_SECRET: SECRET });
 const enter = (key: string) => send("", "POST", "/auth/key", { key });
 const outcomeOf = async (response: Response) => (await response.json()) as ConnectOutcome;
 
 test("넥슨 키만으로 처음 들어오고 코드 없이 기기를 등록한 뒤 패스키로 들어온다", async () => {
-  const entered = await enter(KEY_A);
+  const entered = await start(KEY_A);
   expect(await outcomeOf(entered.clone())).toEqual({ status: "connected" });
   const cookie = cookieOf(entered);
   const { heroes, connected } = await read<Dashboard>(send(cookie, "GET", "/dashboard"));
@@ -295,7 +299,7 @@ test("넥슨 키만으로 처음 들어오고 코드 없이 기기를 등록한 
 });
 
 test("주인이 정해진 뒤에는 같은 넥슨 계정의 키만 받는다", async () => {
-  const cookie = cookieOf(await enter(KEY_A));
+  const cookie = cookieOf(await start(KEY_A));
   const { heroes } = await read<Dashboard>(send(cookie, "GET", "/dashboard"));
   await send(cookie, "PUT", "/tracked", { ids: [heroes[0]!.id] });
   const stranger = await enter(KEY_B);
@@ -320,16 +324,16 @@ test("기록을 모두 지웠으면 등록한 기기로만 들어온다", async 
 
 test("거부된 키와 캐릭터가 없는 계정은 들어오지 못하고 주인도 되지 못한다", async () => {
   reply = () => Response.json({ error: { name: "OPENAPI00005" } }, { status: 400 });
-  expect(await outcomeOf(await enter(KEY_B))).toMatchObject({ status: "failed", code: "credential" });
+  expect(await outcomeOf(await start(KEY_B))).toMatchObject({ status: "failed", code: "credential" });
   reply = () => Response.json({ account_list: [] });
-  expect(await outcomeOf(await enter(KEY_B))).toEqual({ status: "no_characters" });
+  expect(await outcomeOf(await start(KEY_B))).toEqual({ status: "no_characters" });
   reply = null;
-  expect(await outcomeOf(await enter(KEY_A))).toEqual({ status: "connected" });
+  expect(await outcomeOf(await start(KEY_A))).toEqual({ status: "connected" });
   expect((await enter("짧음")).status).toBe(400);
 });
 
 test("로그인 전 키 확인은 10분에 10번까지만 넥슨에 묻는다", async () => {
-  await enter(KEY_A);
+  await start(KEY_A);
   now += 1000;
   for (let i = 1; i < 10; i++) await enter(KEY_B);
   keys = [];
@@ -340,8 +344,31 @@ test("로그인 전 키 확인은 10분에 10번까지만 넥슨에 묻는다", 
 });
 
 test("다른 곳을 모두 로그아웃하고, 로그인 없이 코드도 없으면 등록할 수 없다", async () => {
-  const [lost, mine] = [cookieOf(await enter(KEY_A)), cookieOf(await enter(KEY_A))];
+  const [lost, mine] = [cookieOf(await start(KEY_A)), cookieOf(await enter(KEY_A))];
   expect((await send(mine, "DELETE", "/sessions")).status).toBe(204);
   expect([await status(lost), await status(mine)]).toEqual([401, 200]);
   expect((await send("", "POST", "/auth/register/options", {})).status).toBe(401);
+});
+
+test("공개 주소에서는 주인이 정해지기 전에 키로 들어올 수 없고, 시작 링크로 등록한 뒤 키를 연결한다", async () => {
+  expect(await outcomeOf(await enter(KEY_B))).toEqual({ status: "closed" });
+  expect(keys).toEqual([]);
+  const pc = await createAuthenticator(ORIGIN);
+  const cookie = cookieOf(await register(pc, await invite()));
+  // 기기만 등록하고 키를 연결하기 전에도 다른 사람이 끼어들 수 없다
+  expect(await outcomeOf(await enter(KEY_B))).toEqual({ status: "not_owner" });
+  expect((await connect(cookie, KEY_A)).outcome).toEqual({ status: "connected" });
+  expect(await read(send("", "GET", "/auth/status"))).toEqual({ registered: true, keyEntry: true });
+  expect(await outcomeOf(await enter(KEY_A))).toEqual({ status: "connected" });
+});
+
+test("로그인 전 요청과 전체 API의 횟수를 접속한 곳별로 따로 제한한다", async () => {
+  const seen: string[] = [];
+  const limiter = (name: string, success: boolean) => ({ limit: async ({ key }: { key: string }) => { seen.push(`${name} ${key}`); return { success }; } }) as RateLimit;
+  const ask = (path: string, entry: boolean, api: boolean) => app.request(`${ORIGIN}/api${path}`, { headers: { "CF-Connecting-IP": "203.0.113.1" } },
+    { DB: store.db, KEY_SECRET: SECRET, ENTRY_LIMIT: limiter("entry", entry), API_LIMIT: limiter("api", api) });
+  expect((await ask("/auth/status", false, true)).status).toBe(429);
+  expect((await ask("/dashboard", true, false)).status).toBe(429);
+  expect((await ask("/dashboard", true, true)).status).toBe(401);
+  expect(seen).toEqual(["entry 203.0.113.1", "api 203.0.113.1", "api 203.0.113.1"]);
 });

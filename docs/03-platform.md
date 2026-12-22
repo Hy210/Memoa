@@ -29,7 +29,8 @@
 - 주인이 정해진 뒤에는 저장된 명단과 같은 캐릭터가 있는 키, 즉 같은 넥슨 계정의 키만 받는다. 재발급한 키도 된다. 기기를 모두 잃으면 키를 다시 넣어 같은 기록에 돌아온다.
 - 넥슨 키를 가진 사람은 들어올 수 있으므로 키가 유출되면 넥슨에서 폐기하고 ‘다른 곳 모두 로그아웃’을 누른다. 로그인 전 키 확인은 전체 10분에 10번으로 제한한다.
 - 휴대폰은 설정에서 만든 QR이나 링크(10분, 한 번)로 추가한다. 코드는 주소의 # 뒤에 있어 서버 로그에 남지 않고 DB에는 해시만 저장한다. 기록까지 모두 지웠으면 대조할 명단이 없어 등록한 기기로만 들어온다.
-- `npm run invite`는 키로도 기기로도 들어올 수 없을 때의 비상용이다.
+- 공개 주소에서는 주인이 정해지기 전에 키로 들어올 수 없다. 배포한 사람이 `npm run invite -- 주소`로 만든 시작 링크로 첫 기기를 등록하고 키를 연결한다. 내 PC(`localhost`)에서만 링크 없이 키로 시작한다. 같은 명령을 비상용으로도 쓴다.
+- 로그인 전 요청은 한 곳에서 1분에 20번, 전체 API는 120번까지다. Cloudflare 위치별 근사 제한이라 정확한 상한은 아니다.
 - 로그인은 휴대폰과 PC 모두 패스키다. 휴대폰은 지문·얼굴·화면 잠금, Windows는 Windows Hello로 잠금을 푼다. D1에는 공개키, 기기 이름, 등록일, 마지막 로그인만 둔다. 지문과 PIN은 서버에 오지 않는다.
 - 세션은 로그인부터 30일이다. 기기를 지우면 그 기기의 세션도 지워진다. 마지막 기기는 지울 수 없다.
 - 패스키 요청 값은 5분 동안 한 번만 쓸 수 있고 검증 전에 지운다. 출처, 도메인, 본인 확인 여부를 서버에서 검증한다.
@@ -116,13 +117,13 @@
 
 ## 무료 배포 점검표
 
-2026-12-22 설계 참고치다. 계약이나 영구 무료 약속은 아니다. 배포 직전에 대시보드와 공식 문서를 대조한다.
+2026-12-22에 공식 문서로 확인했다. 계약이나 영구 무료 약속은 아니다. **요청 수와 D1 읽기·쓰기는 같은 Cloudflare 계정의 다른 프로젝트와 나눠 쓴다.** 넘으면 과금이 아니라 그날(UTC 자정까지) 오류가 난다.
 
 | 항목 | 참고 한도와 설정 |
 | --- | --- |
-| [Workers Free](https://developers.cloudflare.com/workers/platform/limits/) | 일 10만 요청, 요청당 CPU 10ms. 실제 파싱·세션·DB 처리 비용을 측정하고 배치 크기를 제한한다. |
+| [Workers Free](https://developers.cloudflare.com/workers/platform/limits/) | 계정당 Worker 100개, 계정 전체 일 10만 요청, 요청당 CPU 10ms, 외부 호출 50회. 실제 파싱·세션·DB 처리 비용을 측정하고 배치 크기를 제한한다. |
 | [정적 리소스](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/) | 정적 요청은 무료·무제한. 모든 경로가 Worker를 먼저 실행하지 않게 한다. |
-| [D1 요금](https://developers.cloudflare.com/d1/platform/pricing/) 및 [DB 제한](https://developers.cloudflare.com/d1/platform/limits/) | 일 읽기 500만 행, 쓰기 10만 행, 총 5GB, DB당 500MB. 쿼리 수와 읽은 행 수는 다르다. 인덱스와 보존 기간을 검토한다. |
+| [D1 요금](https://developers.cloudflare.com/d1/platform/pricing/) 및 [DB 제한](https://developers.cloudflare.com/d1/platform/limits/) | 계정당 DB 10개, 일 읽기 500만 행, 쓰기 10만 행, 총 5GB, DB당 500MB, 호출당 쿼리 50개(batch는 1개). 쿼리 수와 읽은 행 수는 다르다. 인덱스와 보존 기간을 검토한다. |
 | [workers.dev](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) | 개인용 기본 주소 사용. 주소 자체는 공개되므로 운영·미리보기 접근 제어를 각각 확인한다. |
 | 대안 | [Render Free](https://render.com/docs/free) + [Neon Free](https://neon.com/pricing)는 C# 보존에 유리하지만 15분 유휴 후 재기동 지연과 별도 DB 한도가 있다. |
 

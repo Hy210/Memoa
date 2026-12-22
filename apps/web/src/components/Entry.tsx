@@ -1,4 +1,4 @@
-import { MOCK_ACCOUNTS, type MockAccount } from "@memoa/contracts";
+import { MOCK_ACCOUNTS, type EntryStatus, type MockAccount } from "@memoa/contracts";
 import { useEffect, useState } from "react";
 import { art } from "../artwork";
 import { enterMock, enterWithKey, entryStatus, registerDevice, signIn, takeInvite } from "../server/auth";
@@ -13,10 +13,10 @@ export default function Entry({ onEnter }: { onEnter(): Promise<void> }) {
   const [message, setMessage] = useState("");
   /** 다른 기기의 QR이나 링크로 열었을 때의 등록 코드 */
   const [invite, setInvite] = useState(takeInvite);
-  /** 등록된 기기가 없으면 키 입력만 보여 준다. 확인하지 못하면 둘 다 보여 준다 */
-  const [registered, setRegistered] = useState<boolean | null>(null);
+  /** 확인하지 못하면 모든 방법을 보여 준다 */
+  const [status, setStatus] = useState<EntryStatus | null>(null);
   useEffect(() => {
-    entryStatus().then((status) => setRegistered(status.registered), () => setRegistered(true));
+    entryStatus().then(setStatus, () => setStatus({ registered: true, keyEntry: true }));
   }, []);
 
   async function attempt(work: () => Promise<unknown>) {
@@ -55,10 +55,10 @@ export default function Entry({ onEnter }: { onEnter(): Promise<void> }) {
         </>
       ) : (
         <>
-          {registered && <button type="button" className="primary" disabled={busy} onClick={() => attempt(signIn)}>지문이나 PIN으로 들어가기</button>}
+          {status?.registered && <button type="button" className="primary" disabled={busy} onClick={() => attempt(signIn)}>지문이나 PIN으로 들어가기</button>}
           <p role="status" className="unknown">{message}</p>
-          {registered === false && keyForm}
-          {registered && (
+          {status && !status.registered && (status.keyEntry ? keyForm : <p>아직 시작하지 않은 메모아입니다. 배포할 때 받은 시작 링크로 여세요.</p>)}
+          {status?.registered && status.keyEntry && (
             <details>
               <summary>처음 쓰는 기기이거나 들어갈 수 없나요?</summary>
               <div>{keyForm}</div>
