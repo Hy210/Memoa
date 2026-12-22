@@ -1,15 +1,15 @@
 import { pendingOf, progressOf, type BossItem, type TaskItem, type Weekly } from "@memoa/core";
-import { useRef, useState, type KeyboardEvent } from "react";
-import { bossIcon, difficultyArt } from "../artwork";
+import { useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { art, bossIcon, difficultyArt } from "../artwork";
 import { ContentRow } from "./ContentRow";
 import { GuildCards } from "./GuildCards";
-import { Check, Sprite } from "./marks";
+import { Check, Sprite, Toggle } from "./marks";
 
 const TABS = [
-  { key: "bosses", label: "주간 보스", none: "등록한 주간 보스가 없습니다." },
-  { key: "monthly", label: "월간 보스", none: "표시할 월간 보스가 없습니다." },
-  { key: "guild", label: "길드", none: "길드 활동 기록이 없습니다." },
-  { key: "quests", label: "주간 콘텐츠", none: "등록한 주간 콘텐츠가 없습니다." },
+  { key: "bosses", label: "주간 보스", icon: () => art("Events/arena"), none: "등록한 주간 보스가 없습니다." },
+  { key: "monthly", label: "월간 보스", icon: () => bossIcon("검은 마법사"), none: "표시할 월간 보스가 없습니다." },
+  { key: "guild", label: "길드", icon: () => art("Events/guild"), none: "길드 활동 기록이 없습니다." },
+  { key: "quests", label: "주간 콘텐츠", icon: () => art("Events/quest"), none: "등록한 주간 콘텐츠가 없습니다." },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
@@ -47,33 +47,37 @@ export function TaskTabs({ weekly, live }: { weekly: Weekly | undefined; live: b
 
   const tab = TABS.find((t) => t.key === active)!;
   const all: (TaskItem | BossItem)[] = weekly[active];
+  const left = pendingOf(all).length;
   const items = pendingOnly ? pendingOf(all) : all;
   return (
     <section className="tasks" aria-label="남은 숙제">
+      <div role="tablist" aria-label="숙제 종류" onKeyDown={move}>
+        {TABS.map(({ key, label, icon }) => {
+          const { cleared, total, complete } = progressOf(weekly[key]);
+          return (
+            <button
+              key={key}
+              ref={(node) => { buttons.current[key] = node; }}
+              type="button"
+              role="tab"
+              id={`tab-${key}`}
+              className={complete ? "complete" : undefined}
+              style={{ "--ratio": total ? cleared / total : 0 } as CSSProperties}
+              aria-controls="task-panel"
+              aria-selected={key === active}
+              tabIndex={key === active ? 0 : -1}
+              onClick={() => setActive(key)}
+            >
+              <Sprite src={icon()} />
+              <span className="label">{label}</span>
+              <span className="tally">{total > 0 ? <><b>{cleared}</b> / {total}</> : "없음"}</span>
+            </button>
+          );
+        })}
+      </div>
       <div className="toolbar">
-        <div role="tablist" aria-label="숙제 종류" onKeyDown={move}>
-          {TABS.map(({ key, label }) => {
-            const { cleared, total } = progressOf(weekly[key]);
-            return (
-              <button
-                key={key}
-                ref={(node) => { buttons.current[key] = node; }}
-                type="button"
-                role="tab"
-                id={`tab-${key}`}
-                aria-controls="task-panel"
-                aria-selected={key === active}
-                tabIndex={key === active ? 0 : -1}
-                onClick={() => setActive(key)}
-              >
-                {label} {total > 0 && <span>{cleared}/{total}</span>}
-              </button>
-            );
-          })}
-        </div>
-        <button type="button" className="filter" aria-pressed={pendingOnly} onClick={() => setPendingOnly(!pendingOnly)}>
-          남은 항목만
-        </button>
+        <span>{all.length === 0 ? "" : left === 0 ? "모두 완료했습니다" : <><b>{left}개</b> 남았습니다</>}</span>
+        <Toggle label="남은 항목만" on={pendingOnly} onChange={setPendingOnly} />
       </div>
       <div role="tabpanel" id="task-panel" aria-labelledby={`tab-${active}`} tabIndex={0}>
         {items.length > 0 && active === "guild" ? (

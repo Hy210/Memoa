@@ -39,3 +39,10 @@ export const Crown = () => (
     <path d="M0 3 4.5 6 7 0 9.5 6 14 3 12 10 2 10ZM2 11H12V13H2Z" />
   </svg>
 );
+
+/** 목록을 거르는 스위치 */
+export const Toggle = ({ label, on, onChange }: { label: string; on: boolean; onChange(on: boolean): void }) => (
+  <label className="switch">{label}
+    <input type="checkbox" role="switch" checked={on} onChange={() => onChange(!on)} />
+  </label>
+);

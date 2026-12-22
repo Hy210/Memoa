@@ -1,10 +1,10 @@
 import {
-  boardTotals, formatKst, GUILD_CONTENTS, guildOf, guildTotals, weekState,
+  boardTotals, GUILD_CONTENTS, guildOf, guildTotals, weekState,
   type GuildCount, type GuildKey, type Hero, type Weekly,
 } from "@memoa/core";
 import { useState } from "react";
 import { GuildPicture } from "./GuildCards";
-import { Face } from "./marks";
+import { Face, Toggle } from "./marks";
 
 const CARDS: Record<GuildKey, { done: string; rest(count: GuildCount): string }> = {
   flag: { done: "완주", rest: (c) => rest(["미완주", c.pending], ["확인 필요", c.unknown]) },
@@ -32,7 +32,7 @@ function Row({ hero, weekly, now, onOpen }: RowProps) {
           <Face job={hero.job} />
           <span className="who">
             <strong>{hero.name}</strong>
-            <small>{weekly ? `${stale ? "지난 주 기록 · " : ""}${formatKst(weekly.fetchedAt)} 조회` : `${hero.world} · Lv.${hero.level}`}</small>
+            <small>{stale && <em>지난 주 기록 · </em>}Lv.{hero.level} {hero.job}</small>
           </span>
         </span>
         {!weekly || weekly.guild.length === 0 ? (
@@ -78,9 +78,7 @@ export function GuildBoard({ heroes, weeks, now, onOpen }: Props) {
       <div className="board-head">
         <h2>길드</h2>
         <p>목요일 0시 기준{outdated > 0 && <small> · 이번 주 기록 없음 {outdated}명</small>}</p>
-        <button type="button" className="filter" aria-pressed={flagOnly} onClick={() => setFlagOnly(!flagOnly)}>
-          플래그 남은 캐릭터만
-        </button>
+        <Toggle label="플래그 남은 캐릭터만" on={flagOnly} onChange={setFlagOnly} />
       </div>
       <ul className="guild-cards">
         {GUILD_CONTENTS.map(({ key, label }) => {

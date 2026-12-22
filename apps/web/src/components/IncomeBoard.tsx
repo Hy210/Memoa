@@ -1,5 +1,5 @@
 import {
-  formatKst, formatWeek, priceDate, revenueOf, revenueTotal, salesOf, weekOf, weeksOf,
+  formatWeek, priceDate, revenueOf, revenueTotal, salesOf, weekOf, weeksOf,
   type Hero, type Ledger, type SaleLine,
 } from "@memoa/core";
 import { useState } from "react";
@@ -72,14 +72,13 @@ export function IncomeBoard({ heroes, ledger, now, selected, onOpen, onParty }: 
         {heroes.map((hero) => {
           const revenue = revenueOf(ledger, week, hero.id);
           const lines = salesOf(ledger, week, hero.id);
-          const entry = ledger[week]?.[hero.id];
           return (
             <details key={hero.id} open={hero.id === selected || undefined}>
               <summary>
                 <Face job={hero.job} />
                 <span className="who">
                   <strong>{hero.name}</strong>
-                  <small>{entry ? `${lines.length}마리 · ${formatKst(entry.fetchedAt)} 조회` : `${hero.world} · Lv.${hero.level}`}</small>
+                  <small>Lv.{hero.level} {hero.job}{lines.length > 0 && ` · ${lines.length}마리`}</small>
                 </span>
                 <b className={revenue ? undefined : "none"}>{revenue ? meso(revenue.total) : "기록 없음"}</b>
               </summary>

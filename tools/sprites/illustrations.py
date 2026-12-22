@@ -24,7 +24,7 @@ FACES = {
 }
 # 얼굴이 화면을 꽉 채우는 직업은 덜 확대한다.
 WIDE = {12200, 13100, 13500}
-FACE = (168, 116)  # 화면에서는 84x58
+FACE = (252, 174)  # 목록에서는 84x58, 보스 통합에서는 줄 높이를 채운다
 
 
 def save(name: str) -> None:
@@ -36,7 +36,7 @@ def save(name: str) -> None:
 
 
 def face(image: Image.Image, key: int) -> Image.Image:
-    zoom = 0.45 if key in WIDE else 0.72
+    zoom = 0.675 if key in WIDE else 1.08
     width, height = FACE[0] / zoom, FACE[1] / zoom
     left = FACES[key][0] / 168 * image.width - width / 2
     top = max(0, FACES[key][1] / 140 * image.height - height * 0.52)

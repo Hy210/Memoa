@@ -1,7 +1,7 @@
 import type { Hero } from "@memoa/core";
 import { useState } from "react";
 import { useModal } from "../dialog";
-import { Face } from "./marks";
+import { Face, Toggle } from "./marks";
 import { filterHeroes, NO_FILTER, optionsOf, trackedFirst, type HeroFilter } from "../tracking";
 
 interface Props {
@@ -52,9 +52,7 @@ export function CharacterManager({ heroes, tracked, onSave, onCancel }: Props) {
         <header>
           <h2 id="manager-title">캐릭터 관리</h2>
           <output>{chosen.size}명 선택</output>
-          <button type="button" className="filter" aria-pressed={filter.onlyTracked} onClick={() => update({ onlyTracked: !filter.onlyTracked })}>
-            고른 캐릭터만
-          </button>
+          <Toggle label="고른 캐릭터만" on={filter.onlyTracked} onChange={(onlyTracked) => update({ onlyTracked })} />
         </header>
         <div className="filters">
           <input type="search" aria-label="캐릭터 이름 검색" placeholder="캐릭터 이름 검색" value={filter.query} onChange={(e) => update({ query: e.target.value })} />

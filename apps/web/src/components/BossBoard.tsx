@@ -1,7 +1,7 @@
 import { boardTotals, formatKst, pendingOf, progressOf, weekState, type BossItem, type Hero, type Weekly } from "@memoa/core";
 import { useState } from "react";
 import { bossIcon, difficultyArt } from "../artwork";
-import { Check, Crown, Face, Sprite } from "./marks";
+import { Check, Crown, Face, Sprite, Toggle } from "./marks";
 
 const SHORT: Record<string, string> = {
   "감시자 칼로스": "칼로스",
@@ -100,9 +100,7 @@ export function BossBoard({ heroes, weeks, now, onOpen }: Props) {
           이번 주 완료 <b>{cleared} / {total}</b>
           {outdated > 0 && <small>이번 주 기록 없음 {outdated}명</small>}
         </p>
-        <button type="button" className="filter" aria-pressed={pendingOnly} onClick={() => setPendingOnly(!pendingOnly)}>
-          남은 보스만
-        </button>
+        <Toggle label="남은 보스만" on={pendingOnly} onChange={setPendingOnly} />
       </div>
       <ul className="strips">
         {heroes.map((hero) => (
