@@ -25,7 +25,6 @@
 | 에픽 던전 | 계정 공통 영역에 한 번만 표시. 펼침·접기와 각 던전의 진행도. 선택 캐릭터가 바뀌어도 유지 | 등록된 던전 하나만 노출, 5/5를 추정으로 표시 |
 | 결정 수익 | 주차 선택, 전체·캐릭터별 합계, 상세 보스 가격과 파티 인원 수정, 참고가·미확인 구별 | 실판매 수입으로 표현, 과거 주차 가격 소급 수정 |
 | 이벤트 | 진행 중 목록에 아이콘, 종료 일시와 남은 기간. 선데이 메이플은 별도 배너로 예고·진행을 구분하고 원문으로 연결 | 공지 전에 요일만으로 생성, 새로고침 없이 실시간 감지를 약속 |
-| 미니 보기 | 남은 주간 보스와 플래그 여부에 집중. 웹에서는 별도 작은 화면을 우선 검토 | 이벤트 포함, Windows의 항상 위 기능 보장 |
 
 ## 시각 방향
 
@@ -47,6 +46,6 @@
 | `dashboard.png`, `class-430.png`, `narrow.png` | 부분 진행, 전체 완료, 좁은 창 |
 | `manage.png`, `manage-tracked.png` | 필터, 추적 토글, 열 정렬 |
 | `board.png`, `board-narrow.png`, `board-pending.png` | 보스 통합, 월간 구분, 남은 보스 |
-| `pending.png`, `quests.png`, `guild.png`, `income.png`, `widget.png` | 필터, 길드, 수익, 미니 보기 |
+| `pending.png`, `quests.png`, `guild.png`, `income.png` | 필터, 길드, 수익 |
 
 이전 화면의 데이터 조합은 `src/DuskMaple.App/Preview/Sample.cs`, 캡처 순서는 `Preview/Preview.cs`에 있다. 예시 데이터의 이름·상태·직업 조합은 테스트용이며 실제 계정의 진행 기록이 아니다.
