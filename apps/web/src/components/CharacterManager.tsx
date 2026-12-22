@@ -7,7 +7,8 @@ import { filterHeroes, NO_FILTER, optionsOf, trackedFirst, type HeroFilter } fro
 interface Props {
   heroes: Hero[];
   tracked: ReadonlySet<string>;
-  onSave(ids: ReadonlySet<string>): void;
+  /** 저장하지 못하면 false */
+  onSave(ids: ReadonlySet<string>): Promise<boolean>;
   onCancel(): void;
 }
 
@@ -16,6 +17,8 @@ export function CharacterManager({ heroes, tracked, onSave, onCancel }: Props) {
   const [ordered] = useState(() => trackedFirst(heroes, tracked));
   const [chosen, setChosen] = useState(tracked);
   const [filter, setFilter] = useState<HeroFilter>(NO_FILTER);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
   const shown = filterHeroes(ordered, chosen, filter);
   const changed = chosen.size !== tracked.size || [...chosen].some((id) => !tracked.has(id));
   const update = (part: Partial<HeroFilter>) => setFilter({ ...filter, ...part });
@@ -29,6 +32,14 @@ export function CharacterManager({ heroes, tracked, onSave, onCancel }: Props) {
       if (opener instanceof HTMLElement) opener.focus();
     };
   }, []);
+
+  async function save() {
+    setSaving(true);
+    const saved = await onSave(chosen);
+    if (saved) return;
+    setFailed(true);
+    setSaving(false);
+  }
 
   function toggle(id: string) {
     const next = new Set(chosen);
@@ -44,7 +55,7 @@ export function CharacterManager({ heroes, tracked, onSave, onCancel }: Props) {
       onCancel={(event) => { event.preventDefault(); onCancel(); }}
     >
       <form
-        onSubmit={(event) => { event.preventDefault(); onSave(chosen); }}
+        onSubmit={(event) => { event.preventDefault(); void save(); }}
         // 검색 중 Enter로 저장되지 않게 한다
         onKeyDown={(event) => { if (event.key === "Enter" && event.target instanceof HTMLInputElement) event.preventDefault(); }}
       >
@@ -81,9 +92,9 @@ export function CharacterManager({ heroes, tracked, onSave, onCancel }: Props) {
           {shown.length === 0 && <p className="empty">조건에 맞는 캐릭터가 없습니다.</p>}
         </div>
         <footer>
-          <output>검색 {shown.length}명 / 보유 {heroes.length}명</output>
+          {failed ? <output className="unknown">저장하지 못했습니다. 다시 시도하세요.</output> : <output>검색 {shown.length}명 / 보유 {heroes.length}명</output>}
           <button type="button" className="plain" onClick={onCancel}>취소</button>
-          <button type="submit" className="primary" disabled={!changed}>선택 저장</button>
+          <button type="submit" className="primary" disabled={!changed || saving}>선택 저장</button>
         </footer>
       </form>
     </dialog>

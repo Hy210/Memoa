@@ -1,5 +1,5 @@
 import { parseEvents, parseHeroes, parseSchedule, recordSales, setParty, type Ledger, type Weekly } from "@memoa/core";
-import type { Provider } from "../provider";
+import type { Provider, Snapshot } from "../provider";
 import demo from "./demo.json";
 import history from "./history.json";
 
@@ -49,27 +49,35 @@ export function demoProvider(search: string): Provider {
   const requested = Date.parse(new URLSearchParams(search).get("now") ?? "");
   const base = Number.isNaN(requested) ? Date.parse(demo.now) : requested;
   const opened = performance.now();
+  const now = () => base + Math.floor(performance.now() - opened);
+  const load = async (): Promise<Snapshot> => {
+    const weeks = Object.fromEntries(
+      Object.entries(demo.schedules).map(([id, { fetchedAt, response }]) => [
+        id,
+        { ...parseSchedule(response), fetchedAt: Date.parse(fetchedAt) },
+      ]),
+    );
+    return {
+      now: now(),
+      tracked: readTracked(),
+      heroes: parseHeroes(demo.roster, (id) => id),
+      events: parseEvents(demo.events),
+      eventsAt: null,
+      weeks,
+      ledger: buildLedger(weeks),
+    };
+  };
   return {
-    now: () => base + Math.floor(performance.now() - opened),
-    saveTracked: (ids) => localStorage.setItem(TRACKED, JSON.stringify(ids)),
+    now,
+    load,
+    saveTracked: (ids) => {
+      localStorage.setItem(TRACKED, JSON.stringify(ids));
+      return load();
+    },
     saveParty: (week, id, name, size) => {
       const others = readParty().filter((row) => row[0] !== week || row[1] !== id || row[2] !== name);
       localStorage.setItem(PARTY, JSON.stringify([...others, [week, id, name, size]]));
-    },
-    snapshot: () => {
-      const weeks = Object.fromEntries(
-        Object.entries(demo.schedules).map(([id, { fetchedAt, response }]) => [
-          id,
-          { ...parseSchedule(response), fetchedAt: Date.parse(fetchedAt) },
-        ]),
-      );
-      return {
-        tracked: readTracked(),
-        heroes: parseHeroes(demo.roster, (id) => id),
-        events: parseEvents(demo.events),
-        weeks,
-        ledger: buildLedger(weeks),
-      };
+      return load();
     },
   };
 }

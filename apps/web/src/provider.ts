@@ -1,20 +1,25 @@
-import type { Hero, Ledger, Notice, Weekly } from "@memoa/core";
+import type { Dashboard, ErrorCode, RefreshPlan, RefreshResult, RefreshTarget } from "@memoa/contracts";
 
-export interface Snapshot {
-  /** 보유 캐릭터 전체. 레벨 내림차순 */
-  heroes: Hero[];
-  tracked: string[];
-  /** 캐릭터 ID별 마지막 기록. 조회한 적 없으면 키가 없다. */
-  weeks: Record<string, Weekly>;
-  events: Notice[];
-  /** 주차별 결정 수익 기록. 저장한 파티 인원이 반영되어 있다. */
-  ledger: Ledger;
+export type Snapshot = Dashboard;
+
+export class ProviderError extends Error {
+  override name = "ProviderError";
+  constructor(readonly code: ErrorCode | "offline") {
+    super(code);
+  }
 }
 
-/** 화면은 데이터 출처를 모른다. 이후 서버 API 제공자로 교체한다. */
+/** 화면은 데이터 출처를 모른다. 변경 함수는 저장이 끝난 뒤의 전체 기록을 돌려준다. */
 export interface Provider {
   now(): number;
-  snapshot(): Snapshot;
-  saveTracked(ids: string[]): void;
-  saveParty(week: string, id: string, name: string, size: number): void;
+  /** 저장된 기록만 읽는다. */
+  load(): Promise<Snapshot>;
+  saveTracked(ids: string[]): Promise<Snapshot>;
+  saveParty(week: string, id: string, name: string, size: number): Promise<Snapshot>;
+  /** 예시 모드에는 없다. */
+  live?: {
+    plan(): Promise<RefreshPlan>;
+    refresh(target: RefreshTarget): Promise<RefreshResult>;
+    signOut(): Promise<void>;
+  };
 }

@@ -11,7 +11,14 @@ function Title({ notice, children }: { notice: Notice; children: ReactNode }) {
     : <>{children}</>;
 }
 
-export function EventPanel({ events, now }: { events: Notice[]; now: number }) {
+interface Props {
+  events: Notice[];
+  now: number;
+  /** 서버에서 다시 조회할 수 있을 때만 있다 */
+  live?: { busy: boolean; checkedAt: number | null; onRefresh(): void } | undefined;
+}
+
+export function EventPanel({ events, now, live }: Props) {
   const active = activeEvents(events, now);
   const sunday = active.find(isSunday);
   const list = active.filter((notice) => !isSunday(notice));
@@ -38,7 +45,13 @@ export function EventPanel({ events, now }: { events: Notice[]; now: number }) {
           ))}
         </ul>
       ) : (
-        <p className="empty">진행 중인 이벤트가 없습니다.</p>
+        <p className="empty">{live && live.checkedAt === null ? "이벤트를 조회한 적이 없습니다." : "진행 중인 이벤트가 없습니다."}</p>
+      )}
+      {live && (
+        <p className="checked">
+          {live.checkedAt !== null && <small>{formatKst(live.checkedAt)} 조회</small>}
+          <button type="button" className="small" disabled={live.busy} onClick={live.onRefresh}>이벤트 갱신</button>
+        </p>
       )}
     </aside>
   );

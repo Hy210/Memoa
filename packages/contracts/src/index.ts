@@ -1,0 +1,69 @@
+import type { Hero, Ledger, Notice, Weekly } from "@memoa/core";
+
+/** 저장된 기록 전체. 이 응답을 만들 때는 넥슨을 호출하지 않는다. */
+export interface Dashboard {
+  /** 서버 시각. 화면의 시계는 여기에 맞춘다. */
+  now: number;
+  /** 보유 캐릭터 전체. 레벨 내림차순. id는 서버가 만든 내부 ID이고 ocid는 보내지 않는다. */
+  heroes: Hero[];
+  tracked: string[];
+  weeks: Record<string, Weekly>;
+  events: Notice[];
+  /** 이벤트를 조회한 적이 없으면 null */
+  eventsAt: number | null;
+  ledger: Ledger;
+}
+
+export type RefreshTarget = { kind: "roster" } | { kind: "events" } | { kind: "hero"; id: string };
+
+/** 전체 새로고침에서 조회할 항목. 실제 조회는 항목마다 따로 요청한다. */
+export interface RefreshPlan {
+  targets: RefreshTarget[];
+  /** 대기 중이면 다시 시도할 수 있는 시각 */
+  retryAt: number | null;
+}
+
+export type FailureCode =
+  /** 같은 항목을 다른 곳에서 조회 중이거나 방금 실패했다 */
+  | "waiting"
+  /** 넥슨이 429로 호출을 막았다 */
+  | "rate_limited"
+  /** 24시간 자체 한도를 다 썼다 */
+  | "quota"
+  | "not_found"
+  | "invalid_response"
+  /** 넥슨이 연결 정보를 거부했다. 메모아 세션 만료(401)와 다르다 */
+  | "credential"
+  | "unavailable";
+
+export type RefreshOutcome =
+  | { status: "updated" }
+  | { status: "cached" }
+  | {
+      status: "failed";
+      code: FailureCode;
+      retryAt: number | null;
+      /** true면 남은 항목도 조회하지 않아야 한다 */
+      stop: boolean;
+    };
+
+export interface RefreshResult {
+  outcome: RefreshOutcome;
+  dashboard: Dashboard;
+}
+
+export interface PartyChange {
+  week: string;
+  heroId: string;
+  name: string;
+  size: number;
+}
+
+export type ErrorCode = "unauthorized" | "forbidden" | "not_found" | "bad_request" | "unavailable" | "internal";
+export interface ErrorBody {
+  code: ErrorCode;
+}
+
+/** 모의 서버에서 고를 수 있는 가짜 계정 */
+export const MOCK_ACCOUNTS = ["a", "b"] as const;
+export type MockAccount = (typeof MOCK_ACCOUNTS)[number];

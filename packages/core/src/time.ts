@@ -15,8 +15,14 @@ export function formatKst(at: number): string {
   return `${iso.slice(5, 7)}.${iso.slice(8, 10)} ${iso.slice(11, 16)}`;
 }
 
+/** 한국 시각 MM.DD HH:mm:ss. 다시 시도할 수 있는 시각에 쓴다. */
+export const formatKstSeconds = (at: number): string => `${formatKst(at)}:${new Date(at).toISOString().slice(17, 19)}`;
+
 /** 주차 ID를 YYYY.MM.DD ~ MM.DD(수요일)로 표시 */
 export function formatWeek(week: string): string {
   const last = new Date(Date.parse(week) + 6 * DAY).toISOString();
   return `${week.replaceAll("-", ".")} ~ ${last.slice(5, 7)}.${last.slice(8, 10)}`;
 }
+
+/** 그 시각이 속한 한국 날짜의 0시 */
+export const kstDayStart = (at: number): number => Math.floor((at + KST) / DAY) * DAY - KST;

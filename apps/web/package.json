@@ -6,11 +6,16 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:server": "vite build --mode server --outDir dist-server"
   },
   "dependencies": {
+    "@memoa/contracts": "*",
     "@memoa/core": "*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
+  },
+  "exports": {
+    "./demo": "./src/demo/demo.json"
   }
 }

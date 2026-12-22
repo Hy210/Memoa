@@ -27,7 +27,7 @@ export interface Sale {
   price: number | null;
 }
 
-interface CharacterWeek {
+export interface CharacterWeek {
   fetchedAt: number;
   sales: Sale[];
   /** 완료 목록과 따로 둬서 보스가 응답에서 잠시 빠져도 설정한 인원이 남는다. */

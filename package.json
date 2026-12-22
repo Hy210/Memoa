@@ -14,7 +14,8 @@
     "build": "npm run build -w @memoa/web",
     "preview": "npm run preview -w @memoa/web",
     "test": "vitest run",
-    "typecheck": "tsc -p packages/core && tsc -p apps/web"
+    "typecheck": "tsc -p packages/core && tsc -p packages/contracts && tsc -p apps/api && tsc -p apps/web",
+    "dev:server": "npm run build:server -w @memoa/web && npm run dev -w @memoa/api"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

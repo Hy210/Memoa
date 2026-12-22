@@ -33,13 +33,13 @@ const TaskRow = ({ item }: { item: TaskItem }) => (
   </>
 );
 
-export function TaskTabs({ weekly }: { weekly: Weekly | undefined }) {
+export function TaskTabs({ weekly, live }: { weekly: Weekly | undefined; live: boolean }) {
   const [active, setActive] = useState<TabKey>("bosses");
   const [pendingOnly, setPendingOnly] = useState(false);
   const buttons = useRef<Partial<Record<TabKey, HTMLButtonElement | null>>>({});
 
   if (!weekly)
-    return <p className="empty">조회한 기록이 없어 남은 숙제를 알 수 없습니다.<br />예시 모드에서는 새로 조회하지 않습니다.</p>;
+    return <p className="empty">조회한 기록이 없어 남은 숙제를 알 수 없습니다.<br />{live ? "목록에서 캐릭터를 다시 누르면 조회합니다." : "예시 모드에서는 새로 조회하지 않습니다."}</p>;
 
   function move(event: KeyboardEvent) {
     const index = TABS.findIndex((tab) => tab.key === active);

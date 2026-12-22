@@ -2,7 +2,7 @@
 
 한국 PC 메이플스토리에서 여러 캐릭터의 남은 보스, 길드 활동, 계정 공통 숙제와 예상 결정 수익을 한곳에서 확인하는 개인용 웹 서비스. PC를 켜 두지 않아도 휴대폰과 다른 PC에서 같은 기록을 보는 것이 목표다.
 
-**2026-12-22 현재** [첫 번째 작업](docs/04-roadmap.md#first)인 예시 데이터 기반 캐릭터 현황, 캐릭터 관리, 보스 통합, 길드, 결정 수익 화면까지 있다. 서버, DB, 배포 설정, 로그인, 실계정 연동은 아직 없다. DuskMaple은 기존 동작의 근거이고 [03](docs/03-platform.md)의 서버 구조와 API는 설계안이다.
+**2026-12-22 현재** 예시 데이터로 만든 캐릭터 현황·관리, 보스 통합, 길드, 결정 수익 화면과, 가짜 넥슨 응답을 쓰는 로컬 서버까지 있다. 실제 로그인, 넥슨 실계정 연동, 배포는 아직 없다. DuskMaple은 기존 동작의 근거이고 [03](docs/03-platform.md)은 서버 설계다.
 
 ## 실행
 
@@ -12,16 +12,21 @@ Node.js 22.12 이상의 22 버전 또는 24 이상이 필요하다. 22.20.0과 n
 | --- | --- |
 | `npm ci` | 잠금 파일대로 설치 |
 | `npm run dev` | http://localhost:5173 에서 예시 화면 실행 |
-| `npm test` | 계산 규칙과 C# 결과 비교 테스트 |
+| `npm run dev:server` | http://localhost:8787 에서 화면과 API, 로컬 DB를 함께 실행. 화면을 고치면 다시 실행한다 |
+| `npm test` | 계산 규칙, C# 결과 비교, 서버 테스트 |
 | `npm run typecheck` | 타입 검사 |
 | `npm run build` | `apps/web/dist`에 정적 파일 생성 |
 
 예시 시각은 2026-12-22 13:04(KST)에서 시작한다. 주소에 `?now=2026-12-23T23:59:50%2B09:00`을 붙이면 주간 초기화 순간을 볼 수 있다.
 
+모의 서버는 Cloudflare 가입이나 넥슨 키 없이 내 PC에서만 돈다. 모의 계정을 골라 들어가고, 기록은 `apps/api/.wrangler`에 저장된다. 여름여우를 조회하면 404, 하얀서리를 조회하면 429(1분 대기)를 재현한다.
+
 | 위치 | 역할 |
 | --- | --- |
 | `packages/core` | 응답 해석, 주차, 진행률, 에픽, 수익, 이벤트 계산. 화면과 네트워크에 의존하지 않는다 |
-| `apps/web` | React 화면. `src/provider.ts`가 데이터 출처의 경계이고 지금은 `src/demo`의 합성 응답만 쓴다. `src/artwork.ts`가 직업·보스·이벤트와 게임 이미지를 연결한다 |
+| `packages/contracts` | 화면과 서버가 주고받는 요청·응답 타입 |
+| `apps/api` | Hono Worker와 D1 마이그레이션. 넥슨 호출 예약과 한도, 저장, 사용자 격리를 맡는다. `src/mock.ts`가 가짜 넥슨이다 |
+| `apps/web` | React 화면. `src/provider.ts`가 데이터 출처의 경계이고 `src/demo`는 예시 모드, `src/server`는 메모아 서버를 쓴다. `src/artwork.ts`가 직업·보스·이벤트와 게임 이미지를 연결한다 |
 | `tools/sprites` | DuskMaple의 작은 도트 PNG를 최근접 방식으로 4배 확대해 `apps/web/src/assets`에 넣는다. Python과 Pillow가 필요하다 |
 | `tools/golden` | 같은 응답을 DuskMaple C# 코드로 해석해 `packages/core/test/fixtures/golden.json`을 만든다. 예시 응답을 바꾸면 루트에서 `dotnet run --project tools/golden`을 다시 실행한다. .NET 10 SDK와 옆 폴더의 DuskMaple이 필요하다 |
 
@@ -29,7 +34,7 @@ Node.js 22.12 이상의 22 버전 또는 24 이상이 필요하다. 22.20.0과 n
 
 새 세션의 작업 폴더를 `Memoa`로 연다. 같은 상위 폴더에 `DuskMaple`이 있다. `DuskDesktop`은 별개 프로젝트다. 다음 요청으로 이어갈 수 있다.
 
-> README와 docs의 네 문서를 읽고, Memoa에서만 [서버 모의 연동](docs/04-roadmap.md#next)을 진행해 줘. 실계정, 외부 API, 배포 없이 로컬과 가짜 넥슨 응답으로 검증해 줘. 완료한 범위와 남은 결정을 문서에 갱신해 줘.
+> README와 docs의 네 문서를 읽고, Memoa에서만 [개인 인증](docs/04-roadmap.md#next)을 진행해 줘. 입장 방식과 세션 기한, 키 보관 여부는 먼저 나에게 물어봐 줘. 실계정, 외부 API, 배포 없이 로컬에서 검증해 줘. 완료한 범위와 남은 결정을 문서에 갱신해 줘.
 
 | 읽는 순서 | 찾아볼 내용 |
 | --- | --- |

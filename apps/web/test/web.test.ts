@@ -7,6 +7,8 @@ import sources from "../src/assets/sources.json";
 import eventRules from "../src/data/event-icons.json";
 import jobs from "../src/data/jobs.json";
 import demo from "../src/demo/demo.json";
+import type { RefreshOutcome } from "@memoa/contracts";
+import { refreshAll } from "../src/refresh";
 import { filterHeroes, NO_FILTER, optionsOf, trackedFirst } from "../src/tracking";
 
 const heroes = parseHeroes(demo.roster, String);
@@ -58,4 +60,21 @@ test("도트 이미지는 원본의 4배 크기다", () => {
   expect(size("Scheduler/hard")).toEqual([240, 72]);
   expect(size("Scheduler/completeBoss")).toEqual([1404, 144]);
   expect(size("meso")).toEqual([128, 128]);
+});
+
+test("일괄 조회는 개별 실패를 건너뛰고 전체 실패에서 멈춘다", async () => {
+  const fail = (code: "not_found" | "rate_limited", stop: boolean): RefreshOutcome => ({ status: "failed", code, retryAt: 0, stop });
+  const answers: Record<string, RefreshOutcome> = { b: fail("not_found", false), d: fail("rate_limited", true) };
+  const run = async (ids: string) => {
+    const asked: string[] = [];
+    const message = await refreshAll([...ids].map((id) => ({ kind: "hero", id })), async (target) => {
+      const id = target.kind === "hero" ? target.id : "";
+      asked.push(id);
+      return answers[id] ?? { status: "updated" };
+    });
+    return [asked.join(""), message];
+  };
+  expect(await run("abcde")).toEqual(["abcd", expect.stringContaining("남은 항목은 조회하지 않았습니다")]);
+  expect(await run("abc")).toEqual(["abc", expect.stringContaining("1개 항목")]);
+  expect(await run("ac")).toEqual(["ac", "모두 새로 조회했습니다."]);
 });

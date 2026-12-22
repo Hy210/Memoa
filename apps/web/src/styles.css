@@ -38,6 +38,18 @@ small { font-size: .8125rem; }
 .demo { display: flex; align-items: center; gap: 10px; font-size: .8125rem; color: var(--sub); }
 .demo b { padding: 3px 9px; border-radius: 6px; background: #43352f; color: var(--gold); }
 
+.demo .small { white-space: nowrap; }
+.refresh { background: var(--blue); font-weight: 700; }
+.small:disabled { opacity: .5; cursor: default; }
+.message { max-width: 1480px; margin: 0 auto; padding: 10px 20px 0; color: var(--gold); font-size: .875rem; }
+.message:empty { display: none; }
+.entry { max-width: 420px; margin: 12vh auto 0; padding: 20px; text-align: center; }
+.entry h1 { display: flex; justify-content: center; align-items: center; gap: 8px; }
+.entry h1 img { height: 40px; }
+.entry p { margin: 12px 0; word-break: keep-all; }
+.entry .primary { width: 100%; margin-top: 8px; }
+.checked { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 8px; color: var(--sub); }
+
 .layout { display: grid; grid-template-columns: 252px minmax(0, 1fr) 312px; gap: 18px; align-items: start; max-width: 1480px; margin: 0 auto; padding: 18px 20px; }
 main { display: grid; gap: 14px; min-width: 0; }
 footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; max-width: 1480px; margin: 0 auto; padding: 6px 20px 24px; color: var(--sub); font-size: .8125rem; }
@@ -251,7 +263,7 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4p
   .topbar small { display: none; }
   .pages { margin-left: 8px; }
   .pages a { flex-direction: column; justify-content: center; gap: 0; padding: 4px 8px; font-size: .8125rem; }
-  .demo { flex-direction: column; align-items: flex-end; gap: 2px; }
+  p.demo { flex-direction: column; align-items: flex-end; gap: 2px; }
   .guild-cards li { gap: 8px; padding: 10px; }
   .guild-cards .picture { width: 104px; }
   .guild-cards h3 { word-break: keep-all; }
@@ -265,7 +277,9 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4p
 /* 모바일: 추적 목록을 상단 가로 전환으로 */
 @media (max-width: 719px) {
   .topbar { padding: 10px 14px; }
-  .demo { flex-direction: row; align-items: center; gap: 10px; }
+  p.demo { flex-direction: row; align-items: center; gap: 10px; }
+  .demo { gap: 6px; }
+  .message { padding: 8px 14px 0; }
   body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   .pages { position: fixed; z-index: 5; inset: auto 0 0; gap: 0; margin: 0; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--line); background: var(--panel); }
   .pages a { flex: 1; min-height: 60px; padding: 2px 4px 4px; border: solid transparent; border-width: 3px 0 0; }
