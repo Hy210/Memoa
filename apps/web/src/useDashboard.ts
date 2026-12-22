@@ -64,6 +64,10 @@ export function useDashboard(provider: Provider, initial: Snapshot, onSignedOut:
       return outcome;
     },
     disconnect: async (records: boolean) => apply(await live!.disconnect(records)),
+    async registerDevice() {
+      setMessage("지문이나 PIN으로 확인하세요.");
+      if (await attempt(async () => apply(await live!.registerDevice()))) setMessage("이 기기를 등록했습니다. 다음부터 지문이나 PIN으로 들어옵니다.");
+    },
     signOut: () => attempt(async () => {
       await live!.signOut();
       onSignedOut();

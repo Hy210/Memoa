@@ -143,10 +143,10 @@ export function createApp(runtime: Runtime) {
   /** 저장된 기록 전체. 연결을 바꾼 뒤에도 쓰므로 세션을 다시 읽는다 */
   async function everything(c: Context<Env>) {
     const session = await sessionOf(c.env.DB, getCookie(c, COOKIE), runtime.now());
-    return readDashboard(c.env.DB, session?.connection ?? null, runtime.now());
+    return readDashboard(c.env.DB, session ?? c.var.session, runtime.now());
   }
   /** 바뀐 뒤의 기록. 지난 주 수익은 바뀌지 않으므로 다시 보내지 않는다 */
-  const changed = (c: Context<Env>, week = weekOf(runtime.now())) => readDashboard(c.env.DB, c.var.connection, runtime.now(), week);
+  const changed = (c: Context<Env>, week = weekOf(runtime.now())) => readDashboard(c.env.DB, c.var.session, runtime.now(), week);
 
   app.get("/devices", async (c) => c.json<Device[]>(await listDevices(c.env.DB, c.var.session.user, c.var.session.device)));
 
@@ -165,7 +165,7 @@ export function createApp(runtime: Runtime) {
     return c.body(null, 204);
   });
 
-  app.get("/dashboard", async (c) => c.json(await readDashboard(c.env.DB, c.var.session.connection, runtime.now())));
+  app.get("/dashboard", async (c) => c.json(await readDashboard(c.env.DB, c.var.session, runtime.now())));
 
   app.post("/connection", async (c) => {
     const { user, mock, connection } = c.var.session;

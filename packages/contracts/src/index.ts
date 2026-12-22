@@ -8,6 +8,8 @@ export interface Dashboard {
   source: "nexon" | "mock" | null;
   /** 지금 새로 조회할 수 있는지. 키만 지우고 기록을 남겼으면 false */
   connected: boolean;
+  /** 지금 기기를 등록해 두었는지. 아니면 세션이 끝났을 때 넥슨 키가 다시 필요하다. 모의 계정은 항상 true */
+  deviceRegistered: boolean;
   /** 보유 캐릭터 전체. 레벨 내림차순. id는 서버가 만든 내부 ID이고 ocid는 보내지 않는다. */
   heroes: Hero[];
   tracked: string[];

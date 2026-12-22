@@ -287,15 +287,16 @@ test("넥슨 키만으로 처음 들어오고 코드 없이 기기를 등록한 
   const entered = await start(KEY_A);
   expect(await outcomeOf(entered.clone())).toEqual({ status: "connected" });
   const cookie = cookieOf(entered);
-  const { heroes, connected } = await read<Dashboard>(send(cookie, "GET", "/dashboard"));
-  expect([heroes.length > 0, connected]).toEqual([true, true]);
+  const { heroes, connected, deviceRegistered } = await read<Dashboard>(send(cookie, "GET", "/dashboard"));
+  // 등록을 취소하면 안내할 수 있게 등록하지 않았다고 알린다
+  expect([heroes.length > 0, connected, deviceRegistered]).toEqual([true, true, false]);
 
   const pc = await createAuthenticator(ORIGIN);
   const options = await read<Parameters<Authenticator["create"]>[0]>(send(cookie, "POST", "/auth/register/options", {}));
   expect((await send(cookie, "POST", "/auth/register", { response: await pc.create(options), name: "내 PC" })).status).toBe(204);
   // 등록하면 새 세션으로 바뀌고 이전 세션은 끊긴다
   expect(await status(cookie)).toBe(401);
-  expect((await read<Dashboard>(send(cookieOf(await login(pc)), "GET", "/dashboard"))).heroes).toEqual(heroes);
+  expect(await read<Dashboard>(send(cookieOf(await login(pc)), "GET", "/dashboard"))).toMatchObject({ heroes, deviceRegistered: true });
 });
 
 test("주인이 정해진 뒤에는 같은 넥슨 계정의 키만 받는다", async () => {

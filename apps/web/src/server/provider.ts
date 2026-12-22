@@ -27,6 +27,10 @@ export function serverProvider(): Provider {
         return result;
       },
       disconnect: async (records) => sync(await read("DELETE", "/connection", { records })),
+      registerDevice: async () => {
+        await (await import("./auth")).registerDevice();
+        return sync(await read("GET", "/dashboard"));
+      },
       signOut: async () => void (await request("DELETE", "/session")),
     },
   };

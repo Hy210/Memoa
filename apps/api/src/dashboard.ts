@@ -1,11 +1,11 @@
 import type { Dashboard, PartyChange } from "@memoa/contracts";
 import { maxParty, type CharacterWeek, type Hero, type Notice, type Sale, type Weekly } from "@memoa/core";
-import type { Connection } from "./env";
+import type { Session } from "./env";
 import { KEEP, LISTED } from "./refresh";
 
 /** 저장된 기록만 읽는다. week를 주면 수익은 그 주만 담는다. */
-export async function readDashboard(db: D1Database, connection: Connection | null, now: number, week: string | null = null): Promise<Dashboard> {
-  const result: Dashboard = { now, source: null, connected: false, heroes: [], tracked: [], weeks: {}, events: [], eventsAt: null, ledger: {}, ledgerWeek: connection && week };
+export async function readDashboard(db: D1Database, { connection, device, mock }: Session, now: number, week: string | null = null): Promise<Dashboard> {
+  const result: Dashboard = { now, source: null, connected: false, deviceRegistered: mock || device !== null, heroes: [], tracked: [], weeks: {}, events: [], eventsAt: null, ledger: {}, ledgerWeek: connection && week };
   if (!connection) return result;
   result.source = connection.mock ? "mock" : "nexon";
   result.connected = connection.mock !== null || connection.credential !== null;

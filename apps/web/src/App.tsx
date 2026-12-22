@@ -4,6 +4,7 @@ import { BossBoard } from "./components/BossBoard";
 import { CharacterBanner } from "./components/CharacterBanner";
 import { CharacterManager } from "./components/CharacterManager";
 import { ConnectForm } from "./components/ConnectForm";
+import { DeviceHint } from "./components/DeviceHint";
 import { EpicPanel } from "./components/EpicPanel";
 import { EventPanel } from "./components/EventPanel";
 import { GuildBoard } from "./components/GuildBoard";
@@ -123,6 +124,7 @@ export function App({ provider, initial, onSignedOut }: Props) {
         )}
       </TopBar>
       <p className="notice" role="status">{message}</p>
+      {live && !snapshot.deviceRegistered && <DeviceHint onRegister={actions.registerDevice} />}
       {page()}
       {showSettings && (
         <Suspense>
@@ -131,6 +133,8 @@ export function App({ provider, initial, onSignedOut }: Props) {
             connected={connected}
             onConnect={actions.connect}
             onDisconnect={actions.disconnect}
+            registered={snapshot.deviceRegistered}
+            onRegister={actions.registerDevice}
             onClose={() => setShowSettings(false)}
             onSignOut={() => { setShowSettings(false); void actions.signOut(); }}
             onExpired={onSignedOut}

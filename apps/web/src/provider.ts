@@ -4,7 +4,7 @@ export type Snapshot = Dashboard;
 
 export class ProviderError extends Error {
   override name = "ProviderError";
-  constructor(readonly code: ErrorCode | "offline") {
+  constructor(readonly code: ErrorCode | "offline" | "cancelled") {
     super(code);
   }
 }
@@ -22,6 +22,8 @@ export interface Provider {
     refresh(target: RefreshTarget): Promise<RefreshResult>;
     connect(key: string, replace: boolean): Promise<ConnectResult>;
     disconnect(records: boolean): Promise<Snapshot>;
+    /** 지금 기기를 패스키로 등록한다. 지문이나 PIN 창이 뜬다. */
+    registerDevice(): Promise<Snapshot>;
     signOut(): Promise<void>;
   };
 }

@@ -61,6 +61,7 @@ export function demoProvider(search: string): Provider {
       now: now(),
       source: "mock",
       connected: true,
+      deviceRegistered: true,
       tracked: readTracked(),
       heroes: parseHeroes(demo.roster, (id) => id),
       events: parseEvents(demo.events),

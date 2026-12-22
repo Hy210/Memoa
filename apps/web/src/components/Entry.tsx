@@ -35,7 +35,7 @@ export default function Entry({ onEnter }: { onEnter(): Promise<void> }) {
     const outcome = await enterWithKey(key, invite);
     if (outcome.status === "connected") {
       // 이어서 이 기기를 등록한다. 취소하거나 쓸 수 없는 기기여도 이미 들어왔으므로 그대로 진행한다
-      setMessage("다음부터 키 없이 들어오도록 이 기기를 등록합니다. 지문이나 PIN으로 확인하세요.");
+      setMessage("다음부터 키 없이 들어오도록 이 기기를 등록합니다. 지문이나 PIN으로 확인하세요. 취소해도 들어갑니다.");
       await registerDevice().catch(() => {});
       await onEnter();
     }

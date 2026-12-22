@@ -94,7 +94,7 @@ test("에픽 던전과 주간 콘텐츠 이름에 맞는 배너 그림을 쓴다
 test("늦게 온 응답은 버리고, 한 주만 온 수익은 지난 주 기록과 합친다", () => {
   const entry = (fetchedAt: number) => ({ a: { fetchedAt, sales: [], party: {} } });
   const at = (now: number, ledgerWeek: string | null, ledger: Snapshot["ledger"]): Snapshot =>
-    ({ now, source: "nexon", connected: true, heroes: [], tracked: [], weeks: {}, events: [], eventsAt: null, ledger, ledgerWeek });
+    ({ now, source: "nexon", connected: true, deviceRegistered: true, heroes: [], tracked: [], weeks: {}, events: [], eventsAt: null, ledger, ledgerWeek });
   const shown = at(10, null, { "2026-12-10": entry(1), "2026-12-17": entry(2) });
   expect(mergeSnapshot(shown, at(9, null, {}))).toBe(shown);
   expect(mergeSnapshot(shown, at(11, "2026-12-17", { "2026-12-17": entry(3) })).ledger).toEqual({ "2026-12-10": entry(1), "2026-12-17": entry(3) });

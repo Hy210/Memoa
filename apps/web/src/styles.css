@@ -39,10 +39,15 @@ small { font-size: .8125rem; }
 .demo b { padding: 3px 9px; border-radius: 6px; background: #43352f; color: var(--gold); }
 
 .demo .small { white-space: nowrap; }
-.refresh { background: var(--blue); font-weight: 700; }
+.small.refresh { background: var(--blue); font-weight: 700; }
 .small:disabled { opacity: .5; cursor: default; }
 .notice { max-width: 1480px; margin: 0 auto; padding: 10px 20px 0; color: var(--gold); font-size: .875rem; }
 .notice:empty { display: none; }
+.hint { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 1440px; margin: 12px auto 0; padding: 8px 14px; border: 1px solid #5b4a37; border-radius: 10px; background: #2a2630; }
+.hint p { flex: 1 1 300px; font-size: .875rem; word-break: keep-all; }
+.hint b { color: var(--gold); }
+@media (max-width: 1480px) { .hint { margin-inline: 20px; } }
+@media (max-width: 719px) { .hint { margin-inline: 14px; } }
 .entry { max-width: 420px; margin: 12vh auto 0; padding: 20px; text-align: center; }
 .entry h1 { display: flex; justify-content: center; align-items: center; gap: 8px; }
 .entry h1 img { height: 40px; }
@@ -317,6 +322,7 @@ input[role="switch"]:checked::after { translate: 20px; background: #12352a; }
 .settings h3 { margin: 0; padding: 0 20px 10px; font-size: 1rem; }
 .settings section h3 { padding: 0 0 4px; }
 .settings section p { color: var(--sub); font-size: .9375rem; }
+.settings section p.unknown { margin-top: 8px; color: var(--gold); }
 .settings .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .settings .connect { margin-top: 16px; }
 .settings .code { word-break: keep-all; margin: 0 20px 16px; padding: 14px; border-radius: 10px; background: var(--bg); text-align: center; font-size: .9375rem; }
@@ -326,7 +332,8 @@ input[role="switch"]:checked::after { translate: 20px; background: #12352a; }
 .settings .code p { margin: 0 0 8px; }
 .settings .code small { display: block; margin-top: 10px; }
 .settings .code small { color: var(--sub); }
-.settings footer { justify-content: space-between; }
+.settings footer { justify-content: flex-start; }
+.settings footer small { color: var(--sub); }
 
 /* 태블릿: 이벤트를 현황 아래로 */
 @media (max-width: 1179px) {

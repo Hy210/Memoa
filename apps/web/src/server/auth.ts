@@ -1,5 +1,6 @@
 import type { ConnectOutcome, Device, DeviceCode, EntryStatus, MockAccount } from "@memoa/contracts";
-import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
+import { startAuthentication, startRegistration, type PublicKeyCredentialCreationOptionsJSON } from "@simplewebauthn/browser";
+import { ProviderError } from "../provider";
 import { read, request } from "./request";
 
 export const entryStatus = () => read<EntryStatus>("GET", "/auth/status");
@@ -19,7 +20,10 @@ export async function signIn(): Promise<void> {
 
 /** 코드가 없으면 지금 들어와 있는 사용자의 기기로 등록한다. */
 export async function registerDevice(code?: string): Promise<void> {
-  const response = await startRegistration({ optionsJSON: await read("POST", "/auth/register/options", { code }) });
+  const optionsJSON = await read<PublicKeyCredentialCreationOptionsJSON>("POST", "/auth/register/options", { code });
+  const response = await startRegistration({ optionsJSON }).catch((error: unknown) => {
+    throw error instanceof Error && error.name === "NotAllowedError" ? new ProviderError("cancelled") : error;
+  });
   await request("POST", "/auth/register", { response, name: guessDevice(navigator.userAgent) });
 }
 

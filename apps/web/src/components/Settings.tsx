@@ -3,7 +3,7 @@ import { formatKst } from "@memoa/core";
 import { useEffect, useState } from "react";
 import { renderSVG } from "uqr";
 import { useModal } from "../dialog";
-import { createDeviceCode, inviteLink, loadDevices, registerDevice, removeDevice, signOutOthers } from "../server/auth";
+import { createDeviceCode, inviteLink, loadDevices, removeDevice, signOutOthers } from "../server/auth";
 import { explain, isSignedOut } from "../server/errors";
 import { LOCAL } from "../server/request";
 import { ConnectForm } from "./ConnectForm";
@@ -21,10 +21,12 @@ interface ConnectionProps {
   connected: boolean;
   onConnect(key: string, replace: boolean): Promise<ConnectOutcome>;
   onDisconnect(records: boolean): Promise<void>;
+  /** 지금 기기를 등록해 두었는지 */
+  registered: boolean;
   onExpired(): void;
 }
 
-function Connection({ source, connected, onConnect, onDisconnect, onExpired, busy, confirming, confirm }: ConnectionProps & Work) {
+function Connection({ source, connected, onConnect, onDisconnect, registered, onExpired, busy, confirming, confirm }: ConnectionProps & Work) {
   const [editing, setEditing] = useState(false);
   if (source !== "nexon")
     return <section><h3>넥슨 연결</h3><p>{source === "mock" ? "모의 계정은 가짜 넥슨 응답을 씁니다." : "연결한 계정이 없습니다."}</p></section>;
@@ -43,6 +45,7 @@ function Connection({ source, connected, onConnect, onDisconnect, onExpired, bus
           {confirming === "records" ? "되돌릴 수 없습니다. 모두 지우기" : "키와 기록 모두 지우기"}
         </button>
       </div>
+      {confirming === "records" && !registered && <p className="unknown">기기를 등록하지 않아서, 기록까지 지우고 나가면 시작 링크가 있어야 다시 들어올 수 있습니다.</p>}
       {editing && (
         <ConnectForm
           action="확인하고 연결"
@@ -71,7 +74,7 @@ function Invite({ issued, attempt }: { issued: DeviceCode } & Pick<Work, "attemp
   );
 }
 
-function Devices({ mock, onExpired, busy, confirming, attempt, confirm }: { mock: boolean; onExpired(): void } & Work) {
+function Devices({ mock, registered, onRegister, onExpired, busy, confirming, attempt, confirm }: { mock: boolean; registered: boolean; onRegister(): Promise<void>; onExpired(): void } & Work) {
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [issued, setIssued] = useState<DeviceCode | null>(null);
   const load = async () => setDevices(await loadDevices());
@@ -98,12 +101,12 @@ function Devices({ mock, onExpired, busy, confirming, attempt, confirm }: { mock
             )}
           </li>
         ))}
-        {devices?.length === 0 && <li>{mock ? "모의 계정에는 기기를 등록할 수 없습니다." : "등록한 기기가 없습니다. 등록하면 다음부터 키 없이 들어옵니다."}</li>}
+        {devices?.length === 0 && <li>{mock ? "모의 계정에는 기기를 등록할 수 없습니다." : "등록한 기기가 없습니다. 등록하면 다음부터 넥슨 키 없이 지문이나 PIN으로 들어옵니다."}</li>}
       </ul>
       {!mock && devices && (
         <div className="actions">
-          {!devices.some((device) => device.current) && (
-            <button type="button" className="small" disabled={busy} onClick={() => attempt(async () => { await registerDevice(); await load(); })}>이 기기 등록</button>
+          {!registered && (
+            <button type="button" className="small refresh" disabled={busy} onClick={() => attempt(async () => { await onRegister(); await load(); })}>이 기기 등록</button>
           )}
           <button type="button" className="small" disabled={busy} onClick={() => attempt(async () => setIssued(await createDeviceCode()))}>
             {issued ? "QR 다시 만들기" : "휴대폰이나 다른 기기 추가"}
@@ -119,11 +122,12 @@ function Devices({ mock, onExpired, busy, confirming, attempt, confirm }: { mock
 interface Props extends ConnectionProps {
   onClose(): void;
   onSignOut(): void;
+  onRegister(): Promise<void>;
 }
 
-export default function Settings({ onClose, onSignOut, ...connection }: Props) {
+export default function Settings({ onClose, onSignOut, onRegister, ...connection }: Props) {
   const dialog = useModal();
-  const { source, onExpired } = connection;
+  const { source, registered, onExpired } = connection;
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [message, setMessage] = useState("");
@@ -159,9 +163,10 @@ export default function Settings({ onClose, onSignOut, ...connection }: Props) {
         <button type="button" className="plain" onClick={onClose}>닫기</button>
       </header>
       <Connection {...connection} {...work} />
-      <Devices mock={source === "mock"} onExpired={onExpired} {...work} />
+      <Devices mock={source === "mock"} registered={registered} onRegister={onRegister} onExpired={onExpired} {...work} />
       <footer>
         <button type="button" className="plain" onClick={onSignOut}>나가기</button>
+        {!registered && <small>다시 들어올 때 넥슨 키가 필요합니다.</small>}
       </footer>
     </dialog>
   );
