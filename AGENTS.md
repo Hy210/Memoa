@@ -1,0 +1,8 @@
+# Memoa 작업 안내
+
+- 시작 전에 [README](README.md)와 관련 docs 문서를 읽는다. 집계 규칙의 기준은 [02](docs/02-domain.md), 작업 순서와 진행 기록은 [04](docs/04-roadmap.md)다.
+- 옆 폴더의 DuskMaple은 읽기만 한다. `%LOCALAPPDATA%\DuskMaple`에는 접근하지 않는다.
+- 키, 실제 캐릭터 정보, API 응답 원문, 게임 원본 이미지를 커밋하지 않는다. 예시는 합성 데이터만 쓴다.
+- 브라우저 코드에서 넥슨 API를 직접 호출하지 않는다.
+- 계산 규칙은 `packages/core`에 두고 화면에서 다시 계산하지 않는다.
+- 변경 후 `npm run typecheck`, `npm test`, `npm run build`를 통과시키고 화면은 390px, 768px, 1280px 이상에서 확인한다.

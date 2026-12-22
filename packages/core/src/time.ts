@@ -1,0 +1,16 @@
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const KST = 9 * HOUR;
+/** 1970-01-01은 목요일이므로 KST로 옮긴 시각을 7일로 나누면 목요일 0시 경계가 된다. */
+const WEEK = 7 * DAY;
+
+/** 주간 보스 주차 ID. 조회 시각 이전 가장 가까운 목요일 00시(KST)의 날짜 */
+export function weekOf(at: number): string {
+  return new Date(Math.floor((at + KST) / WEEK) * WEEK).toISOString().slice(0, 10);
+}
+
+/** 한국 시각 MM.DD HH:mm */
+export function formatKst(at: number): string {
+  const iso = new Date(at + KST).toISOString();
+  return `${iso.slice(5, 7)}.${iso.slice(8, 10)} ${iso.slice(11, 16)}`;
+}

@@ -1,0 +1,60 @@
+import { progressOf, weekState, type Hero, type Weekly } from "@memoa/core";
+import { useEffect, useRef } from "react";
+import { Crown, JobIcon } from "../icons";
+import { jobGroup } from "../jobs";
+
+function Badge({ weekly, now }: { weekly: Weekly | undefined; now: number }) {
+  const state = weekState(weekly, now);
+  if (!weekly || state === "unfetched") return <span className="badge muted">미조회</span>;
+  if (state === "stale") return <span className="badge muted">지난 주</span>;
+  if (state === "empty") return <span className="badge muted">등록 없음</span>;
+  const { cleared, total } = progressOf(weekly.bosses);
+  return (
+    <span className={state === "complete" ? "badge crowned" : "badge"}>
+      {state === "complete" && <Crown />}
+      <span className="sr-only">주간 보스 {state === "complete" ? "모두 완료" : "완료"} </span>
+      {cleared}/{total}
+    </span>
+  );
+}
+
+interface Props {
+  heroes: Hero[];
+  weeks: Record<string, Weekly>;
+  now: number;
+  selected: string | undefined;
+  onSelect(id: string): void;
+}
+
+export function Roster({ heroes, weeks, now, selected, onSelect }: Props) {
+  const list = useRef<HTMLUListElement>(null);
+  // 좁은 화면의 가로 목록에서 선택한 캐릭터가 보이게 한다. 페이지 자체는 움직이지 않는다.
+  useEffect(() => {
+    const ul = list.current;
+    const item = ul?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!ul || !item) return;
+    const [outer, inner] = [ul.getBoundingClientRect(), item.getBoundingClientRect()];
+    if (inner.left < outer.left || inner.right > outer.right)
+      ul.scrollLeft += inner.left - outer.left - (outer.width - inner.width) / 2;
+  }, [selected]);
+
+  return (
+    <nav className="roster" aria-label="추적 캐릭터">
+      <h2>추적 캐릭터 <b>{heroes.length}</b></h2>
+      <ul ref={list}>
+        {heroes.map((hero) => (
+          <li key={hero.id}>
+            <button type="button" aria-pressed={hero.id === selected} onClick={() => onSelect(hero.id)}>
+              <JobIcon group={jobGroup(hero.job)} />
+              <span className="who">
+                <strong title={hero.name}>{hero.name}</strong>
+                <small>Lv.{hero.level} {hero.job}</small>
+              </span>
+              <Badge weekly={weeks[hero.id]} now={now} />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}

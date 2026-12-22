@@ -1,0 +1,60 @@
+{
+  "smoke": {
+    "boss_contents": [
+      {"cycle":"bossWeekly","registration_flag":"true","complete_flag":"true","content_name":"스우","difficulty":"hard"},
+      {"cycle":"bossWeekly","registration_flag":"false"},
+      {"cycle":"bossDaily","registration_flag":"true"},
+      {"cycle":"bossMonthly","registration_flag":"true","content_name":"검은 마법사","difficulty":"hard","complete_flag":"true"}
+    ],
+    "weekly_contents": [
+      {"content_name":"주간 퀘스트","type":"quest","quest_state":"2","registration_flag":true},
+      {"content_name":"진행 퀘스트","type":"quest","quest_state":1,"registration_flag":true},
+      {"content_name":"상태 없는 퀘스트","type":"quest","registration_flag":true},
+      {"content_name":"[몬스터파크] 익스트림 몬스터파커에 도전해보겠나?","type":"quest","quest_state":"2","registration_flag":true},
+      {"content_name":"익스트림 몬스터파크","registration_flag":true,"now_count":0,"max_count":1},
+      {"content_name":"[길드] 플래그 레이스","registration_flag":"true","now_count":1000,"max_count":0},
+      {"content_name":"[길드] 플래그 레이스","registration_flag":"true","now_count":0,"max_count":0},
+      {"content_name":"[길드] 지하 수로","registration_flag":"true","now_count":0,"max_count":0},
+      {"content_name":"[길드] 지하 수로","registration_flag":"false","now_count":123456,"max_count":0},
+      {"content_name":"[길드] 지하 수로","registration_flag":"true"},
+      {"content_name":"[길드] 주간 미션 포인트","registration_flag":"true","now_count":7,"max_count":10},
+      {"content_name":"에픽 던전 : 앵글러 컴퍼니","registration_flag":"true","now_count":5,"max_count":0},
+      {"content_name":"에픽 던전 : 악몽선경","registration_flag":"true","now_count":0,"max_count":0},
+      {"content_name":"에픽 던전 : 아우룸 레기스","registration_flag":"false","now_count":2,"max_count":0},
+      {"content_name":"에픽 던전 : 하이마운틴","registration_flag":"false"},
+      {"content_name":"일반 주간 콘텐츠","registration_flag":"false","now_count":0,"max_count":1},
+      {"content_name":"횟수 콘텐츠","registration_flag":true,"now_count":3,"max_count":3},
+      {"content_name":"목표 없는 콘텐츠","registration_flag":true,"now_count":1200,"max_count":0}
+    ]
+  },
+  "flags": {
+    "boss_contents": [
+      {"cycle":"BossWeekly","registration_flag":true,"complete_flag":true,"content_name":"스우","difficulty":"HARD"},
+      {"cycle":"weekly","registration_flag":"true","complete_flag":"false","content_name":"데미안","difficulty":"easy"},
+      {"cycle":"주간","registration_flag":"True","content_name":"윌","difficulty":"mystery"}
+    ],
+    "weekly_contents": []
+  },
+  "mageIncomplete": {
+    "boss_contents": [
+      {"cycle":"bossMonthly","registration_flag":false,"complete_flag":false,"content_name":"검은 마법사","difficulty":"hard"},
+      {"cycle":"bossMonthly","registration_flag":false,"complete_flag":"false","content_name":"검은마법사","difficulty":"extreme"}
+    ],
+    "weekly_contents": []
+  },
+  "mageUnknown": {
+    "boss_contents": [
+      {"cycle":"bossMonthly","registration_flag":false,"complete_flag":false,"content_name":"검은 마법사","difficulty":"hard"},
+      {"cycle":"bossMonthly","registration_flag":false,"content_name":"검은 마법사","difficulty":"extreme"}
+    ],
+    "weekly_contents": []
+  },
+  "mageUnregisteredClear": {
+    "boss_contents": [
+      {"cycle":"bossMonthly","registration_flag":false,"complete_flag":true,"content_name":"검은 마법사","difficulty":"extreme"},
+      {"cycle":"bossMonthly","registration_flag":false,"complete_flag":false,"content_name":"검은 마법사","difficulty":"hard"}
+    ],
+    "weekly_contents": []
+  },
+  "empty": { "boss_contents": [], "weekly_contents": [] }
+}

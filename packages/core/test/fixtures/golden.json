@@ -1,0 +1,885 @@
+{
+  "cases": {
+    "demo-1": {
+      "bosses": [
+        {
+          "name": "하드 스우",
+          "status": "클리어",
+          "done": true
+        },
+        {
+          "name": "하드 데미안",
+          "status": "클리어",
+          "done": true
+        },
+        {
+          "name": "하드 루시드",
+          "status": "클리어",
+          "done": true
+        },
+        {
+          "name": "하드 윌",
+          "status": "클리어",
+          "done": true
+        },
+        {
+          "name": "카오스 더스크",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "하드 진 힐라",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "노멀 감시자 칼로스",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "이지 벨로나",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "익스트림 림보",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "노멀 카링",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "하드 듄켈",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "하드 선택받은 세렌",
+          "status": "미완료",
+          "done": false
+        }
+      ],
+      "monthly": [
+        {
+          "name": "익스트림 검은 마법사",
+          "status": "클리어",
+          "done": true
+        }
+      ],
+      "guild": [
+        {
+          "name": "[길드] 지하 수로",
+          "status": "기록 없음",
+          "done": null
+        },
+        {
+          "name": "[길드] 플래그 레이스",
+          "status": "완주 · 1,000점",
+          "done": true
+        },
+        {
+          "name": "[길드] 주간 미션 포인트",
+          "status": "10 / 10",
+          "done": true
+        }
+      ],
+      "quests": [
+        {
+          "name": "주간 퀘스트",
+          "status": "완료",
+          "done": true
+        },
+        {
+          "name": "세르니움 조사",
+          "status": "진행 중",
+          "done": false
+        }
+      ],
+      "epic": [
+        {
+          "name": "앵글러 컴퍼니",
+          "status": "5/5 · 완료",
+          "done": true
+        },
+        {
+          "name": "악몽선경",
+          "status": "0/5 · 미완료",
+          "done": false
+        },
+        {
+          "name": "하이마운틴",
+          "status": "2/5 · 진행 중",
+          "done": false
+        },
+        {
+          "name": "아우룸 레기스",
+          "status": "5/5 · 완료",
+          "done": true
+        }
+      ],
+      "progress": {
+        "cleared": 4,
+        "total": 12,
+        "unknown": 0,
+        "complete": false
+      },
+      "revenue": 228200000,
+      "unpriced": 0
+    },
+    "demo-2": {
+      "bosses": [
+        {
+          "name": "하드 스우",
+          "status": "클리어",
+          "done": true
+        },
+        {
+          "name": "하드 데미안",
+          "status": "클리어",
+          "done": true
+        },
+        {
+          "name": "하드 루시드",
+          "status": "클리어",
+          "done": true
+        },
+        {
+          "name": "하드 윌",
+          "status": "클리어",
+          "done": true
+        },
+        {
+          "name": "카오스 더스크",
+          "status": "클리어",
+          "done": true
+        },
+        {
+          "name": "하드 진 힐라",
+          "status": "클리어",
+          "done": true
+        },
+        {
+          "name": "노멀 듄켈",
+          "status": "클리어",
+          "done": true
+        },
+        {
+          "name": "노멀 선택받은 세렌",
+          "status": "클리어",
+          "done": true
+        },
+        {
+          "name": "이지 감시자 칼로스",
+          "status": "클리어",
+          "done": true
+        },
+        {
+          "name": "이지 카링",
+          "status": "클리어",
+          "done": true
+        },
+        {
+          "name": "카오스 가디언 엔젤 슬라임",
+          "status": "클리어",
+          "done": true
+        },
+        {
+          "name": "카오스 벨룸",
+          "status": "클리어",
+          "done": true
+        }
+      ],
+      "monthly": [
+        {
+          "name": "하드 검은 마법사",
+          "status": "미완료",
+          "done": false
+        }
+      ],
+      "guild": [
+        {
+          "name": "[길드] 지하 수로",
+          "status": "48,210점",
+          "done": true
+        },
+        {
+          "name": "[길드] 플래그 레이스",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "[길드] 주간 미션 포인트",
+          "status": "10 / 10",
+          "done": true
+        }
+      ],
+      "quests": [
+        {
+          "name": "주간 퀘스트",
+          "status": "완료",
+          "done": true
+        }
+      ],
+      "epic": [
+        {
+          "name": "앵글러 컴퍼니",
+          "status": "5/5 · 완료",
+          "done": true
+        },
+        {
+          "name": "악몽선경",
+          "status": "0/5 · 미완료",
+          "done": false
+        },
+        {
+          "name": "하이마운틴",
+          "status": "1/5 · 진행 중",
+          "done": false
+        },
+        {
+          "name": "아우룸 레기스",
+          "status": "5/5 · 완료",
+          "done": true
+        }
+      ],
+      "progress": {
+        "cleared": 12,
+        "total": 12,
+        "unknown": 0,
+        "complete": true
+      },
+      "revenue": 1219140000,
+      "unpriced": 0
+    },
+    "demo-3": {
+      "bosses": [
+        {
+          "name": "노멀 스우",
+          "status": "클리어",
+          "done": true
+        },
+        {
+          "name": "노멀 데미안",
+          "status": "클리어",
+          "done": true
+        },
+        {
+          "name": "이지 루시드",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "이지 윌",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "노멀 가디언 엔젤 슬라임",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "카오스 파풀라투스",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "하드 매그너스",
+          "status": "미완료",
+          "done": false
+        }
+      ],
+      "monthly": [],
+      "guild": [
+        {
+          "name": "[길드] 지하 수로",
+          "status": "12,800점",
+          "done": true
+        },
+        {
+          "name": "[길드] 플래그 레이스",
+          "status": "완주 · 1,000점",
+          "done": true
+        },
+        {
+          "name": "[길드] 주간 미션 포인트",
+          "status": "10 / 10",
+          "done": true
+        }
+      ],
+      "quests": [
+        {
+          "name": "주간 퀘스트",
+          "status": "완료",
+          "done": true
+        }
+      ],
+      "epic": [],
+      "progress": {
+        "cleared": 2,
+        "total": 7,
+        "unknown": 0,
+        "complete": false
+      },
+      "revenue": 17100000,
+      "unpriced": 0
+    },
+    "demo-4": {
+      "bosses": [
+        {
+          "name": "하드 스우",
+          "status": "클리어",
+          "done": true
+        },
+        {
+          "name": "노멀 데미안",
+          "status": "확인 필요",
+          "done": null
+        },
+        {
+          "name": "노멀 루시드",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "노멀 윌",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "카오스 가디언 엔젤 슬라임",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "노멀 더스크",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "노멀 진 힐라",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "노멀 듄켈",
+          "status": "미완료",
+          "done": false
+        }
+      ],
+      "monthly": [],
+      "guild": [],
+      "quests": [
+        {
+          "name": "주간 퀘스트",
+          "status": "확인 필요",
+          "done": null
+        }
+      ],
+      "epic": [],
+      "progress": {
+        "cleared": 1,
+        "total": 8,
+        "unknown": 1,
+        "complete": false
+      },
+      "revenue": 48900000,
+      "unpriced": 0
+    },
+    "demo-6": {
+      "bosses": [
+        {
+          "name": "카오스 피에르",
+          "status": "클리어",
+          "done": true
+        },
+        {
+          "name": "카오스 반반",
+          "status": "클리어",
+          "done": true
+        },
+        {
+          "name": "카오스 블러디퀸",
+          "status": "클리어",
+          "done": true
+        },
+        {
+          "name": "카오스 벨룸",
+          "status": "클리어",
+          "done": true
+        },
+        {
+          "name": "하드 매그너스",
+          "status": "클리어",
+          "done": true
+        },
+        {
+          "name": "카오스 자쿰",
+          "status": "클리어",
+          "done": true
+        }
+      ],
+      "monthly": [],
+      "guild": [
+        {
+          "name": "[길드] 지하 수로",
+          "status": "9,000점",
+          "done": true
+        },
+        {
+          "name": "[길드] 플래그 레이스",
+          "status": "완주 · 1,000점",
+          "done": true
+        },
+        {
+          "name": "[길드] 주간 미션 포인트",
+          "status": "10 / 10",
+          "done": true
+        }
+      ],
+      "quests": [
+        {
+          "name": "주간 퀘스트",
+          "status": "완료",
+          "done": true
+        }
+      ],
+      "epic": [
+        {
+          "name": "앵글러 컴퍼니",
+          "status": "5/5 · 완료",
+          "done": true
+        },
+        {
+          "name": "악몽선경",
+          "status": "5/5 · 완료",
+          "done": true
+        },
+        {
+          "name": "하이마운틴",
+          "status": "5/5 · 완료",
+          "done": true
+        },
+        {
+          "name": "아우룸 레기스",
+          "status": "5/5 · 완료",
+          "done": true
+        }
+      ],
+      "progress": {
+        "cleared": 6,
+        "total": 6,
+        "unknown": 0,
+        "complete": true
+      },
+      "revenue": 25180000,
+      "unpriced": 0
+    },
+    "demo-7": {
+      "bosses": [],
+      "monthly": [],
+      "guild": [],
+      "quests": [],
+      "epic": [],
+      "progress": {
+        "cleared": 0,
+        "total": 0,
+        "unknown": 0,
+        "complete": false
+      },
+      "revenue": 0,
+      "unpriced": 0
+    },
+    "demo-8": {
+      "bosses": [
+        {
+          "name": "하드 스우",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "하드 데미안",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "하드 루시드",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "하드 윌",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "카오스 더스크",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "하드 진 힐라",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "노멀 감시자 칼로스",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "이지 벨로나",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "익스트림 림보",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "노멀 카링",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "하드 듄켈",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "하드 선택받은 세렌",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "카오스 가디언 엔젤 슬라임",
+          "status": "미완료",
+          "done": false
+        }
+      ],
+      "monthly": [
+        {
+          "name": "검은 마법사",
+          "status": "미완료",
+          "done": false
+        }
+      ],
+      "guild": [
+        {
+          "name": "[길드] 지하 수로",
+          "status": "기록 없음",
+          "done": null
+        },
+        {
+          "name": "[길드] 플래그 레이스",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "[길드] 주간 미션 포인트",
+          "status": "3 / 10",
+          "done": false
+        }
+      ],
+      "quests": [
+        {
+          "name": "주간 퀘스트",
+          "status": "진행 중",
+          "done": false
+        }
+      ],
+      "epic": [],
+      "progress": {
+        "cleared": 0,
+        "total": 13,
+        "unknown": 0,
+        "complete": false
+      },
+      "revenue": 0,
+      "unpriced": 0
+    },
+    "empty": {
+      "bosses": [],
+      "monthly": [],
+      "guild": [],
+      "quests": [],
+      "epic": [],
+      "progress": {
+        "cleared": 0,
+        "total": 0,
+        "unknown": 0,
+        "complete": false
+      },
+      "revenue": 0,
+      "unpriced": 0
+    },
+    "flags": {
+      "bosses": [
+        {
+          "name": "하드 스우",
+          "status": "클리어",
+          "done": true
+        },
+        {
+          "name": "이지 데미안",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "mystery 윌",
+          "status": "확인 필요",
+          "done": null
+        }
+      ],
+      "monthly": [],
+      "guild": [],
+      "quests": [],
+      "epic": [],
+      "progress": {
+        "cleared": 1,
+        "total": 3,
+        "unknown": 1,
+        "complete": false
+      },
+      "revenue": 48900000,
+      "unpriced": 0
+    },
+    "mageIncomplete": {
+      "bosses": [],
+      "monthly": [
+        {
+          "name": "검은 마법사",
+          "status": "미완료",
+          "done": false
+        }
+      ],
+      "guild": [],
+      "quests": [],
+      "epic": [],
+      "progress": {
+        "cleared": 0,
+        "total": 0,
+        "unknown": 0,
+        "complete": false
+      },
+      "revenue": 0,
+      "unpriced": 0
+    },
+    "mageUnknown": {
+      "bosses": [],
+      "monthly": [
+        {
+          "name": "검은 마법사",
+          "status": "확인 필요",
+          "done": null
+        }
+      ],
+      "guild": [],
+      "quests": [],
+      "epic": [],
+      "progress": {
+        "cleared": 0,
+        "total": 0,
+        "unknown": 0,
+        "complete": false
+      },
+      "revenue": 0,
+      "unpriced": 0
+    },
+    "mageUnregisteredClear": {
+      "bosses": [],
+      "monthly": [
+        {
+          "name": "익스트림 검은 마법사",
+          "status": "클리어",
+          "done": true
+        }
+      ],
+      "guild": [],
+      "quests": [],
+      "epic": [],
+      "progress": {
+        "cleared": 0,
+        "total": 0,
+        "unknown": 0,
+        "complete": false
+      },
+      "revenue": 0,
+      "unpriced": 0
+    },
+    "smoke": {
+      "bosses": [
+        {
+          "name": "하드 스우",
+          "status": "클리어",
+          "done": true
+        }
+      ],
+      "monthly": [
+        {
+          "name": "하드 검은 마법사",
+          "status": "클리어",
+          "done": true
+        }
+      ],
+      "guild": [
+        {
+          "name": "[길드] 플래그 레이스",
+          "status": "완주 · 1,000점",
+          "done": true
+        },
+        {
+          "name": "[길드] 플래그 레이스",
+          "status": "미완료",
+          "done": false
+        },
+        {
+          "name": "[길드] 지하 수로",
+          "status": "기록 없음",
+          "done": null
+        },
+        {
+          "name": "[길드] 지하 수로",
+          "status": "123,456점",
+          "done": true
+        },
+        {
+          "name": "[길드] 지하 수로",
+          "status": "확인 필요",
+          "done": null
+        },
+        {
+          "name": "[길드] 주간 미션 포인트",
+          "status": "7 / 10",
+          "done": false
+        }
+      ],
+      "quests": [
+        {
+          "name": "주간 퀘스트",
+          "status": "완료",
+          "done": true
+        },
+        {
+          "name": "진행 퀘스트",
+          "status": "진행 중",
+          "done": false
+        },
+        {
+          "name": "상태 없는 퀘스트",
+          "status": "확인 필요",
+          "done": null
+        },
+        {
+          "name": "횟수 콘텐츠",
+          "status": "3 / 3",
+          "done": true
+        },
+        {
+          "name": "목표 없는 콘텐츠",
+          "status": "1,200 점/회",
+          "done": null
+        }
+      ],
+      "epic": [
+        {
+          "name": "앵글러 컴퍼니",
+          "status": "5/5 · 완료",
+          "done": true
+        },
+        {
+          "name": "악몽선경",
+          "status": "0/5 · 미완료",
+          "done": false
+        },
+        {
+          "name": "아우룸 레기스",
+          "status": "2/5 · 진행 중",
+          "done": false
+        },
+        {
+          "name": "하이마운틴",
+          "status": "확인 필요",
+          "done": null
+        }
+      ],
+      "progress": {
+        "cleared": 1,
+        "total": 1,
+        "unknown": 0,
+        "complete": true
+      },
+      "revenue": 48900000,
+      "unpriced": 0
+    }
+  },
+  "weeks": {
+    "2026-12-20T14:59:59Z": "2026-12-17",
+    "2026-12-20T21:59:59Z": "2026-12-17",
+    "2026-12-21T04:59:59Z": "2026-12-17",
+    "2026-12-21T11:59:59Z": "2026-12-17",
+    "2026-12-21T18:59:59Z": "2026-12-17",
+    "2026-12-22T01:59:59Z": "2026-12-17",
+    "2026-12-22T08:59:59Z": "2026-12-17",
+    "2026-12-22T15:59:59Z": "2026-12-17",
+    "2026-12-22T22:59:59Z": "2026-12-17",
+    "2026-12-23T05:59:59Z": "2026-12-17",
+    "2026-12-23T12:59:59Z": "2026-12-17",
+    "2026-12-23T19:59:59Z": "2026-12-24",
+    "2026-12-24T02:59:59Z": "2026-12-24",
+    "2026-12-24T09:59:59Z": "2026-12-24",
+    "2026-12-24T16:59:59Z": "2026-12-24",
+    "2026-12-24T23:59:59Z": "2026-12-24",
+    "2026-12-25T06:59:59Z": "2026-12-24",
+    "2026-12-25T13:59:59Z": "2026-12-24",
+    "2026-12-25T20:59:59Z": "2026-12-24",
+    "2026-12-26T03:59:59Z": "2026-12-24",
+    "2026-12-26T10:59:59Z": "2026-12-24",
+    "2026-12-26T17:59:59Z": "2026-12-24",
+    "2026-12-27T00:59:59Z": "2026-12-24",
+    "2026-12-27T07:59:59Z": "2026-12-24",
+    "2026-12-27T14:59:59Z": "2026-12-24",
+    "2026-12-27T21:59:59Z": "2026-12-24",
+    "2026-12-28T04:59:59Z": "2026-12-24",
+    "2026-12-28T11:59:59Z": "2026-12-24",
+    "2026-12-28T18:59:59Z": "2026-12-24",
+    "2026-12-29T01:59:59Z": "2026-12-24",
+    "2026-12-29T08:59:59Z": "2026-12-24",
+    "2026-12-29T15:59:59Z": "2026-12-24",
+    "2026-12-29T22:59:59Z": "2026-12-24",
+    "2026-12-30T05:59:59Z": "2026-12-24",
+    "2026-12-30T12:59:59Z": "2026-12-24",
+    "2026-12-30T19:59:59Z": "2026-12-31",
+    "2026-12-31T02:59:59Z": "2026-12-31",
+    "2026-12-31T09:59:59Z": "2026-12-31",
+    "2026-12-31T16:59:59Z": "2026-12-31",
+    "2026-12-31T23:59:59Z": "2026-12-31",
+    "2027-01-01T06:59:59Z": "2026-12-31",
+    "2027-01-01T13:59:59Z": "2026-12-31",
+    "2027-01-01T20:59:59Z": "2026-12-31",
+    "2027-01-02T03:59:59Z": "2026-12-31",
+    "2027-01-02T10:59:59Z": "2026-12-31",
+    "2027-01-02T17:59:59Z": "2026-12-31",
+    "2027-01-03T00:59:59Z": "2026-12-31",
+    "2027-01-03T07:59:59Z": "2026-12-31",
+    "2027-01-03T14:59:59Z": "2026-12-31",
+    "2027-01-03T21:59:59Z": "2026-12-31",
+    "2027-01-04T04:59:59Z": "2026-12-31",
+    "2027-01-04T11:59:59Z": "2026-12-31",
+    "2027-01-04T18:59:59Z": "2026-12-31",
+    "2027-01-05T01:59:59Z": "2026-12-31",
+    "2027-01-05T08:59:59Z": "2026-12-31",
+    "2027-01-05T15:59:59Z": "2026-12-31",
+    "2027-01-05T22:59:59Z": "2026-12-31",
+    "2027-01-06T05:59:59Z": "2026-12-31",
+    "2027-01-06T12:59:59Z": "2026-12-31",
+    "2027-01-06T19:59:59Z": "2027-01-07",
+    "2026-12-23T14:59:59Z": "2026-12-17",
+    "2026-12-23T15:00:00Z": "2026-12-24"
+  }
+}

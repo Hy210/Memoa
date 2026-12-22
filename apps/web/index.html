@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- 브라우저는 같은 출처의 API만 호출한다. 넥슨 API는 서버에서만 호출한다. -->
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'self'" />
+    <meta name="theme-color" content="#10131d" />
+    <title>메모아</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

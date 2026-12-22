@@ -1,0 +1,191 @@
+{
+  "now": "2026-12-22T13:04:00+09:00",
+  "roster": {
+    "account_list": [
+      {
+        "character_list": [
+          {"ocid":"demo-1","character_name":"별빛산책","world_name":"루나","character_class":"레테","character_level":286},
+          {"ocid":"demo-2","character_name":"새벽나무","world_name":"루나","character_class":"듀얼블레이더","character_level":277},
+          {"ocid":"demo-8","character_name":"아주긴이름의모험가열두자","world_name":"엘리시움","character_class":"엔젤릭버스터","character_level":270},
+          {"ocid":"demo-3","character_name":"달빛호수","world_name":"스카니아","character_class":"렌","character_level":263},
+          {"ocid":"demo-4","character_name":"구름고래","world_name":"엘리시움","character_class":"아크메이지(썬,콜)","character_level":261},
+          {"ocid":"demo-5","character_name":"여름여우","world_name":"스카니아","character_class":"호영","character_level":260},
+          {"ocid":"demo-6","character_name":"겨울마을","world_name":"루나","character_class":"비숍","character_level":251},
+          {"ocid":"demo-7","character_name":"안개솔","world_name":"챌린저스2","character_class":"윈드브레이커","character_level":246}
+        ]
+      }
+    ]
+  },
+  "events": {
+    "event_notice": [
+      {"notice_id":1,"title":"스페셜 썬데이 메이플","url":"","date_event_start":"2026-12-27T00:00+09:00","date_event_end":"2026-12-28T00:00+09:00"},
+      {"notice_id":2,"title":"별빛 출석부","url":"","date_event_start":"2026-12-10T10:00+09:00","date_event_end":"2026-12-22T23:59+09:00"},
+      {"notice_id":3,"title":"겨울 코인 상점","url":"","date_event_start":"2026-12-06T10:00+09:00","date_event_end":"2026-12-26T13:04+09:00"},
+      {"notice_id":4,"title":"하이퍼 버닝","url":"","date_event_start":"2026-12-18T10:00+09:00","date_event_end":"2027-01-15T23:59+09:00"},
+      {"notice_id":5,"title":"아르크스 스노우 러시","url":"","date_event_start":"2026-12-18T10:00+09:00","date_event_end":"2027-01-16T23:59+09:00"},
+      {"notice_id":6,"title":"골드리치의 비밀금고","url":"","date_event_start":"2026-12-18T10:00+09:00","date_event_end":"2027-01-17T23:59+09:00"},
+      {"notice_id":7,"title":"챌린저스 월드 시즌 5","url":"","date_event_start":"2026-12-18T10:00+09:00","date_event_end":"2027-01-21T23:59+09:00"}
+    ]
+  },
+  "schedules": {
+    "demo-1": {
+      "fetchedAt": "2026-12-22T13:02:00+09:00",
+      "response": {
+        "boss_contents": [
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"스우","difficulty":"hard","complete_flag":"true"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"데미안","difficulty":"hard","complete_flag":"true"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"루시드","difficulty":"hard","complete_flag":"true"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"윌","difficulty":"hard","complete_flag":"true"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"더스크","difficulty":"chaos","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"진 힐라","difficulty":"hard","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"감시자 칼로스","difficulty":"normal","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"벨로나","difficulty":"easy","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"림보","difficulty":"extreme","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"카링","difficulty":"normal","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"듄켈","difficulty":"hard","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"선택받은 세렌","difficulty":"hard","complete_flag":"false"},
+          {"cycle":"bossMonthly","registration_flag":"true","content_name":"검은 마법사","difficulty":"extreme","complete_flag":"true"}
+        ],
+        "weekly_contents": [
+          {"content_name":"주간 퀘스트","type":"quest","quest_state":"2","registration_flag":"true"},
+          {"content_name":"세르니움 조사","type":"quest","quest_state":"1","registration_flag":"true"},
+          {"content_name":"[몬스터파크] 익스트림 몬스터파커에 도전해보겠나?","type":"quest","quest_state":"1","registration_flag":"true"},
+          {"content_name":"[길드] 지하 수로","registration_flag":"true","now_count":0,"max_count":0},
+          {"content_name":"[길드] 플래그 레이스","registration_flag":"true","now_count":1000,"max_count":0},
+          {"content_name":"[길드] 주간 미션 포인트","registration_flag":"true","now_count":10,"max_count":10},
+          {"content_name":"에픽 던전 : 앵글러 컴퍼니","registration_flag":"true","now_count":5,"max_count":0},
+          {"content_name":"에픽 던전 : 악몽선경","registration_flag":"true","now_count":0,"max_count":0},
+          {"content_name":"에픽 던전 : 하이마운틴","registration_flag":"false","now_count":2,"max_count":0},
+          {"content_name":"에픽 던전 : 아우룸 레기스","registration_flag":"false","now_count":5,"max_count":0}
+        ]
+      }
+    },
+    "demo-2": {
+      "fetchedAt": "2026-12-22T12:40:00+09:00",
+      "response": {
+        "boss_contents": [
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"스우","difficulty":"hard","complete_flag":"true"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"데미안","difficulty":"hard","complete_flag":"true"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"루시드","difficulty":"hard","complete_flag":"true"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"윌","difficulty":"hard","complete_flag":"true"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"더스크","difficulty":"chaos","complete_flag":"true"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"진 힐라","difficulty":"hard","complete_flag":"true"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"듄켈","difficulty":"normal","complete_flag":"true"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"선택받은 세렌","difficulty":"normal","complete_flag":"true"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"감시자 칼로스","difficulty":"easy","complete_flag":"true"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"카링","difficulty":"easy","complete_flag":"true"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"가디언 엔젤 슬라임","difficulty":"chaos","complete_flag":"true"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"벨룸","difficulty":"chaos","complete_flag":"true"},
+          {"cycle":"bossMonthly","registration_flag":"true","content_name":"검은 마법사","difficulty":"hard","complete_flag":"false"}
+        ],
+        "weekly_contents": [
+          {"content_name":"주간 퀘스트","type":"quest","quest_state":"2","registration_flag":"true"},
+          {"content_name":"[몬스터파크] 익스트림 몬스터파커에 도전해보겠나?","type":"quest","quest_state":"1","registration_flag":"true"},
+          {"content_name":"[길드] 지하 수로","registration_flag":"true","now_count":48210,"max_count":0},
+          {"content_name":"[길드] 플래그 레이스","registration_flag":"true","now_count":0,"max_count":0},
+          {"content_name":"[길드] 주간 미션 포인트","registration_flag":"true","now_count":10,"max_count":10},
+          {"content_name":"에픽 던전 : 앵글러 컴퍼니","registration_flag":"true","now_count":5,"max_count":0},
+          {"content_name":"에픽 던전 : 악몽선경","registration_flag":"true","now_count":0,"max_count":0},
+          {"content_name":"에픽 던전 : 하이마운틴","registration_flag":"false","now_count":1,"max_count":0},
+          {"content_name":"에픽 던전 : 아우룸 레기스","registration_flag":"false","now_count":5,"max_count":0}
+        ]
+      }
+    },
+    "demo-8": {
+      "fetchedAt": "2026-12-22T11:20:00+09:00",
+      "response": {
+        "boss_contents": [
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"스우","difficulty":"hard","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"데미안","difficulty":"hard","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"루시드","difficulty":"hard","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"윌","difficulty":"hard","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"더스크","difficulty":"chaos","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"진 힐라","difficulty":"hard","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"감시자 칼로스","difficulty":"normal","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"벨로나","difficulty":"easy","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"림보","difficulty":"extreme","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"카링","difficulty":"normal","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"듄켈","difficulty":"hard","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"선택받은 세렌","difficulty":"hard","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"가디언 엔젤 슬라임","difficulty":"chaos","complete_flag":"false"},
+          {"cycle":"bossMonthly","registration_flag":"false","content_name":"검은 마법사","difficulty":"hard","complete_flag":"false"},
+          {"cycle":"bossMonthly","registration_flag":"false","content_name":"검은 마법사","difficulty":"extreme","complete_flag":"false"}
+        ],
+        "weekly_contents": [
+          {"content_name":"주간 퀘스트","type":"quest","quest_state":"1","registration_flag":"true"},
+          {"content_name":"[길드] 지하 수로","registration_flag":"true","now_count":0,"max_count":0},
+          {"content_name":"[길드] 플래그 레이스","registration_flag":"true","now_count":0,"max_count":0},
+          {"content_name":"[길드] 주간 미션 포인트","registration_flag":"true","now_count":3,"max_count":10}
+        ]
+      }
+    },
+    "demo-3": {
+      "fetchedAt": "2026-12-21T22:15:00+09:00",
+      "response": {
+        "boss_contents": [
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"스우","difficulty":"normal","complete_flag":"true"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"데미안","difficulty":"normal","complete_flag":"true"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"루시드","difficulty":"easy","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"윌","difficulty":"easy","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"가디언 엔젤 슬라임","difficulty":"normal","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"파풀라투스","difficulty":"chaos","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"매그너스","difficulty":"hard","complete_flag":"false"}
+        ],
+        "weekly_contents": [
+          {"content_name":"주간 퀘스트","type":"quest","quest_state":"2","registration_flag":"true"},
+          {"content_name":"[길드] 지하 수로","registration_flag":"true","now_count":12800,"max_count":0},
+          {"content_name":"[길드] 플래그 레이스","registration_flag":"true","now_count":1000,"max_count":0},
+          {"content_name":"[길드] 주간 미션 포인트","registration_flag":"true","now_count":10,"max_count":10}
+        ]
+      }
+    },
+    "demo-4": {
+      "fetchedAt": "2026-12-20T09:30:00+09:00",
+      "response": {
+        "boss_contents": [
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"스우","difficulty":"hard","complete_flag":"true"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"데미안","difficulty":"normal"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"루시드","difficulty":"normal","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"윌","difficulty":"normal","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"가디언 엔젤 슬라임","difficulty":"chaos","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"더스크","difficulty":"normal","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"진 힐라","difficulty":"normal","complete_flag":"false"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"듄켈","difficulty":"normal","complete_flag":"false"}
+        ],
+        "weekly_contents": [
+          {"content_name":"주간 퀘스트","type":"quest","quest_state":"9","registration_flag":"true"}
+        ]
+      }
+    },
+    "demo-6": {
+      "fetchedAt": "2026-12-16T21:10:00+09:00",
+      "response": {
+        "boss_contents": [
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"피에르","difficulty":"chaos","complete_flag":"true"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"반반","difficulty":"chaos","complete_flag":"true"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"블러디퀸","difficulty":"chaos","complete_flag":"true"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"벨룸","difficulty":"chaos","complete_flag":"true"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"매그너스","difficulty":"hard","complete_flag":"true"},
+          {"cycle":"bossWeekly","registration_flag":"true","content_name":"자쿰","difficulty":"chaos","complete_flag":"true"}
+        ],
+        "weekly_contents": [
+          {"content_name":"주간 퀘스트","type":"quest","quest_state":"2","registration_flag":"true"},
+          {"content_name":"[길드] 지하 수로","registration_flag":"true","now_count":9000,"max_count":0},
+          {"content_name":"[길드] 플래그 레이스","registration_flag":"true","now_count":1000,"max_count":0},
+          {"content_name":"[길드] 주간 미션 포인트","registration_flag":"true","now_count":10,"max_count":10},
+          {"content_name":"에픽 던전 : 앵글러 컴퍼니","registration_flag":"true","now_count":5,"max_count":0},
+          {"content_name":"에픽 던전 : 악몽선경","registration_flag":"true","now_count":5,"max_count":0},
+          {"content_name":"에픽 던전 : 하이마운틴","registration_flag":"false","now_count":5,"max_count":0},
+          {"content_name":"에픽 던전 : 아우룸 레기스","registration_flag":"false","now_count":5,"max_count":0}
+        ]
+      }
+    },
+    "demo-7": {
+      "fetchedAt": "2026-12-22T10:05:00+09:00",
+      "response": {
+        "boss_contents": [],
+        "weekly_contents": []
+      }
+    }
+  }
+}

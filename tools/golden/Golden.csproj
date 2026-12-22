@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 같은 상위 폴더의 DuskMaple 소스를 읽기만 한다. 산출물은 이 폴더의 bin, obj에 남는다. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <DuskMapleCore>../../../DuskMaple/src/DuskMaple.Core</DuskMapleCore>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(DuskMapleCore)/*.cs" LinkBase="Core" />
+    <EmbeddedResource Include="$(DuskMapleCore)/Data/crystals.json" LogicalName="Maple.Crystals.json" />
+  </ItemGroup>
+</Project>
