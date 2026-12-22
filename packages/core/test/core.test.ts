@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  accountEpic, activeEvents, countdown, InvalidResponseError, isSunday, maxParty, parseEvents, parseHeroes,
+  accountEpic, activeEvents, boardTotals, countdown, InvalidResponseError, isSunday, maxParty, parseEvents, parseHeroes,
   parseSchedule, pendingOf, priceOf, progressOf, recordSales, revenueOf, setParty, weekOf, weekState,
   type Done, type TaskItem, type Weekly,
 } from "../src/index";
@@ -40,6 +40,14 @@ describe("진행률", () => {
     expect(progressOf(list)).toEqual({ cleared: 1, total: 3, unknown: 1, complete: false });
     expect(pendingOf(list).map((b) => b.name)).toEqual(["이지 데미안", "mystery 윌"]);
   });
+});
+
+test("보스 통합 합계는 이번 주 기록만 더하고 미조회와 지난 주를 따로 센다", () => {
+  const records = [
+    weekly(RESET, { bosses: bosses(4, 12) }), weekly(RESET, { bosses: bosses(8, 8) }), weekly(RESET),
+    weekly(RESET - 1, { bosses: bosses(6, 6) }), undefined,
+  ];
+  expect(boardTotals(records, RESET)).toEqual({ cleared: 12, total: 20, outdated: 2 });
 });
 
 test("검은 마법사는 미완료, 확인 필요, 완료를 구분하고 응답에 없으면 만들지 않는다", () => {

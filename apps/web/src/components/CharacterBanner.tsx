@@ -1,6 +1,7 @@
 import { formatKst, progressOf, type Hero, type Progress, type Revenue, type Weekly, type WeekState } from "@memoa/core";
 import type { CSSProperties } from "react";
 import { art, jobArt } from "../artwork";
+import { Sprite } from "./marks";
 
 function Gauge({ progress }: { progress: Progress }) {
   const { cleared, total, unknown, complete } = progress;
@@ -15,21 +16,21 @@ function Gauge({ progress }: { progress: Progress }) {
         <div className="fill" />
         <div className="ticks" />
       </div>
-      {cleared > 0 && !complete && <img className="light" src={art("Gauge/light")} alt="" />}
+      {cleared > 0 && !complete && <Sprite className="light" src={art("Gauge/light")} />}
     </div>
   );
 }
 
 function Income({ state, revenue }: { state: WeekState; revenue: Revenue | null }) {
   if (state === "unfetched") return null;
-  if (!revenue) return <p className="income"><img src={art("meso")} alt="" />이번 주 예상 수익 <b className="none">기록 없음</b></p>;
+  if (!revenue) return <p className="income"><Sprite src={art("meso")} />이번 주 예상 수익 <b className="none">기록 없음</b></p>;
   const notes = [
     revenue.unknown > 0 && `가격 미확인 ${revenue.unknown}마리 제외`,
     revenue.reference > 0 && `참고가 ${revenue.reference}마리 포함`,
   ].filter(Boolean);
   return (
     <p className="income">
-      <img src={art("meso")} alt="" />
+      <Sprite src={art("meso")} />
       이번 주 예상 수익 <b>{revenue.total.toLocaleString("ko-KR")} 메소</b>
       {notes.length > 0 && <small>{notes.join(" · ")}</small>}
     </p>

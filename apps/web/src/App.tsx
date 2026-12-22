@@ -1,5 +1,6 @@
 import { accountEpic, formatKst, recordSales, revenueOf, weekOf, weekState, type Ledger } from "@memoa/core";
 import { useEffect, useMemo, useState } from "react";
+import { BossBoard } from "./components/BossBoard";
 import { CharacterManager } from "./components/CharacterManager";
 import { CharacterBanner } from "./components/CharacterBanner";
 import { EpicPanel } from "./components/EpicPanel";
@@ -7,7 +8,9 @@ import { EventPanel } from "./components/EventPanel";
 import { Roster } from "./components/Roster";
 import { TaskTabs } from "./components/TaskTabs";
 import { art } from "./artwork";
+import { Sprite } from "./components/marks";
 import type { Provider } from "./provider";
+import { go, ROUTES, useRoute } from "./route";
 
 const SELECTED = "memoa.demo.selected";
 
@@ -22,6 +25,11 @@ function useNow(provider: Provider): number {
 
 export function App({ provider }: { provider: Provider }) {
   const now = useNow(provider);
+  const route = useRoute();
+  useEffect(() => {
+    // 최신 브라우저의 scrollTo는 Promise를 돌려주므로 반환하지 않는다
+    void scrollTo(0, 0);
+  }, [route]);
   const snapshot = useMemo(() => provider.snapshot(), [provider]);
   const { weeks, events } = snapshot;
   const [tracked, setTracked] = useState<ReadonlySet<string>>(() => new Set(snapshot.tracked));
@@ -43,6 +51,11 @@ export function App({ provider }: { provider: Provider }) {
     localStorage.setItem(SELECTED, id);
   }
 
+  function open(id: string) {
+    select(id);
+    go("home");
+  }
+
   function saveTracked(ids: ReadonlySet<string>) {
     provider.saveTracked([...ids]);
     setTracked(ids);
@@ -54,8 +67,18 @@ export function App({ provider }: { provider: Provider }) {
     <>
       <header className="topbar">
         <h1><img src={art("leaf")} alt="" />memoa <small>메모아</small></h1>
+        <nav className="pages" aria-label="화면">
+          {ROUTES.map(({ path, label, icon }) => (
+            <a key={path} href={`#/${path}`} aria-current={route === path ? "page" : undefined}>
+              <Sprite src={art(icon)} />{label}
+            </a>
+          ))}
+        </nav>
         <p className="demo"><b>예시 모드</b><span>예시 시각 {formatKst(now)}</span></p>
       </header>
+      {route === "board" && heroes.length > 0 ? (
+        <BossBoard heroes={heroes} weeks={weeks} now={now} onOpen={open} />
+      ) : (
       <div className="layout">
         <Roster heroes={heroes} weeks={weeks} now={now} selected={hero?.id} onSelect={select} onManage={() => setManaging(true)} />
         <main>
@@ -79,6 +102,7 @@ export function App({ provider }: { provider: Provider }) {
         </main>
         <EventPanel events={events} now={now} />
       </div>
+      )}
       {managing && (
         <CharacterManager
           heroes={snapshot.heroes}

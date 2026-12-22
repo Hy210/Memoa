@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { parseHeroes } from "@memoa/core";
 import { expect, test } from "vitest";
 import catalog from "../../../packages/core/src/data/crystals.json";
@@ -45,4 +46,16 @@ test("이름, 월드, 직업 필터를 함께 적용하고 이름 검색은 직�
 
 test("추적 중인 캐릭터를 앞에, 그 안에서는 레벨순으로 둔다", () => {
   expect(ids(trackedFirst(heroes, new Set(["demo-12", "demo-9"]))).slice(0, 3)).toEqual(["demo-9", "demo-12", "demo-1"]);
+});
+
+test("도트 이미지는 원본의 4배 크기다", () => {
+  const size = (file: string) => {
+    const png = readFileSync(new URL(`../src/assets/${file}.png`, import.meta.url));
+    return [png.readUInt32BE(16), png.readUInt32BE(20)];
+  };
+  for (const { file } of sources.filter((s) => s.file.startsWith("Bosses/"))) expect(size(file.slice(0, -4)), file).toEqual([100, 100]);
+  expect(size("Jobs/job1")).toEqual([64, 60]);
+  expect(size("Scheduler/hard")).toEqual([240, 72]);
+  expect(size("Scheduler/completeBoss")).toEqual([1404, 144]);
+  expect(size("meso")).toEqual([128, 128]);
 });

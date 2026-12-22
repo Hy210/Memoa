@@ -1,7 +1,7 @@
 import { pendingOf, progressOf, type BossItem, type TaskItem, type Weekly } from "@memoa/core";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { bossIcon, difficultyArt } from "../artwork";
-import { Check } from "./marks";
+import { Check, Sprite } from "./marks";
 
 const TABS = [
   { key: "bosses", label: "주간 보스", none: "등록한 주간 보스가 없습니다." },
@@ -15,9 +15,9 @@ function BossRow({ item }: { item: BossItem }) {
   const difficulty = difficultyArt(item.difficulty);
   return (
     <>
-      <span className="tile"><img src={bossIcon(item.boss)} alt="" />{item.done && <Check boss />}</span>
+      <span className="tile"><Sprite src={bossIcon(item.boss)} />{item.done && <Check boss />}</span>
       {difficulty
-        ? <img className="difficulty" src={difficulty} alt={item.difficulty} title={item.difficulty} />
+        ? <Sprite className="difficulty" src={difficulty} alt={item.difficulty} />
         : item.difficulty && <span className="difficulty">{item.difficulty}</span>}
       <span className="name">{item.boss}</span>
       <span className={item.done === null ? "status unknown" : "sr-only"}>{item.status}</span>

@@ -45,3 +45,18 @@ export function accountEpic(records: readonly Weekly[], now: number): TaskItem[]
     for (const item of record.epic) if (!latest.has(item.name)) latest.set(item.name, item);
   return [...latest.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
+
+/** 여러 캐릭터의 이번 주 주간 보스 합계. 미조회와 지난 주 기록은 합치지 않고 outdated로 센다. */
+export function boardTotals(records: readonly (Weekly | undefined)[], now: number) {
+  const totals = { cleared: 0, total: 0, outdated: 0 };
+  for (const record of records) {
+    if (!record || weekState(record, now) === "stale") {
+      totals.outdated++;
+      continue;
+    }
+    const { cleared, total } = progressOf(record.bosses);
+    totals.cleared += cleared;
+    totals.total += total;
+  }
+  return totals;
+}

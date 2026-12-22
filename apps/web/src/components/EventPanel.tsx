@@ -1,6 +1,7 @@
 import { activeEvents, countdown, formatKst, isSunday, type Notice } from "@memoa/core";
 import type { CSSProperties, ReactNode } from "react";
 import { art, eventIcon } from "../artwork";
+import { Sprite } from "./marks";
 
 const DAY = 86_400_000;
 
@@ -29,7 +30,7 @@ export function EventPanel({ events, now }: { events: Notice[]; now: number }) {
         <ul>
           {list.map((notice) => (
             <li key={notice.id}>
-              <img src={eventIcon(notice.title)} alt="" />
+              <Sprite src={eventIcon(notice.title)} />
               <strong><Title notice={notice}>{notice.title}</Title></strong>
               <span className={notice.end - now < DAY ? "left soon" : "left"}>{countdown(notice, now)}</span>
               <time dateTime={new Date(notice.end).toISOString()}>{formatKst(notice.end)} 종료</time>

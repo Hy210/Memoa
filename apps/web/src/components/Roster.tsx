@@ -1,7 +1,7 @@
 import { progressOf, weekState, type Hero, type Weekly } from "@memoa/core";
 import { useEffect, useRef } from "react";
 import { jobArt } from "../artwork";
-import { Crown } from "./marks";
+import { Crown, Sprite } from "./marks";
 
 function Badge({ weekly, now }: { weekly: Weekly | undefined; now: number }) {
   const state = weekState(weekly, now);
@@ -49,7 +49,7 @@ export function Roster({ heroes, weeks, now, selected, onSelect, onManage }: Pro
         {heroes.map((hero) => (
           <li key={hero.id}>
             <button type="button" aria-pressed={hero.id === selected} onClick={() => onSelect(hero.id)}>
-              <img className="job" src={jobArt(hero.job).icon} alt="" />
+              <Sprite className="job" src={jobArt(hero.job).icon} />
               <span className="who">
                 <strong title={hero.name}>{hero.name}</strong>
                 <small>Lv.{hero.level} {hero.job}</small>
