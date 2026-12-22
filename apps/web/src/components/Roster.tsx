@@ -1,13 +1,6 @@
 import { progressOf, weekState, type Hero, type Weekly } from "@memoa/core";
 import { useEffect, useRef } from "react";
-import { jobArt } from "../artwork";
-import { Crown, Sprite } from "./marks";
-
-/** 직업 일러스트의 얼굴. 모르는 직업은 단풍잎 */
-function Face({ job }: { job: string }) {
-  const { face, icon } = jobArt(job);
-  return <span className="face-strip" aria-hidden="true">{face ? <img src={face} alt="" /> : <Sprite src={icon} />}</span>;
-}
+import { Crown, Face } from "./marks";
 
 function Badge({ weekly, now }: { weekly: Weekly | undefined; now: number }) {
   const state = weekState(weekly, now);

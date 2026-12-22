@@ -122,7 +122,7 @@ export function App({ provider, initial, onSignedOut }: Props) {
           <p className="demo"><b>예시 모드</b><span>예시 시각 {formatKst(now)}</span></p>
         )}
       </TopBar>
-      <p className="message" role="status">{message}</p>
+      <p className="notice" role="status">{message}</p>
       {page()}
       {showSettings && (
         <Suspense>

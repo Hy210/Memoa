@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  accountEpic, activeEvents, boardTotals, countdown, formatWeek, guildOf, guildTotals, InvalidResponseError, isSunday, maxParty, parseEvents, parseHeroes,
+  accountEpic, activeEvents, boardTotals, countdown, eventTitle, formatDay, formatWeek, groupEvents, guildOf, guildTotals, InvalidResponseError, isSunday, maxParty, parseEvents, parseHeroes,
   parseSchedule, pendingOf, priceOf, progressOf, recordSales, revenueOf, revenueTotal, salesOf, setParty, weekOf, weeksOf, weekState,
   type Done, type TaskItem, type Weekly,
 } from "../src/index";
@@ -185,6 +185,17 @@ test("이벤트 표기, 정렬, 경계", () => {
   expect(countdown(late, late.end - 15 * 86_400_000)).toBe("2주 1일 남음");
   expect(countdown(late, late.end - 59_000)).toBe("1분 미만 남음");
   expect(countdown(late, late.start - 3_600_000)).toBe("1시간 0분 후 시작");
+});
+
+test("이벤트 제목을 분류와 이름으로 나누고 끝나는 시각으로 묶는다", () => {
+  expect(eventTitle("[이벤트 샵] - 교역 주화 상점& 아르크스의 보안관")).toEqual({ category: "이벤트 샵", name: "교역 주화 상점 & 아르크스의 보안관" });
+  expect(eventTitle("버닝 BEYOND MAX")).toEqual({ category: null, name: "버닝 BEYOND MAX" });
+  const DAY = 86_400_000;
+  const notice = (id: number, start: number, end: number) => ({ id, title: "", url: "", start, end });
+  const list = [notice(1, 0, RESET + 9 * DAY), notice(2, 0, RESET + DAY), notice(3, 0, RESET + 9 * DAY), notice(4, RESET + DAY, RESET + 2 * DAY), notice(5, 0, RESET)];
+  expect(groupEvents(list, RESET).map((g) => [g.upcoming, g.items.map((n) => n.id)])).toEqual([[false, [2]], [false, [1, 3]], [true, [4]]]);
+  // 12월 24일 0시에 끝나면 23일까지다
+  expect([formatDay(RESET), formatDay(RESET, true), formatDay(RESET - 60_000, true)]).toEqual(["12월 24일 (목)", "12월 23일 (수)", "12월 23일 (수)"]);
 });
 
 test("필수 배열이나 값이 없으면 빈 결과가 아니라 오류다", () => {

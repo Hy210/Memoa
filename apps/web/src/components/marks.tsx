@@ -1,4 +1,4 @@
-import { art } from "../artwork";
+import { art, jobArt } from "../artwork";
 
 interface SpriteProps {
   src: string;
@@ -13,6 +13,12 @@ interface SpriteProps {
 export const Sprite = ({ src, alt = "", className }: SpriteProps) => (
   <img srcSet={`${src} 4x`} alt={alt} title={alt || undefined} className={className} />
 );
+
+/** 직업 일러스트의 얼굴. 일러스트가 없는 직업은 직업군 아이콘이나 단풍잎 */
+export function Face({ job }: { job: string }) {
+  const { face, icon } = jobArt(job);
+  return <span className="avatar" aria-hidden="true">{face ? <img src={face} alt="" /> : <Sprite src={icon} />}</span>;
+}
 
 /** 스케줄러 완료 도장에서 체크 부분(28×28)만 잘라 쓴다. */
 export const Check = ({ boss = false }: { boss?: boolean }) => (

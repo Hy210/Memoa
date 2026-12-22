@@ -1,7 +1,7 @@
 import { boardTotals, formatKst, pendingOf, progressOf, weekState, type BossItem, type Hero, type Weekly } from "@memoa/core";
 import { useState } from "react";
-import { bossIcon, difficultyArt, jobArt } from "../artwork";
-import { Check, Crown, Sprite } from "./marks";
+import { bossIcon, difficultyArt } from "../artwork";
+import { Check, Crown, Face, Sprite } from "./marks";
 
 const SHORT: Record<string, string> = {
   "감시자 칼로스": "칼로스",
@@ -45,7 +45,7 @@ function Strip({ hero, weekly, now, pendingOnly, onOpen }: StripProps) {
   return (
     <li className={`strip ${state}`}>
       <button type="button" className="strip-head" onClick={() => onOpen(hero.id)} title={`${hero.name} 현황 보기`}>
-        <Sprite className="job" src={jobArt(hero.job).icon} />
+        <Face job={hero.job} />
         <span className="who">
           <strong>{hero.name}</strong>
           <small>{hero.world} · Lv.{hero.level} {hero.job}</small>

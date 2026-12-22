@@ -1,8 +1,7 @@
 import type { Hero } from "@memoa/core";
 import { useState } from "react";
-import { jobArt } from "../artwork";
 import { useModal } from "../dialog";
-import { Sprite } from "./marks";
+import { Face } from "./marks";
 import { filterHeroes, NO_FILTER, optionsOf, trackedFirst, type HeroFilter } from "../tracking";
 
 interface Props {
@@ -72,7 +71,7 @@ export function CharacterManager({ heroes, tracked, onSave, onCancel }: Props) {
         <div className="picks">
           {shown.map((hero) => (
             <label key={hero.id}>
-              <Sprite className="job" src={jobArt(hero.job).icon} />
+              <Face job={hero.job} />
               <strong>{hero.name}</strong>
               <span className="world">{hero.world}</span>
               <span className="level">Lv.{hero.level}</span>

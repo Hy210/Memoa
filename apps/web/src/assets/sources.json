@@ -141,7 +141,7 @@
   },
   {
     "file": "Events/arcs.png",
-    "path": "UI/UIEventList.img/icon/246"
+    "path": "UI/UIEventList.img/icon/249"
   },
   {
     "file": "Events/arena.png",
@@ -201,7 +201,7 @@
   },
   {
     "file": "Events/meka.png",
-    "path": "UI/UIEventList.img/icon/247"
+    "path": "UI/UIEventList.img/icon/245"
   },
   {
     "file": "Events/nickname.png",
@@ -225,15 +225,15 @@
   },
   {
     "file": "Events/shop.png",
-    "path": "UI/UIEventList.img/icon/255"
+    "path": "UI/UIEventList.img/icon/86"
   },
   {
     "file": "Events/snow.png",
-    "path": "UI/UIEventList.img/icon/238"
+    "path": "UI/UIEventList.img/icon/246"
   },
   {
     "file": "Events/sos.png",
-    "path": "UI/UIEventList.img/icon/245"
+    "path": "UI/UIEventList.img/icon/247"
   },
   {
     "file": "Events/sunday.png",
@@ -249,7 +249,7 @@
   },
   {
     "file": "Events/winter.png",
-    "path": "UI/UIEventList.img/icon/239"
+    "path": "UI/UIEventList.img/icon/255"
   },
   {
     "file": "flags.webp",

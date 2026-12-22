@@ -26,3 +26,9 @@ export function formatWeek(week: string): string {
 
 /** 그 시각이 속한 한국 날짜의 0시 */
 export const kstDayStart = (at: number): number => Math.floor((at + KST) / DAY) * DAY - KST;
+
+/** 1월 20일 (화). 자정에 끝나는 기간은 전날 밤까지이므로 전날로 표시한다. */
+export function formatDay(at: number, end = false): string {
+  const date = new Date(at + KST - (end ? 1 : 0));
+  return `${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일 (${"일월화수목금토"[date.getUTCDay()]})`;
+}

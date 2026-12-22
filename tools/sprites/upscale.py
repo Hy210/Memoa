@@ -10,11 +10,15 @@ from PIL import Image
 SCALE = 4
 SOURCE = Path("../DuskMaple/src/DuskMaple.App/Assets")
 TARGET = Path("apps/web/src/assets")
+# 인게임 이벤트 목록과 대조해 Memoa에서 바꾼 아이콘. DuskMaple 것으로 덮지 않는다
+KEEP = {"arcs", "winter", "snow", "meka", "sos", "shop"}
 SPRITES = ["Bosses/*.png", "Events/*.png", "Jobs/*.png", "Scheduler/*.png", "Gauge/light.png", "meso.png"]
 
 count = 0
 for pattern in SPRITES:
     for path in sorted(SOURCE.glob(pattern)):
+        if path.parent.name == "Events" and path.stem in KEEP:
+            continue
         image = Image.open(path).convert("RGBA")
         size = (image.width * SCALE, image.height * SCALE)
         image.resize(size, Image.Resampling.NEAREST).save(TARGET / path.relative_to(SOURCE), optimize=True)

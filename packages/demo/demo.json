@@ -24,12 +24,17 @@
   "events": {
     "event_notice": [
       {"notice_id":1,"title":"스페셜 썬데이 메이플","url":"","date_event_start":"2026-12-27T00:00+09:00","date_event_end":"2026-12-28T00:00+09:00"},
-      {"notice_id":2,"title":"별빛 출석부","url":"","date_event_start":"2026-12-10T10:00+09:00","date_event_end":"2026-12-22T23:59+09:00"},
-      {"notice_id":3,"title":"겨울 코인 상점","url":"","date_event_start":"2026-12-06T10:00+09:00","date_event_end":"2026-12-26T13:04+09:00"},
-      {"notice_id":4,"title":"하이퍼 버닝","url":"","date_event_start":"2026-12-18T10:00+09:00","date_event_end":"2027-01-15T23:59+09:00"},
-      {"notice_id":5,"title":"아르크스 스노우 러시","url":"","date_event_start":"2026-12-18T10:00+09:00","date_event_end":"2027-01-16T23:59+09:00"},
-      {"notice_id":6,"title":"골드리치의 비밀금고","url":"","date_event_start":"2026-12-18T10:00+09:00","date_event_end":"2027-01-17T23:59+09:00"},
-      {"notice_id":7,"title":"챌린저스 월드 시즌 5","url":"","date_event_start":"2026-12-18T10:00+09:00","date_event_end":"2027-01-21T23:59+09:00"}
+      {"notice_id":2,"title":"[출석 이벤트] - 별빛 출석부","url":"","date_event_start":"2026-12-10T10:00+09:00","date_event_end":"2026-12-22T23:59+09:00"},
+      {"notice_id":3,"title":"[이벤트 샵] - 겨울 코인 상점","url":"","date_event_start":"2026-12-06T10:00+09:00","date_event_end":"2026-12-26T13:04+09:00"},
+      {"notice_id":5,"title":"[협동 이벤트] - 아르크스 스노우 러시","url":"","date_event_start":"2026-12-18T10:00+09:00","date_event_end":"2027-01-20T23:59+09:00"},
+      {"notice_id":6,"title":"골드리치의 비밀금고","url":"","date_event_start":"2026-12-18T10:00+09:00","date_event_end":"2027-01-20T23:59+09:00"},
+      {"notice_id":8,"title":"[접속 이벤트] - 사막의 함박눈","url":"","date_event_start":"2026-12-20T10:00+09:00","date_event_end":"2027-01-20T23:59+09:00"},
+      {"notice_id":9,"title":"[육성 지원 이벤트] - 워밍업 챌린지","url":"","date_event_start":"2026-12-18T10:00+09:00","date_event_end":"2027-01-20T23:59+09:00"},
+      {"notice_id":4,"title":"하이퍼 버닝 MAX","url":"","date_event_start":"2026-12-18T10:00+09:00","date_event_end":"2027-03-17T23:59+09:00"},
+      {"notice_id":10,"title":"[챌린저스 월드] - HEXA 버닝","url":"","date_event_start":"2026-12-18T10:00+09:00","date_event_end":"2027-03-17T23:59+09:00"},
+      {"notice_id":11,"title":"[챌린저스 월드] - 챌린저스 패스","url":"","date_event_start":"2026-12-18T10:00+09:00","date_event_end":"2027-03-17T23:59+09:00"},
+      {"notice_id":7,"title":"[챌린저스 월드] - 챌린저스 월드 시즌 5","url":"","date_event_start":"2026-12-18T10:00+09:00","date_event_end":"2027-03-18T04:00+09:00"},
+      {"notice_id":12,"title":"[시즌 보스] - 시즌 보스 힐데 격파 이벤트","url":"","date_event_start":"2026-12-31T10:00+09:00","date_event_end":"2027-03-17T23:59+09:00"}
     ]
   },
   "schedules": {

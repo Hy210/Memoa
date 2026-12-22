@@ -3,9 +3,9 @@ import {
   type Hero, type Ledger, type SaleLine,
 } from "@memoa/core";
 import { useState } from "react";
-import { art, bossIcon, difficultyArt, jobArt } from "../artwork";
+import { art, bossIcon, difficultyArt } from "../artwork";
 import { meso, revenueNotes } from "../money";
-import { Sprite } from "./marks";
+import { Face, Sprite } from "./marks";
 
 function Line({ line, onParty }: { line: SaleLine; onParty(size: number): void }) {
   const difficulty = difficultyArt(line.difficulty);
@@ -76,7 +76,7 @@ export function IncomeBoard({ heroes, ledger, now, selected, onOpen, onParty }: 
           return (
             <details key={hero.id} open={hero.id === selected || undefined}>
               <summary>
-                <Sprite className="job" src={jobArt(hero.job).icon} />
+                <Face job={hero.job} />
                 <span className="who">
                   <strong>{hero.name}</strong>
                   <small>{entry ? `${lines.length}마리 · ${formatKst(entry.fetchedAt)} 조회` : `${hero.world} · Lv.${hero.level}`}</small>

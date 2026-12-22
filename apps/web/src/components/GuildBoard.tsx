@@ -3,9 +3,8 @@ import {
   type GuildCount, type GuildKey, type Hero, type Weekly,
 } from "@memoa/core";
 import { useState } from "react";
-import { jobArt } from "../artwork";
 import { GuildPicture } from "./GuildCards";
-import { Sprite } from "./marks";
+import { Face } from "./marks";
 
 const CARDS: Record<GuildKey, { done: string; rest(count: GuildCount): string }> = {
   flag: { done: "완주", rest: (c) => rest(["미완주", c.pending], ["확인 필요", c.unknown]) },
@@ -30,7 +29,7 @@ function Row({ hero, weekly, now, onOpen }: RowProps) {
     <li>
       <button type="button" className={stale ? "old" : undefined} onClick={() => onOpen(hero.id)} title={`${hero.name} 현황 보기`}>
         <span className="owner">
-          <Sprite className="job" src={jobArt(hero.job).icon} />
+          <Face job={hero.job} />
           <span className="who">
             <strong>{hero.name}</strong>
             <small>{weekly ? `${stale ? "지난 주 기록 · " : ""}${formatKst(weekly.fetchedAt)} 조회` : `${hero.world} · Lv.${hero.level}`}</small>

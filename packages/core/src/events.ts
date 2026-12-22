@@ -6,7 +6,34 @@ export const isSunday = (notice: Notice): boolean =>
 export const activeEvents = (notices: readonly Notice[], now: number): Notice[] =>
   notices.filter((notice) => now < notice.end).sort((a, b) => a.end - b.end);
 
-export function countdown(notice: Notice, now: number): string {
+/** "[출석 이벤트] - 화이트 아르크스"를 분류와 이름으로 나눈다. 분류가 없는 공지는 null */
+export function eventTitle(title: string): { category: string | null; name: string } {
+  const [, category, name] = /^\[([^\]]+)\]\s*-?\s*(.+)$/.exec(title.trim()) ?? [];
+  return { category: category?.trim() ?? null, name: (name ?? title).trim().replace(/\s*&\s*/g, " & ") };
+}
+
+export interface EventGroup {
+  /** 같은 묶음이 끝나는 시각. 시작 전이면 시작하는 시각 */
+  at: number;
+  upcoming: boolean;
+  items: Notice[];
+}
+
+/** 끝나는 시각이 같은 공지를 묶어 먼저 끝나는 순으로 둔다. 시작 전인 공지는 뒤에 시작 순으로 둔다. */
+export function groupEvents(notices: readonly Notice[], now: number): EventGroup[] {
+  const groups = new Map<string, EventGroup>();
+  for (const notice of activeEvents(notices, now)) {
+    const upcoming = now < notice.start;
+    const at = upcoming ? notice.start : notice.end;
+    const key = `${upcoming}:${at}`;
+    const group = groups.get(key) ?? { at, upcoming, items: [] };
+    group.items.push(notice);
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort((a, b) => Number(a.upcoming) - Number(b.upcoming) || a.at - b.at);
+}
+
+export function countdown(notice: Pick<Notice, "start" | "end">, now: number): string {
   if (now >= notice.end) return "종료";
   const upcoming = notice.start > now;
   const minutes = Math.floor(((upcoming ? notice.start : notice.end) - now) / 60_000);
