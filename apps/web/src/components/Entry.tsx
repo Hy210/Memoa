@@ -39,7 +39,7 @@ export function Entry({ onEnter }: { onEnter(): Promise<void> }) {
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required />
           </label>
           <button type="submit" className="primary" disabled={busy}>기기 등록</button>
-          <small>등록된 기기의 ‘기기’ 메뉴에서 코드를 만들 수 있습니다. 지문이나 PIN은 이 기기 밖으로 나가지 않습니다.</small>
+          <small>등록된 기기의 ‘설정’에서 코드를 만들 수 있습니다. 지문이나 PIN은 이 기기 밖으로 나가지 않습니다.</small>
         </form>
       </details>
       {LOCAL && (

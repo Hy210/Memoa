@@ -4,6 +4,10 @@ import type { Hero, Ledger, Notice, Weekly } from "@memoa/core";
 export interface Dashboard {
   /** 서버 시각. 화면의 시계는 여기에 맞춘다. */
   now: number;
+  /** 기록의 출처. 넥슨을 연결한 적이 없으면 null */
+  source: "nexon" | "mock" | null;
+  /** 지금 새로 조회할 수 있는지. 키만 지우고 기록을 남겼으면 false */
+  connected: boolean;
   /** 보유 캐릭터 전체. 레벨 내림차순. id는 서버가 만든 내부 ID이고 ocid는 보내지 않는다. */
   heroes: Hero[];
   tracked: string[];
@@ -34,6 +38,10 @@ export type FailureCode =
   | "invalid_response"
   /** 넥슨이 연결 정보를 거부했다. 메모아 세션 만료(401)와 다르다 */
   | "credential"
+  /** 넥슨이 아직 데이터를 준비 중이다 */
+  | "preparing"
+  /** 게임이나 API 점검 중 */
+  | "maintenance"
   | "unavailable";
 
 export type RefreshOutcome =
@@ -49,6 +57,17 @@ export type RefreshOutcome =
 
 export interface RefreshResult {
   outcome: RefreshOutcome;
+  dashboard: Dashboard;
+}
+
+export type ConnectOutcome =
+  | { status: "connected" }
+  /** 기존 기록과 겹치는 캐릭터가 없다. replace로 다시 요청하면 이전 기록을 지우고 바꾼다 */
+  | { status: "different_account" }
+  | { status: "failed"; code: FailureCode; retryAt: number | null };
+
+export interface ConnectResult {
+  outcome: ConnectOutcome;
   dashboard: Dashboard;
 }
 

@@ -1,4 +1,4 @@
-import type { Device, DeviceCode, MockAccount } from "@memoa/contracts";
+import type { ConnectResult, Dashboard, Device, DeviceCode, MockAccount } from "@memoa/contracts";
 import { startAuthentication, startRegistration, WebAuthnError } from "@simplewebauthn/browser";
 import { ProviderError } from "../provider";
 import { read, request } from "./request";
@@ -18,10 +18,14 @@ export const loadDevices = () => read<Device[]>("GET", "/devices");
 export const createDeviceCode = () => read<DeviceCode>("POST", "/devices/code");
 export const removeDevice = (id: string) => request("DELETE", `/devices/${encodeURIComponent(id)}`);
 
+export const connectNexon = (key: string, replace: boolean) => read<ConnectResult>("POST", "/connection", { key, replace });
+export const disconnectNexon = (records: boolean) => read<Dashboard>("DELETE", "/connection", { records });
+
 export function explain(error: unknown): string {
   if (error instanceof ProviderError) {
     if (error.code === "invalid_code") return "등록 코드가 틀렸거나 기한이 지났습니다.";
     if (error.code === "passkey") return "등록된 기기인지 확인하지 못했습니다. 다시 시도하거나 등록 코드로 기기를 등록하세요.";
+    if (error.code === "bad_request") return "입력한 값을 확인하세요.";
     if (error.code === "offline") return "메모아 서버에 연결하지 못했습니다.";
     return "요청을 처리하지 못했습니다.";
   }

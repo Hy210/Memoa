@@ -4,7 +4,8 @@ import { mockTransport } from "./mock";
 const now = () => Date.now();
 
 export default createApp({
-  transport: mockTransport(now),
+  transport: (request) => fetch(request),
+  mock: mockTransport(now),
   now,
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 });

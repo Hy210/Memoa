@@ -1,17 +1,21 @@
 import type { Dashboard, PartyChange } from "@memoa/contracts";
 import { maxParty, type CharacterWeek, type Hero, type Notice, type Sale, type Weekly } from "@memoa/core";
-import { LISTED } from "./refresh";
+import type { Connection } from "./env";
+import { KEEP, LISTED } from "./refresh";
 
 /** 저장된 기록만 읽는다. */
-export async function readDashboard(db: D1Database, connection: string, now: number): Promise<Dashboard> {
-  const query = (sql: string) => db.prepare(sql).bind(connection);
+export async function readDashboard(db: D1Database, connection: Connection | null, now: number): Promise<Dashboard> {
+  const result: Dashboard = { now, source: null, connected: false, heroes: [], tracked: [], weeks: {}, events: [], eventsAt: null, ledger: {} };
+  if (!connection) return result;
+  result.source = connection.mock ? "mock" : "nexon";
+  result.connected = connection.mock !== null || connection.credential !== null;
+  const query = (sql: string) => db.prepare(sql).bind(connection.id);
   const [heroes, cache, income, party] = await db.batch<Record<string, unknown>>([
     query(`SELECT id, name, world, job, level, tracked FROM heroes WHERE connection_id = ?1 AND ${LISTED} ORDER BY level DESC, id`),
-    query("SELECT resource, data, fetched_at FROM cache WHERE connection_id = ?1 AND data IS NOT NULL"),
+    db.prepare("SELECT resource, data, fetched_at FROM cache WHERE connection_id = ?1 AND data IS NOT NULL AND fetched_at > ?2").bind(connection.id, now - KEEP),
     query("SELECT week, hero_id, fetched_at, sales FROM income WHERE connection_id = ?1"),
     query("SELECT week, hero_id, boss, size FROM party WHERE connection_id = ?1"),
   ]);
-  const result: Dashboard = { now, heroes: [], tracked: [], weeks: {}, events: [], eventsAt: null, ledger: {} };
   for (const { tracked, ...hero } of heroes!.results as unknown as (Hero & { tracked: number })[]) {
     result.heroes.push(hero);
     if (tracked) result.tracked.push(hero.id);

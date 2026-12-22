@@ -1,23 +1,42 @@
-import type { Dashboard, Device, DeviceCode } from "@memoa/contracts";
-import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import type { ConnectResult, Dashboard, Device, DeviceCode, RefreshResult } from "@memoa/contracts";
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { createApp } from "../src/app";
 import { cleanCode, newCode, OWNER, sha256 } from "../src/code";
 import { mockTransport } from "../src/mock";
 import { createAuthenticator, type Tamper } from "./authenticator";
+import { seal, unseal } from "../src/vault";
 import { openDatabase } from "./setup";
 
 const MINUTE = 60_000;
 const ORIGIN = "https://memoa.example";
+const SECRET = btoa("0123456789abcdef0123456789abcdef");
+const KEY_A = "test_key_a_0123456789";
+const KEY_A2 = "test_key_a_reissued_0123456789";
+const KEY_B = "test_key_b_0123456789";
 type Authenticator = Awaited<ReturnType<typeof createAuthenticator>>;
 
 let store: Awaited<ReturnType<typeof openDatabase>>;
 let now = 0;
-const app = createApp({ now: () => now, sleep: async () => {}, transport: mockTransport(() => now) });
+/** 실제 넥슨 자리에 끼운 가짜. 받은 키를 기록한다 */
+let keys: string[] = [];
+let reply: (() => Response) | null = null;
+const fake = mockTransport(() => now);
+const app = createApp({
+  now: () => now,
+  sleep: async () => {},
+  mock: fake,
+  transport: async (request) => {
+    keys.push(request.headers.get("x-nxopen-api-key") ?? "");
+    // KEY_B는 캐릭터가 전혀 다른 계정이다
+    return reply?.() ?? fake(keys.at(-1) === KEY_B ? new Request(request, { headers: { "x-nxopen-api-key": "b" } }) : request);
+  },
+});
 
 beforeAll(async () => { store = await openDatabase(); });
 afterAll(() => store.close());
 beforeEach(async () => {
   await store.clear();
+  [keys, reply] = [[], null];
   now = Date.parse("2026-12-22T13:00:00+09:00");
 });
 
@@ -25,7 +44,7 @@ const send = async (cookie: string, method: string, path: string, body?: unknown
   app.request(`${ORIGIN}/api${path}`, {
     method, headers: { Cookie: cookie, "Sec-Fetch-Site": "same-origin" },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  }, { DB: store.db, NEXON: "mock" });
+  }, { DB: store.db, KEY_SECRET: SECRET });
 const read = async <T>(answer: Promise<Response>) => (await answer).json() as Promise<T>;
 const cookieOf = (response: Response) => response.headers.get("set-cookie")!.split(";")[0]!;
 
@@ -47,6 +66,14 @@ async function login(device: Authenticator, tamper?: Tamper): Promise<Response> 
   const response = await device.get(await read(send("", "POST", "/auth/login/options")), tamper);
   return send("", "POST", "/auth/login", { response });
 }
+/** 기기를 등록하고 넥슨 키까지 연결한 세션 */
+async function owner(device?: Authenticator): Promise<string> {
+  const cookie = cookieOf(await register(device ?? await createAuthenticator(ORIGIN), await invite()));
+  const { outcome } = await connect(cookie, KEY_A);
+  expect(outcome).toEqual({ status: "connected" });
+  return cookie;
+}
+const connect = (cookie: string, key: string, replace?: boolean) => read<ConnectResult>(send(cookie, "POST", "/connection", { key, replace }));
 const status = async (cookie: string) => (await send(cookie, "GET", "/dashboard")).status;
 
 test("초대 코드로 기기를 등록하고 이후에는 패스키만으로 들어온다", async () => {
@@ -55,7 +82,8 @@ test("초대 코드로 기기를 등록하고 이후에는 패스키만으로 �
   const registered = await register(pc, code.toLowerCase().replaceAll("-", " "));
   expect(registered.status).toBe(204);
   expect(registered.headers.get("set-cookie")).toMatch(/HttpOnly; Secure; SameSite=Strict/);
-  const first = await read<Dashboard>(send(cookieOf(registered), "GET", "/dashboard"));
+  expect(await read(send(cookieOf(registered), "GET", "/dashboard"))).toMatchObject({ source: null, connected: false, heroes: [] });
+  const { dashboard: first } = await connect(cookieOf(registered), KEY_A);
   expect(first.heroes.length).toBeGreaterThan(0);
 
   now += 31 * 86_400_000;
@@ -115,7 +143,7 @@ test("로그인 요청으로 받은 값으로는 기기를 등록할 수 없다"
 
 test("기기를 추가하면 같은 기록을 보고, 지운 기기는 로그인도 끊긴다", async () => {
   const [pc, phone] = [await createAuthenticator(ORIGIN), await createAuthenticator(ORIGIN)];
-  const onPc = cookieOf(await register(pc, await invite()));
+  const onPc = await owner(pc);
   const old = await read<DeviceCode>(send(onPc, "POST", "/devices/code"));
   const { code, expiresAt } = await read<DeviceCode>(send(onPc, "POST", "/devices/code"));
   expect(expiresAt).toBe(now + 10 * MINUTE);
@@ -141,7 +169,7 @@ test("남의 기기를 지우거나 모의 계정으로 기기를 등록할 수 
   await register(phone, (await read<DeviceCode>(send(owner, "POST", "/devices/code"))).code);
   const entered = await app.request("http://localhost/api/mock/session", {
     method: "POST", headers: { "Sec-Fetch-Site": "same-origin" }, body: '{"account":"b"}',
-  }, { DB: store.db, NEXON: "mock" });
+  }, { DB: store.db, KEY_SECRET: SECRET });
   const mock = cookieOf(entered);
   expect(await read(send(mock, "GET", "/devices"))).toEqual([]);
   expect((await send(mock, "DELETE", `/devices/${phone.id}`)).status).toBe(404);
@@ -151,7 +179,94 @@ test("남의 기기를 지우거나 모의 계정으로 기기를 등록할 수 
 });
 
 test("모든 기기를 잃어도 새 초대 코드로 같은 기록에 돌아온다", async () => {
-  const before = await read<Dashboard>(send(cookieOf(await register(await createAuthenticator(ORIGIN), await invite())), "GET", "/dashboard"));
+  const before = await read<Dashboard>(send(await owner(), "GET", "/dashboard"));
   const after = await read<Dashboard>(send(cookieOf(await register(await createAuthenticator(ORIGIN), await invite())), "GET", "/dashboard"));
   expect(after.heroes).toEqual(before.heroes);
+});
+
+test("넥슨 키는 암호화해 저장하고 응답과 DB, 로그 어디에도 원문이 없다", async () => {
+  const logs: string[] = [];
+  const spies = (["log", "warn", "error"] as const).map((level) => vi.spyOn(console, level).mockImplementation((...args) => void logs.push(args.join(" "))));
+  const cookie = cookieOf(await register(await createAuthenticator(ORIGIN), await invite()));
+  const connected = await (await send(cookie, "POST", "/connection", { key: `  ${KEY_A}\n` })).text();
+  reply = () => Response.json({ error: { name: "OPENAPI00005", message: KEY_A } }, { status: 400 });
+  const rejected = await (await send(cookie, "POST", "/refresh", { kind: "events" })).text();
+  expect(rejected).toContain('"credential"');
+  const dashboard = await (await send(cookie, "GET", "/dashboard")).text();
+  const { results: tables } = await store.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_%' ESCAPE '\\'").all<{ name: string }>();
+  const dump = await Promise.all(tables.map(async ({ name }) => JSON.stringify((await store.db.prepare(`SELECT * FROM "${name}"`).all()).results)));
+  spies.forEach((spy) => spy.mockRestore());
+  expect(dump.join()).toContain('"v1.');
+  expect([connected, rejected, dashboard, ...dump, ...logs].join()).not.toContain(KEY_A);
+  expect(keys).toEqual([KEY_A, KEY_A]);
+});
+
+test("암호화한 키는 다른 연결이나 다른 비밀로 풀리지 않는다", async () => {
+  const sealed = await seal(SECRET, "a", KEY_A);
+  expect(await seal(SECRET, "a", KEY_A)).not.toBe(sealed);
+  expect(await unseal(SECRET, "a", sealed)).toBe(KEY_A);
+  const other = btoa("another-secret-another-secret-32");
+  const wrong: Parameters<typeof unseal>[] = [
+    [SECRET, "b", sealed], [other, "a", sealed], [undefined, "a", sealed], [SECRET, "a", `${sealed.slice(0, -4)}AAAA`], [SECRET, "a", "x"],
+  ];
+  for (const args of wrong) expect(await unseal(...args)).toBeNull();
+  await expect(seal(btoa("short"), "a", KEY_A)).rejects.toThrow();
+});
+
+test("거부된 키는 저장하지 않고 기존 연결을 그대로 둔다", async () => {
+  const cookie = await owner();
+  const saved = () => store.db.prepare("SELECT id, credential FROM connections").all();
+  const before = (await saved()).results;
+  for (const [name, code] of [["OPENAPI00005", "credential"], ["OPENAPI00010", "maintenance"]] as const) {
+    reply = () => Response.json({ error: { name } }, { status: 400 });
+    expect((await connect(cookie, KEY_B)).outcome).toEqual({ status: "failed", code, retryAt: null });
+  }
+  reply = () => Response.json({});
+  expect((await connect(cookie, KEY_B)).outcome).toMatchObject({ code: "invalid_response" });
+  for (const key of ["", "short", "키에 한글이 있으면 안 된다 0123456789", 1]) expect((await send(cookie, "POST", "/connection", { key })).status).toBe(400);
+  expect((await saved()).results).toEqual(before);
+});
+
+test("재발급한 키는 기록을 잇고, 다른 계정의 키는 확인을 받은 뒤 이전 기록을 지운다", async () => {
+  const cookie = await owner();
+  const { heroes } = await read<Dashboard>(send(cookie, "GET", "/dashboard"));
+  await send(cookie, "PUT", "/tracked", { ids: [heroes[0]!.id] });
+  const reissued = await connect(cookie, KEY_A2);
+  expect(reissued.dashboard).toMatchObject({ tracked: [heroes[0]!.id], heroes });
+
+  const other = await connect(cookie, KEY_B);
+  expect(other.outcome).toEqual({ status: "different_account" });
+  expect(other.dashboard.heroes).toEqual(heroes);
+  const replaced = await connect(cookie, KEY_B, true);
+  expect(replaced.outcome).toEqual({ status: "connected" });
+  expect(replaced.dashboard.tracked).toEqual([]);
+  expect(replaced.dashboard.heroes.some((hero) => heroes.some(({ id }) => id === hero.id))).toBe(false);
+  expect((await store.db.prepare("SELECT count(*) AS n FROM connections").first<{ n: number }>())!.n).toBe(1);
+});
+
+test("해제하면 키를 지우고 기록은 고른 대로 남기거나 지운다", async () => {
+  const cookie = await owner();
+  const kept = await read<Dashboard>(send(cookie, "DELETE", "/connection", { records: false }));
+  expect(kept).toMatchObject({ source: "nexon", connected: false });
+  expect(kept.heroes.length).toBeGreaterThan(0);
+  expect((await store.db.prepare("SELECT credential FROM connections").first<{ credential: null }>())!.credential).toBeNull();
+  keys = [];
+  expect((await read<RefreshResult>(send(cookie, "POST", "/refresh", { kind: "events" }))).outcome).toMatchObject({ code: "credential", stop: true });
+  expect(keys).toEqual([]);
+
+  expect((await connect(cookie, KEY_A)).dashboard.heroes).toEqual(kept.heroes);
+  expect(await read(send(cookie, "DELETE", "/connection", { records: true }))).toMatchObject({ source: null, heroes: [] });
+  expect((await store.db.prepare("SELECT count(*) AS n FROM heroes").first<{ n: number }>())!.n).toBe(0);
+  expect((await send(cookie, "POST", "/refresh", { kind: "events" })).status).toBe(404);
+});
+
+test("모의 계정에는 실제 키를 넣을 수 없고 로그인하지 않으면 연결할 수 없다", async () => {
+  const entered = await app.request("http://localhost/api/mock/session", {
+    method: "POST", headers: { "Sec-Fetch-Site": "same-origin" }, body: '{"account":"a"}',
+  }, { DB: store.db, KEY_SECRET: SECRET });
+  const mock = cookieOf(entered);
+  expect((await send(mock, "POST", "/connection", { key: KEY_A })).status).toBe(403);
+  expect((await send(mock, "DELETE", "/connection", { records: true })).status).toBe(403);
+  expect((await send("", "POST", "/connection", { key: KEY_A })).status).toBe(401);
+  expect(keys).toEqual([]);
 });

@@ -21,7 +21,8 @@ const mock = mockTransport(() => now);
 const app = createApp({
   now: () => now,
   sleep: async (ms) => { slept.push(ms); now += ms; },
-  transport: async (request) => {
+  transport: async () => { throw new Error("모의 계정이 실제 넥슨을 호출했다"); },
+  mock: async (request) => {
     const url = new URL(request.url);
     const key = url.searchParams.get("ocid") ?? url.pathname.split("/").at(-1)!;
     calls.push(key);
@@ -44,7 +45,7 @@ const send = (cookie: string, method: string, path: string, body?: unknown, head
     method,
     headers: { Cookie: cookie, "Sec-Fetch-Site": "same-origin", ...headers },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  }, { DB: db, NEXON: "mock" });
+  }, { DB: db });
 
 async function enter(account = "a"): Promise<string> {
   const response = await send("", "POST", "/mock/session", { account });
@@ -63,6 +64,8 @@ async function track(cookie: string, ...names: string[]): Promise<string[]> {
   calls = [];
   return ids;
 }
+const nexonError = (status: number, code: number) =>
+  Response.json({ error: { name: `OPENAPI${String(code).padStart(5, "0")}`, message: "" } }, { status });
 const hero = (id: string): RefreshTarget => ({ kind: "hero", id });
 
 test("재방문은 저장본만 읽고 기한이 지난 뒤 명시적으로 요청할 때만 한 번 호출한다", async () => {
@@ -153,6 +156,11 @@ test("실패 직후에는 1분을 기다리고 잘못된 응답이 정상 기록
     [() => new Response(null, { status: 500 }), "unavailable", true],
     [() => Promise.reject(new DOMException("", "TimeoutError")), "unavailable", true],
     [() => new Response(null, { status: 403 }), "credential", true],
+    [() => nexonError(400, 3), "not_found", false],
+    [() => nexonError(400, 5), "credential", true],
+    [() => nexonError(400, 9), "preparing", false],
+    [() => nexonError(400, 10), "maintenance", true],
+    [() => nexonError(503, 11), "maintenance", true],
   ] as const) {
     replies["demo-1"] = reply;
     expect((await refresh(cookie, hero(id))).outcome).toMatchObject({ code, stop });
@@ -282,18 +290,17 @@ test("세션이 없거나 끝났거나 만료되면 401이다", async () => {
   expect((await send(second, "GET", "/dashboard")).status).toBe(401);
 });
 
-test("다른 사이트의 변경 요청, 모의 서버가 아닌 설정과 외부 주소를 거부한다", async () => {
+test("다른 사이트의 변경 요청과 외부 주소에서 온 모의 계정 요청을 거부한다", async () => {
   const cookie = await enter();
   const cross = { "Sec-Fetch-Site": "cross-site" };
   expect((await send(cookie, "PUT", "/tracked", { ids: [] }, cross)).status).toBe(403);
   expect((await send(cookie, "DELETE", "/session", undefined, cross)).status).toBe(403);
-  const noHeaders = await app.request("http://localhost/api/session", { method: "DELETE", headers: { Cookie: cookie } }, { DB: db, NEXON: "mock" });
+  const noHeaders = await app.request("http://localhost/api/session", { method: "DELETE", headers: { Cookie: cookie } }, { DB: db });
   expect(noHeaders.status).toBe(403);
   const outside = await app.request("https://memoa.example/api/mock/session", {
     method: "POST", headers: { "Sec-Fetch-Site": "same-origin" }, body: '{"account":"a"}',
-  }, { DB: db, NEXON: "mock" });
+  }, { DB: db });
   expect(outside.status).toBe(404);
-  expect((await app.request("http://localhost/api/dashboard", {}, { DB: db })).status).toBe(503);
 });
 
 test("응답에 ocid, 넥슨 원문, 캐시 허용이 없고 잘못된 요청은 JSON 오류다", async () => {
@@ -313,4 +320,21 @@ test("응답에 ocid, 넥슨 원문, 캐시 허용이 없고 잘못된 요청은
     expect(answer.status, path).toBe(status);
     expect(await answer.json()).toHaveProperty("code");
   }
+});
+
+test("30일 동안 갱신하지 않은 넥슨 기록은 보여 주지 않고 다음 조회 때 지운다", async () => {
+  const cookie = await enter();
+  const [first = "", second = ""] = await track(cookie, "별빛산책", "새벽나무");
+  await refresh(cookie, hero(first));
+  now += 30 * 86_400_000 - 1;
+  const again = await enter();
+  expect((await board(again)).weeks[first]).toBeDefined();
+  now += 1;
+  const after = await board(again);
+  expect(after.weeks).toEqual({});
+  // 내가 계산한 수익 기록은 남는다
+  expect(Object.keys(after.ledger)).toEqual(["2026-12-17"]);
+  await refresh(again, hero(second));
+  const { results } = await db.prepare("SELECT resource FROM cache WHERE resource LIKE 'hero:%'").all();
+  expect(results).toEqual([{ resource: `hero:${second}` }]);
 });

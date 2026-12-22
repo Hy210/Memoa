@@ -54,9 +54,13 @@ small { font-size: .8125rem; }
 .entry details > :not(summary) { margin-inline: 16px; }
 .entry details > button { width: calc(100% - 32px); }
 .entry summary { min-height: 48px; padding: 12px 16px; color: var(--sub); cursor: pointer; }
-.entry label { display: block; margin-bottom: 10px; font-size: .875rem; color: var(--sub); }
-.entry input { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 8px 12px; border: 1px solid #56648c; border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; }
-.entry form small { display: block; margin-top: 10px; color: var(--sub); word-break: keep-all; }
+.entry h2 { font-size: 1.375rem; }
+.connect { text-align: left; }
+.connect a { color: var(--warm); }
+:is(.entry, .connect) label { display: block; margin-bottom: 10px; font-size: .875rem; color: var(--sub); }
+.connect button { width: 100%; }
+:is(.entry, .connect) input { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 8px 12px; border: 1px solid #56648c; border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; }
+.entry form small, .connect small { display: block; margin-top: 10px; color: var(--sub); word-break: keep-all; }
 .checked { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 8px; color: var(--sub); }
 
 .layout { display: grid; grid-template-columns: 252px minmax(0, 1fr) 312px; gap: 18px; align-items: start; max-width: 1480px; margin: 0 auto; padding: 18px 20px; }
@@ -263,16 +267,23 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4p
 .picks input:checked { background: var(--mint); }
 .picks input:checked::after { translate: 20px; background: #12352a; }
 
-/* 기기 */
-.devices { width: min(480px, 100vw - 32px); height: fit-content; max-height: calc(100dvh - 32px); }
-.devices li { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 20px; border-top: 1px solid var(--line); }
-.devices li div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.devices li small { display: block; color: var(--sub); }
-.devices li .here { display: inline; margin-left: 8px; color: var(--mint); }
-.devices .code { word-break: keep-all; margin: 0 20px 16px; padding: 14px; border-radius: 10px; background: var(--bg); text-align: center; font-size: .9375rem; }
-.devices .code strong { display: block; margin: 6px 0; color: var(--gold); font-size: 1.5rem; letter-spacing: .06em; white-space: nowrap; }
-.devices .code small { color: var(--sub); }
-.devices footer { justify-content: space-between; }
+/* 설정 */
+.settings { width: min(480px, 100vw - 32px); height: fit-content; max-height: calc(100dvh - 32px); }
+.settings li { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 20px; border-top: 1px solid var(--line); }
+.settings li div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.settings li small { display: block; color: var(--sub); }
+.settings li .here { display: inline; margin-left: 8px; color: var(--mint); }
+.settings { overflow-y: auto; }
+.settings section { padding: 0 20px 16px; }
+.settings h3 { margin: 0; padding: 0 20px 10px; font-size: 1rem; }
+.settings section h3 { padding: 0 0 4px; }
+.settings section p { color: var(--sub); font-size: .9375rem; }
+.settings .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.settings .connect { margin-top: 16px; }
+.settings .code { word-break: keep-all; margin: 0 20px 16px; padding: 14px; border-radius: 10px; background: var(--bg); text-align: center; font-size: .9375rem; }
+.settings .code strong { display: block; margin: 6px 0; color: var(--gold); font-size: 1.5rem; letter-spacing: .06em; white-space: nowrap; }
+.settings .code small { color: var(--sub); }
+.settings footer { justify-content: space-between; }
 
 /* 태블릿: 이벤트를 현황 아래로 */
 @media (max-width: 1179px) {
@@ -336,7 +347,7 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4p
   .roster li { flex: 0 0 auto; }
   .roster li button { width: auto; min-width: 150px; background: var(--panel); }
   .events { grid-column: auto; }
-  .manager:not(.devices) { width: 100vw; height: 100dvh; border: 0; border-radius: 0; }
+  .manager:not(.settings) { width: 100vw; height: 100dvh; border: 0; border-radius: 0; }
   .manager header, .manager footer { padding: 10px 14px; }
   .filters { grid-template-columns: 1fr 1fr auto; padding: 0 14px 10px; }
   .filters input { grid-column: 1 / -1; }

@@ -5,10 +5,11 @@ import { BossBoard } from "./components/BossBoard";
 import { GuildBoard } from "./components/GuildBoard";
 import { CharacterManager } from "./components/CharacterManager";
 import { CharacterBanner } from "./components/CharacterBanner";
-import { DeviceManager } from "./components/DeviceManager";
+import { ConnectForm } from "./components/ConnectForm";
 import { EpicPanel } from "./components/EpicPanel";
 import { EventPanel } from "./components/EventPanel";
 import { IncomeBoard } from "./components/IncomeBoard";
+import { Settings } from "./components/Settings";
 import { Roster } from "./components/Roster";
 import { TaskTabs } from "./components/TaskTabs";
 import { art } from "./artwork";
@@ -43,10 +44,10 @@ export function App({ provider, initial, onSignedOut }: Props) {
   }, [route]);
   const [snapshot, setSnapshot] = useState(initial);
   const [managing, setManaging] = useState(false);
-  const [showDevices, setShowDevices] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const { weeks, events, ledger } = snapshot;
+  const { weeks, events, ledger, source, connected } = snapshot;
   const tracked = useMemo<ReadonlySet<string>>(() => new Set(snapshot.tracked), [snapshot.tracked]);
   const heroes = snapshot.heroes.filter((h) => tracked.has(h.id));
   const [selected, setSelected] = useState(() => localStorage.getItem(SELECTED));
@@ -91,7 +92,7 @@ export function App({ provider, initial, onSignedOut }: Props) {
   function select(id: string) {
     setSelected(id);
     localStorage.setItem(SELECTED, id);
-    if (live && !isFresh("hero", weeks[id]?.fetchedAt, provider.now())) void fetching(async () => describe(await fetchOne({ kind: "hero", id })));
+    if (live && connected && !isFresh("hero", weeks[id]?.fetchedAt, provider.now())) void fetching(async () => describe(await fetchOne({ kind: "hero", id })));
   }
 
   function open(id: string) {
@@ -127,16 +128,21 @@ export function App({ provider, initial, onSignedOut }: Props) {
         </nav>
         {live ? (
           <div className="demo">
-            <b>모의 서버</b>
-            <button type="button" className="small" onClick={() => setShowDevices(true)}>기기</button>
-            <button type="button" className="small refresh" disabled={busy} onClick={refreshEverything}>새로고침</button>
+            {source === "mock" ? <b>모의 서버</b> : source === "nexon" && !connected && <b>키 없음</b>}
+            <button type="button" className="small" onClick={() => setShowSettings(true)}>설정</button>
+            <button type="button" className="small refresh" disabled={busy || !connected} onClick={refreshEverything}>새로고침</button>
           </div>
         ) : (
           <p className="demo"><b>예시 모드</b><span>예시 시각 {formatKst(now)}</span></p>
         )}
       </header>
       <p className="message" role="status">{message}</p>
-      {route === "board" && heroes.length > 0 ? (
+      {source === null ? (
+        <main className="entry">
+          <h2>넥슨 계정 연결</h2>
+          <ConnectForm onConnected={apply} onExpired={onSignedOut} />
+        </main>
+      ) : route === "board" && heroes.length > 0 ? (
         <BossBoard heroes={heroes} weeks={weeks} now={now} onOpen={open} />
       ) : route === "guild" && heroes.length > 0 ? (
         <GuildBoard heroes={heroes} weeks={weeks} now={now} onOpen={open} />
@@ -167,14 +173,17 @@ export function App({ provider, initial, onSignedOut }: Props) {
         <EventPanel
           events={events}
           now={now}
-          live={live && { busy, checkedAt: snapshot.eventsAt, onRefresh: () => fetching(async () => describe(await fetchOne({ kind: "events" }))) }}
+          live={live && { busy: busy || !connected, checkedAt: snapshot.eventsAt, onRefresh: () => fetching(async () => describe(await fetchOne({ kind: "events" }))) }}
         />
       </div>
       )}
-      {live && showDevices && (
-        <DeviceManager
-          onClose={() => setShowDevices(false)}
-          onSignOut={() => { setShowDevices(false); void attempt(async () => { await live.signOut(); onSignedOut(); }); }}
+      {live && showSettings && (
+        <Settings
+          source={source}
+          connected={connected}
+          onChanged={apply}
+          onClose={() => setShowSettings(false)}
+          onSignOut={() => { setShowSettings(false); void attempt(async () => { await live.signOut(); onSignedOut(); }); }}
           onExpired={onSignedOut}
         />
       )}
@@ -187,7 +196,7 @@ export function App({ provider, initial, onSignedOut }: Props) {
         />
       )}
       <footer>
-        <span>실제 계정과 관계없는 {live ? "모의" : "예시"} 데이터입니다.</span>
+        <span>{source === "mock" && `실제 계정과 관계없는 ${live ? "모의" : "예시"} 데이터입니다.`}</span>
         <span>Data based on NEXON Open API</span>
       </footer>
     </>

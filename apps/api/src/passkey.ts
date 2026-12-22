@@ -73,7 +73,7 @@ export async function register(db: D1Database, site: Site, response: Registratio
     db.prepare("DELETE FROM invites WHERE code_hash = ?1").bind(pending.invite_hash),
   ]);
   const user = saved?.results[0]?.user_id;
-  return user ? { user, credential: id } : null;
+  return user ? { user, device: id } : null;
 }
 
 export async function loginOptions(db: D1Database, site: Site, now: number) {
@@ -97,7 +97,7 @@ export async function login(db: D1Database, site: Site, response: Authentication
   }).catch(() => null);
   if (!result?.verified) return null;
   await db.prepare("UPDATE credentials SET counter = ?2, used_at = ?3 WHERE id = ?1").bind(row.id, result.authenticationInfo.newCounter, now).run();
-  return { user: row.user_id, credential: row.id };
+  return { user: row.user_id, device: row.id };
 }
 
 export async function listDevices(db: D1Database, user: string, current: string | null): Promise<Device[]> {

@@ -7,7 +7,9 @@ const REASON: Record<FailureCode, string> = {
   quota: "24시간 조회 한도를 모두 썼습니다",
   not_found: "넥슨에 기록이 없습니다",
   invalid_response: "넥슨 응답을 읽지 못했습니다",
-  credential: "넥슨 연결이 거부되었습니다",
+  credential: "넥슨이 키를 받아들이지 않았습니다. 키를 확인하거나 다시 발급하세요",
+  preparing: "넥슨이 데이터를 준비하고 있습니다",
+  maintenance: "넥슨이 점검 중입니다",
   unavailable: "넥슨에 연결하지 못했습니다",
 };
 

@@ -1,16 +1,19 @@
 import type { FailureCode, RefreshOutcome, RefreshPlan, RefreshTarget } from "@memoa/contracts";
-import { InvalidResponseError, isFresh, parseEvents, parseHeroes, parseSchedule, recordSales, staleBefore, weekOf } from "@memoa/core";
+import { InvalidResponseError, isFresh, parseEvents, parseHeroes, parseSchedule, recordSales, staleBefore, weekOf, type Hero } from "@memoa/core";
 import type { Connection, Runtime } from "./env";
 import { callNexon, NexonError, PATHS } from "./nexon";
+import { unseal } from "./vault";
 
 const DAY = 86_400_000;
 export const DAILY_LIMIT = 800;
 const SPACING = 350;
 const RETRY = 60_000;
 const REFRESH_ALL = 2 * 60_000;
+/** 넥슨에서 받은 기록은 30일 안에 갱신하거나 지워야 한다 */
+export const KEEP = 30 * DAY;
 
 /** 한 항목의 문제라 다른 항목은 계속 조회해도 되는 실패 */
-const LOCAL: readonly FailureCode[] = ["waiting", "not_found", "invalid_response"];
+const LOCAL: readonly FailureCode[] = ["waiting", "not_found", "invalid_response", "preparing"];
 
 const failed = (code: FailureCode, retryAt: number | null = null): RefreshOutcome =>
   ({ status: "failed", code, retryAt, stop: !LOCAL.includes(code) });
@@ -19,6 +22,24 @@ const resourceOf = (target: RefreshTarget) => (target.kind === "hero" ? `hero:${
 
 /** 이 예약이 아직 유효할 때만 저장한다. 늦게 온 응답이나 해제된 연결의 응답은 버린다. */
 const HELD = "EXISTS (SELECT 1 FROM cache WHERE connection_id = ?1 AND resource = ?2 AND reservation = ?3)";
+
+type Held = readonly [connection: string, resource: string, token: string];
+
+const done = (db: D1Database, held: Held, data: string | null, at: number) =>
+  db.prepare("UPDATE cache SET data = ?4, fetched_at = ?5, retry_at = 0 WHERE connection_id = ?1 AND resource = ?2 AND reservation = ?3")
+    .bind(...held, data, at);
+
+/** heroes의 id는 넥슨 ocid다. 처음 보는 캐릭터에는 내부 ID를 새로 만든다. */
+export const rosterStatements = (db: D1Database, held: Held, heroes: readonly Hero[], at: number) => [
+  db.prepare(
+    `INSERT INTO heroes (connection_id, id, ocid, name, world, job, level, listed_at)
+     SELECT ?1, lower(hex(randomblob(16))), value ->> 'id', value ->> 'name', value ->> 'world', value ->> 'job', value ->> 'level', ?5
+     FROM json_each(?4) WHERE ${HELD}
+     ON CONFLICT (connection_id, ocid) DO UPDATE SET
+       name = excluded.name, world = excluded.world, job = excluded.job, level = excluded.level, listed_at = excluded.listed_at`,
+  ).bind(...held, JSON.stringify(heroes), at),
+  done(db, held, null, at),
+];
 
 /**
  * 캐시 만료, 429 대기, 24시간 한도, 같은 항목의 중복을 한 트랜잭션에서 확인하고 호출 한 건을 예약한다.
@@ -42,6 +63,7 @@ async function reserve(db: D1Database, connection: string, target: RefreshTarget
        SELECT ?1, max(?4, coalesce((SELECT max(at) FROM calls WHERE connection_id = ?1), 0) + ${SPACING})
        WHERE ${HELD} RETURNING at`,
     ).bind(connection, resource, token, now),
+    db.prepare("DELETE FROM cache WHERE connection_id = ?1 AND resource NOT IN ('roster', ?2) AND fetched_at <= ?3").bind(connection, resource, now - KEEP),
   ]);
   const slot = results[2]?.results[0];
   return slot ? { resource, token, at: slot.at } : null;
@@ -61,7 +83,7 @@ async function refusal(db: D1Database, connection: string, target: RefreshTarget
 }
 
 /** 외부 호출은 요청 하나에 최대 한 번이다. 추적하지 않는 캐릭터나 남의 ID면 null */
-export async function refresh(db: D1Database, connection: Connection, target: RefreshTarget, runtime: Runtime): Promise<RefreshOutcome | null> {
+export async function refresh(db: D1Database, connection: Connection, target: RefreshTarget, runtime: Runtime, secret: string | undefined): Promise<RefreshOutcome | null> {
   let path: string = target.kind === "roster" ? PATHS.roster : PATHS.events;
   if (target.kind === "hero") {
     const hero = await db.prepare("SELECT ocid FROM heroes WHERE connection_id = ?1 AND id = ?2 AND tracked = 1")
@@ -70,6 +92,10 @@ export async function refresh(db: D1Database, connection: Connection, target: Re
     path = PATHS.schedule(hero.ocid);
   }
 
+  const { mock } = connection;
+  const key = mock ?? (connection.credential && (await unseal(secret, connection.id, connection.credential)));
+  if (!key) return failed("credential");
+
   const asked = runtime.now();
   const slot = await reserve(db, connection.id, target, asked);
   if (!slot) return refusal(db, connection.id, target, asked);
@@ -77,24 +103,12 @@ export async function refresh(db: D1Database, connection: Connection, target: Re
 
   const at = runtime.now();
   const held = [connection.id, slot.resource, slot.token] as const;
-  const done = (data: string | null) =>
-    db.prepare("UPDATE cache SET data = ?4, fetched_at = ?5, retry_at = 0 WHERE connection_id = ?1 AND resource = ?2 AND reservation = ?3")
-      .bind(...held, data, at);
   try {
-    const node = await callNexon(runtime.transport, connection.mock_account, path, runtime.now);
+    const node = await callNexon(mock ? runtime.mock : runtime.transport, key, path, runtime.now);
     if (target.kind === "roster") {
-      await db.batch([
-        db.prepare(
-          `INSERT INTO heroes (connection_id, id, ocid, name, world, job, level, listed_at)
-           SELECT ?1, lower(hex(randomblob(16))), value ->> 'id', value ->> 'name', value ->> 'world', value ->> 'job', value ->> 'level', ?5
-           FROM json_each(?4) WHERE ${HELD}
-           ON CONFLICT (connection_id, ocid) DO UPDATE SET
-             name = excluded.name, world = excluded.world, job = excluded.job, level = excluded.level, listed_at = excluded.listed_at`,
-        ).bind(...held, JSON.stringify(parseHeroes(node, (ocid) => ocid)), at),
-        done(null),
-      ]);
+      await db.batch(rosterStatements(db, held, parseHeroes(node, (ocid) => ocid), at));
     } else if (target.kind === "events") {
-      await done(JSON.stringify(parseEvents(node))).run();
+      await done(db, held, JSON.stringify(parseEvents(node)), at).run();
     } else {
       // 초기화 시각에 걸친 응답은 어느 주의 기록인지 알 수 없어 버린다
       if (weekOf(at) !== weekOf(runtime.now())) return failed("waiting", asked + RETRY);
@@ -108,7 +122,7 @@ export async function refresh(db: D1Database, connection: Connection, target: Re
            ON CONFLICT (connection_id, week, hero_id) DO UPDATE SET fetched_at = excluded.fetched_at, sales = excluded.sales
            WHERE excluded.fetched_at >= income.fetched_at`,
         ).bind(...held, week, target.id, at, JSON.stringify(sales)),
-        done(JSON.stringify(weekly)),
+        done(db, held, JSON.stringify(weekly), at),
       ]);
     }
     return { status: "updated" };

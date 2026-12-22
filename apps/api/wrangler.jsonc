@@ -1,11 +1,10 @@
-// 로컬 모의 실행 전용. 운영 DB와 주소, 비밀은 배포 단계에서 정한다.
+// 로컬 실행 전용. 운영 DB와 주소는 배포 단계에서 정한다. 비밀은 .dev.vars에만 둔다.
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "memoa",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-17",
   "send_metrics": false,
-  "vars": { "NEXON": "mock" },
   "assets": {
     "directory": "../web/dist-server",
     "not_found_handling": "single-page-application",

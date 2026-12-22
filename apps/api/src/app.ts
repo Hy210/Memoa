@@ -1,15 +1,16 @@
-import { MOCK_ACCOUNTS, type ErrorBody, type Device, type DeviceCode, type ErrorCode, type MockAccount, type RefreshResult, type RefreshTarget } from "@memoa/contracts";
+import { MOCK_ACCOUNTS, type ConnectResult, type ErrorBody, type Device, type DeviceCode, type ErrorCode, type MockAccount, type RefreshResult, type RefreshTarget } from "@memoa/contracts";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { connect, disconnect, looksLikeKey } from "./connection";
 import { readDashboard, saveParty, saveTracked } from "./dashboard";
-import type { Bindings, Runtime, Session } from "./env";
+import type { Bindings, Connection, Runtime, Session } from "./env";
 import { deviceCode, listDevices, login, loginOptions, NAME_LIMIT, register, registrationOptions, removeDevice } from "./passkey";
 import { planAll, refresh } from "./refresh";
 import { closeSession, connectMock, COOKIE, openSession, SESSION_SECONDS, sessionOf } from "./session";
 
-type Env = { Bindings: Bindings; Variables: { session: Session } };
+type Env = { Bindings: Bindings; Variables: { session: Session; connection: Connection } };
 
 const STATUS = { bad_request: 400, invalid_code: 400, passkey: 400, unauthorized: 401, forbidden: 403, not_found: 404, internal: 500, unavailable: 503 } as const;
 const fail = (c: Context, code: ErrorCode) => c.json<ErrorBody>({ code }, STATUS[code]);
@@ -30,7 +31,6 @@ export function createApp(runtime: Runtime) {
   app.use(bodyLimit({ maxSize: 64 * 1024 }));
   app.use(async (c, next) => {
     c.header("Cache-Control", "no-store");
-    if (c.env.NEXON !== "mock") return fail(c, "unavailable");
     // 다른 사이트에서 보낸 변경 요청을 막는다
     if (c.req.method !== "GET") {
       const site = c.req.header("Sec-Fetch-Site");
@@ -40,14 +40,12 @@ export function createApp(runtime: Runtime) {
     await next();
   });
 
-  async function enter(c: Context<Env>, user: string, credential: string | null) {
+  async function enter(c: Context<Env>, user: string, device: string | null) {
     await closeSession(c.env.DB, getCookie(c, COOKIE));
-    const token = await openSession(c.env.DB, user, credential, runtime.now());
+    const token = await openSession(c.env.DB, user, device, runtime.now());
     setCookie(c, COOKIE, token, {
       path: "/", httpOnly: true, sameSite: "Strict", maxAge: SESSION_SECONDS, secure: new URL(c.req.url).protocol === "https:",
     });
-    const session = await sessionOf(c.env.DB, token, runtime.now());
-    if (session) await refresh(c.env.DB, session.connection, { kind: "roster" }, runtime);
     return c.body(null, 204);
   }
 
@@ -63,8 +61,7 @@ export function createApp(runtime: Runtime) {
     if (typeof name !== "string" || !name.trim() || name.length > NAME_LIMIT) return fail(c, "bad_request");
     const added = await register(c.env.DB, new URL(c.req.url), response as RegistrationResponseJSON, name.trim(), runtime.now());
     if (!added) return fail(c, "passkey");
-    await connectMock(c.env.DB, added.user, "a");
-    return enter(c, added.user, added.credential);
+    return enter(c, added.user, added.device);
   });
 
   app.post("/auth/login/options", async (c) => c.json(await loginOptions(c.env.DB, new URL(c.req.url), runtime.now())));
@@ -72,7 +69,7 @@ export function createApp(runtime: Runtime) {
   app.post("/auth/login", async (c) => {
     const { response } = await body(c);
     const known = await login(c.env.DB, new URL(c.req.url), response as AuthenticationResponseJSON, runtime.now());
-    return known ? enter(c, known.user, known.credential) : fail(c, "passkey");
+    return known ? enter(c, known.user, known.device) : fail(c, "passkey");
   });
 
   /** 내 PC에서 연 모의 서버에만 있는 입구 */
@@ -81,7 +78,8 @@ export function createApp(runtime: Runtime) {
     const { account } = await body(c);
     if (!MOCK_ACCOUNTS.includes(account as MockAccount)) return fail(c, "bad_request");
     const user = `mock-${account}`;
-    await connectMock(c.env.DB, user, account as MockAccount);
+    const connection = await connectMock(c.env.DB, user, account as MockAccount);
+    await refresh(c.env.DB, connection, { kind: "roster" }, runtime, undefined);
     return enter(c, user, null);
   });
 
@@ -98,13 +96,17 @@ export function createApp(runtime: Runtime) {
     await next();
   });
 
-  const dashboard = (c: Context<Env>) => readDashboard(c.env.DB, c.var.session.connection.id, runtime.now());
+  /** 연결을 방금 바꿨으면 fresh로 세션을 다시 읽는다. */
+  async function dashboard(c: Context<Env>, fresh = false) {
+    const session = fresh ? await sessionOf(c.env.DB, getCookie(c, COOKIE), runtime.now()) : c.var.session;
+    return readDashboard(c.env.DB, session?.connection ?? null, runtime.now());
+  }
 
-  app.get("/devices", async (c) => c.json<Device[]>(await listDevices(c.env.DB, c.var.session.user, c.var.session.credential)));
+  app.get("/devices", async (c) => c.json<Device[]>(await listDevices(c.env.DB, c.var.session.user, c.var.session.device)));
 
   app.post("/devices/code", async (c) => {
     // 모의 계정으로 들어온 세션은 기기를 등록할 수 없다
-    if (!c.var.session.credential) return fail(c, "forbidden");
+    if (!c.var.session.device) return fail(c, "forbidden");
     return c.json<DeviceCode>(await deviceCode(c.env.DB, c.var.session.user, runtime.now()));
   });
 
@@ -113,26 +115,54 @@ export function createApp(runtime: Runtime) {
 
   app.get("/dashboard", async (c) => c.json(await dashboard(c)));
 
+  app.post("/connection", async (c) => {
+    const { user, device, connection } = c.var.session;
+    // 모의 계정에는 실제 키를 넣을 수 없다
+    if (!device || connection?.mock) return fail(c, "forbidden");
+    if (!c.env.KEY_SECRET) return fail(c, "unavailable");
+    const { key, replace } = await body(c);
+    const trimmed = typeof key === "string" ? key.trim() : key;
+    if (!looksLikeKey(trimmed)) return fail(c, "bad_request");
+    const outcome = await connect(c.env.DB, runtime, c.env.KEY_SECRET, user, connection, trimmed, replace === true);
+    return c.json<ConnectResult>({ outcome, dashboard: await dashboard(c, true) });
+  });
+
+  // 여기부터는 넥슨 연결이나 남겨 둔 기록이 있어야 한다
+  app.use(async (c, next) => {
+    const { connection } = c.var.session;
+    if (!connection) return fail(c, "not_found");
+    c.set("connection", connection);
+    await next();
+  });
+
+  app.delete("/connection", async (c) => {
+    if (c.var.connection.mock) return fail(c, "forbidden");
+    const { records } = await body(c);
+    if (typeof records !== "boolean") return fail(c, "bad_request");
+    await disconnect(c.env.DB, c.var.connection.id, records);
+    return c.json(await dashboard(c, true));
+  });
+
   app.put("/tracked", async (c) => {
     const { ids } = await body(c);
     if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string")) return fail(c, "bad_request");
-    if (!(await saveTracked(c.env.DB, c.var.session.connection.id, ids))) return fail(c, "not_found");
+    if (!(await saveTracked(c.env.DB, c.var.connection.id, ids))) return fail(c, "not_found");
     return c.json(await dashboard(c));
   });
 
   app.patch("/revenue/party", async (c) => {
     const { week, heroId, name, size } = await body(c);
     if (typeof week !== "string" || typeof heroId !== "string" || typeof name !== "string" || !Number.isInteger(size)) return fail(c, "bad_request");
-    const saved = await saveParty(c.env.DB, c.var.session.connection.id, { week, heroId, name, size: size as number });
+    const saved = await saveParty(c.env.DB, c.var.connection.id, { week, heroId, name, size: size as number });
     return saved === "ok" ? c.json(await dashboard(c)) : fail(c, saved);
   });
 
-  app.post("/refresh/plan", async (c) => c.json(await planAll(c.env.DB, c.var.session.connection, runtime.now())));
+  app.post("/refresh/plan", async (c) => c.json(await planAll(c.env.DB, c.var.connection, runtime.now())));
 
   app.post("/refresh", async (c) => {
     const target = targetOf(await body(c));
     if (!target) return fail(c, "bad_request");
-    const outcome = await refresh(c.env.DB, c.var.session.connection, target, runtime);
+    const outcome = await refresh(c.env.DB, c.var.connection, target, runtime, c.env.KEY_SECRET);
     if (!outcome) return fail(c, "not_found");
     return c.json<RefreshResult>({ outcome, dashboard: await dashboard(c) });
   });

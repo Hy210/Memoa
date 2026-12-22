@@ -11,7 +11,7 @@ export const PATHS = {
   schedule: (ocid: string) => `scheduler/character-state?ocid=${encodeURIComponent(ocid)}`,
 };
 
-/** 실제 fetch와 모양이 같다. 이 단계에는 가짜 구현만 있다. */
+/** fetch와 모양이 같다. 모의 계정에서는 가짜 구현을 쓴다. */
 export type Transport = (request: Request) => Promise<Response>;
 
 export class NexonError extends Error {
@@ -25,6 +25,21 @@ function retryAfter(header: string | null, now: number): number {
   const seconds = header?.trim() ? Number(header) : NaN;
   const at = Number.isNaN(seconds) ? Date.parse(header ?? "") : now + seconds * 1000;
   return at > now ? at : now + DEFAULT_BLOCK;
+}
+
+/** 400과 503은 본문의 코드로만 구분된다. https://openapi.nexon.com/ko/guide/request-api/ */
+const ERRORS: Record<string, FailureCode> = {
+  OPENAPI00002: "credential",
+  OPENAPI00003: "not_found",
+  OPENAPI00005: "credential",
+  OPENAPI00009: "preparing",
+  OPENAPI00010: "maintenance",
+  OPENAPI00011: "maintenance",
+};
+
+function reasonOf(status: number, body: string): FailureCode {
+  const name = /"name"\s*:\s*"(OPENAPI\d+)"/.exec(body)?.[1] ?? "";
+  return ERRORS[name] ?? (status === 404 ? "not_found" : status === 401 || status === 403 ? "credential" : "unavailable");
 }
 
 /** 넥슨 응답 본문은 오류에 담지 않는다. */
@@ -43,9 +58,7 @@ export async function callNexon(transport: Transport, credential: string, path: 
     throw new NexonError("unavailable");
   }
   if (response.status === 429) throw new NexonError("rate_limited", retryAfter(response.headers.get("retry-after"), now()));
-  if (response.status === 404) throw new NexonError("not_found");
-  if (response.status === 401 || response.status === 403) throw new NexonError("credential");
-  if (!response.ok) throw new NexonError("unavailable");
+  if (!response.ok) throw new NexonError(reasonOf(response.status, body));
   try {
     return JSON.parse(body);
   } catch {
