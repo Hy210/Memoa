@@ -17,7 +17,7 @@
       "workers_dev": true,
       "preview_urls": false,
       // npm run deploy가 처음 한 번 DB를 만들고 id를 채운다. id는 비밀이 아니다
-      "d1_databases": [{ "binding": "DB", "database_name": "memoa", "database_id": "TODO", "migrations_dir": "migrations" }],
+      "d1_databases": [{ "binding": "DB", "database_name": "memoa", "database_id": "0b0c535f-94cd-41ec-b197-fd3ff31b3243", "migrations_dir": "migrations" }],
       // Cloudflare 위치별 근사 제한이다. 한 곳에서 1분에 허용할 횟수
       "ratelimits": [
         { "name": "ENTRY_LIMIT", "namespace_id": "87871", "simple": { "limit": 20, "period": 60 } },

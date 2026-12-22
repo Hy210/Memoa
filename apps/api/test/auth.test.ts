@@ -372,3 +372,10 @@ test("로그인 전 요청과 전체 API의 횟수를 접속한 곳별로 따로
   expect((await ask("/dashboard", true, true)).status).toBe(401);
   expect(seen).toEqual(["entry 203.0.113.1", "api 203.0.113.1", "api 203.0.113.1"]);
 });
+
+test("공개 주소의 암호화되지 않은 요청은 거부한다", async () => {
+  const ask = (origin: string) => app.request(`${origin}/api/auth/status`, {}, { DB: store.db, KEY_SECRET: SECRET });
+  expect((await ask("http://memoa.example")).status).toBe(403);
+  expect((await ask("http://localhost.evil.example")).status).toBe(403);
+  for (const origin of [ORIGIN, "http://localhost:8787", "http://127.0.0.1:8787"]) expect((await ask(origin)).status).toBe(200);
+});

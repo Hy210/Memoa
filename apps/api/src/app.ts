@@ -44,6 +44,7 @@ export function createApp(runtime: Runtime) {
   app.use(bodyLimit({ maxSize: 64 * 1024 }));
   app.use(async (c, next) => {
     c.header("Cache-Control", "no-store");
+    if (new URL(c.req.url).protocol === "http:" && !/(^|\.)localhost$|^127\.0\.0\.1$/.test(new URL(c.req.url).hostname)) return fail(c, "forbidden");
     // 다른 사이트에서 보낸 변경 요청을 막는다
     if (c.req.method !== "GET") {
       const site = c.req.header("Sec-Fetch-Site");
