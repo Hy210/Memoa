@@ -1,7 +1,12 @@
-import type { ConnectResult, Dashboard, Device, DeviceCode, MockAccount } from "@memoa/contracts";
+import type { ConnectResult, Dashboard, Device, DeviceCode, EntryStatus, MockAccount } from "@memoa/contracts";
 import { startAuthentication, startRegistration, WebAuthnError } from "@simplewebauthn/browser";
 import { ProviderError } from "../provider";
 import { read, request } from "./request";
+
+export const entryStatus = () => read<EntryStatus>("GET", "/auth/status");
+
+/** 구분 기호를 뺀 등록 코드가 12자리인지. 넥슨 키를 잘못 넣어도 서버로 보내지 않게 한다. */
+export const isDeviceCode = (code: string): boolean => /^[0-9A-Z]{12}$/.test(code.toUpperCase().replace(/[\s-]/g, ""));
 
 export async function signIn(): Promise<void> {
   const response = await startAuthentication({ optionsJSON: await read("POST", "/auth/login/options") });
@@ -31,7 +36,7 @@ export function explain(error: unknown): string {
   }
   if (error instanceof WebAuthnError && error.code === "ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED")
     return "이미 등록된 기기입니다. 패스키로 들어오세요.";
-  if (error instanceof Error && error.name === "NotAllowedError") return "취소했거나 시간이 지났습니다.";
+  if (error instanceof Error && error.name === "NotAllowedError") return "취소했거나 이 기기에 등록된 패스키가 없습니다.";
   return "이 브라우저나 주소에서는 패스키를 쓸 수 없습니다.";
 }
 

@@ -9,6 +9,7 @@ import jobs from "../src/data/jobs.json";
 import demo from "../src/demo/demo.json";
 import type { RefreshOutcome } from "@memoa/contracts";
 import { refreshAll } from "../src/refresh";
+import { isDeviceCode } from "../src/server/auth";
 import { filterHeroes, NO_FILTER, optionsOf, trackedFirst } from "../src/tracking";
 
 const heroes = parseHeroes(demo.roster, String);
@@ -77,4 +78,9 @@ test("일괄 조회는 개별 실패를 건너뛰고 전체 실패에서 멈춘�
   expect(await run("abcde")).toEqual(["abcd", expect.stringContaining("남은 항목은 조회하지 않았습니다")]);
   expect(await run("abc")).toEqual(["abc", expect.stringContaining("1개 항목")]);
   expect(await run("ac")).toEqual(["ac", "모두 새로 조회했습니다."]);
+});
+
+test("등록 코드 칸에 넣은 넥슨 키는 서버로 보내지 않는다", () => {
+  expect(["ABCD-2345-WXYZ", "abcd 2345 wxyz"].every(isDeviceCode)).toBe(true);
+  expect(["", "test_0123456789abcdef0123456789", "ABCD-2345"].some(isDeviceCode)).toBe(false);
 });

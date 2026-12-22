@@ -87,6 +87,11 @@ export interface Device {
   current: boolean;
 }
 
+export interface EntryStatus {
+  /** 등록된 기기가 하나라도 있는지. 없으면 등록부터 안내한다 */
+  registered: boolean;
+}
+
 export interface DeviceCode {
   code: string;
   expiresAt: number;

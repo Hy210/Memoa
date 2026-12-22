@@ -79,8 +79,13 @@ const status = async (cookie: string) => (await send(cookie, "GET", "/dashboard"
 test("초대 코드로 기기를 등록하고 이후에는 패스키만으로 들어온다", async () => {
   const pc = await createAuthenticator(ORIGIN);
   const code = await invite();
+  expect(await read(send("", "GET", "/auth/status"))).toEqual({ registered: false });
+  expect(await read(send("", "POST", "/auth/register/options", { code }))).toMatchObject({
+    hints: ["client-device"], authenticatorSelection: { authenticatorAttachment: "platform", residentKey: "required", userVerification: "required" },
+  });
   const registered = await register(pc, code.toLowerCase().replaceAll("-", " "));
   expect(registered.status).toBe(204);
+  expect(await read(send("", "GET", "/auth/status"))).toEqual({ registered: true });
   expect(registered.headers.get("set-cookie")).toMatch(/HttpOnly; Secure; SameSite=Strict/);
   expect(await read(send(cookieOf(registered), "GET", "/dashboard"))).toMatchObject({ source: null, connected: false, heroes: [] });
   const { dashboard: first } = await connect(cookieOf(registered), KEY_A);

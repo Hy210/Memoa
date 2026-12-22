@@ -60,6 +60,8 @@ small { font-size: .8125rem; }
 :is(.entry, .connect) label { display: block; margin-bottom: 10px; font-size: .875rem; color: var(--sub); }
 .connect button { width: 100%; }
 :is(.entry, .connect) input { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 8px 12px; border: 1px solid #56648c; border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; }
+.entry form p { margin: 0 0 14px; font-size: .9375rem; }
+.entry code { padding: 2px 6px; border-radius: 5px; background: var(--bg); color: var(--gold); }
 .entry form small, .connect small { display: block; margin-top: 10px; color: var(--sub); word-break: keep-all; }
 .checked { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 8px; color: var(--sub); }
 

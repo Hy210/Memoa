@@ -49,6 +49,8 @@ export async function registrationOptions(db: D1Database, site: Site, code: stri
     excludeCredentials: known.results,
     authenticatorSelection: { residentKey: "required", userVerification: "required" },
     supportedAlgorithmIDs: [-7, -257],
+    // USB 보안 키 대신 이 기기의 지문이나 Windows Hello를 쓰게 한다
+    preferredAuthenticatorType: "localDevice",
   });
   await remember(db, options.challenge, hash, now);
   return options;
@@ -79,8 +81,11 @@ export async function register(db: D1Database, site: Site, response: Registratio
 export async function loginOptions(db: D1Database, site: Site, now: number) {
   const options = await generateAuthenticationOptions({ rpID: site.hostname, userVerification: "required" });
   await remember(db, options.challenge, null, now);
-  return options;
+  return { ...options, hints: ["client-device" as const] };
 }
+
+export const hasDevice = async (db: D1Database): Promise<boolean> =>
+  (await db.prepare("SELECT 1 FROM credentials LIMIT 1").first()) !== null;
 
 export async function login(db: D1Database, site: Site, response: AuthenticationResponseJSON, now: number) {
   const pending = await consume(db, response, now);

@@ -1,4 +1,4 @@
-import { MOCK_ACCOUNTS, type ConnectResult, type ErrorBody, type Device, type DeviceCode, type ErrorCode, type MockAccount, type RefreshResult, type RefreshTarget } from "@memoa/contracts";
+import { MOCK_ACCOUNTS, type ConnectResult, type ErrorBody, type Device, type DeviceCode, type EntryStatus, type ErrorCode, type MockAccount, type RefreshResult, type RefreshTarget } from "@memoa/contracts";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -6,7 +6,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { connect, disconnect, looksLikeKey } from "./connection";
 import { readDashboard, saveParty, saveTracked } from "./dashboard";
 import type { Bindings, Connection, Runtime, Session } from "./env";
-import { deviceCode, listDevices, login, loginOptions, NAME_LIMIT, register, registrationOptions, removeDevice } from "./passkey";
+import { deviceCode, hasDevice, listDevices, login, loginOptions, NAME_LIMIT, register, registrationOptions, removeDevice } from "./passkey";
 import { planAll, refresh } from "./refresh";
 import { closeSession, connectMock, COOKIE, openSession, SESSION_SECONDS, sessionOf } from "./session";
 
@@ -48,6 +48,8 @@ export function createApp(runtime: Runtime) {
     });
     return c.body(null, 204);
   }
+
+  app.get("/auth/status", async (c) => c.json<EntryStatus>({ registered: await hasDevice(c.env.DB) }));
 
   app.post("/auth/register/options", async (c) => {
     const { code } = await body(c);
