@@ -338,3 +338,17 @@ test("30일 동안 갱신하지 않은 넥슨 기록은 보여 주지 않고 다
   const { results } = await db.prepare("SELECT resource FROM cache WHERE resource LIKE 'hero:%'").all();
   expect(results).toEqual([{ resource: `hero:${second}` }]);
 });
+
+test("변경 뒤 응답은 이번 주나 바꾼 주의 수익만 담고, 전체 조회는 모든 주를 담는다", async () => {
+  const cookie = await enter();
+  const [id = ""] = await track(cookie, "별빛산책");
+  await refresh(cookie, hero(id));
+  now += 7 * 86_400_000;
+  const { dashboard } = await refresh(cookie, hero(id));
+  expect([dashboard.ledgerWeek, Object.keys(dashboard.ledger)]).toEqual(["2026-12-24", ["2026-12-24"]]);
+  const changed = await send(cookie, "PATCH", "/revenue/party", { week: "2026-12-17", heroId: id, name: "하드 스우", size: 2 });
+  const past = (await changed.json()) as Dashboard;
+  expect([past.ledgerWeek, past.ledger["2026-12-17"]?.[id]?.party]).toEqual(["2026-12-17", { "하드 스우": 2 }]);
+  const full = await board(cookie);
+  expect([full.ledgerWeek, Object.keys(full.ledger).sort()]).toEqual([null, ["2026-12-17", "2026-12-24"]]);
+});

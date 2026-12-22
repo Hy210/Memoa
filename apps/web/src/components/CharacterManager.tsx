@@ -1,6 +1,7 @@
 import type { Hero } from "@memoa/core";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { jobArt } from "../artwork";
+import { useModal } from "../dialog";
 import { Sprite } from "./marks";
 import { filterHeroes, NO_FILTER, optionsOf, trackedFirst, type HeroFilter } from "../tracking";
 
@@ -13,7 +14,7 @@ interface Props {
 }
 
 export function CharacterManager({ heroes, tracked, onSave, onCancel }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useModal();
   const [ordered] = useState(() => trackedFirst(heroes, tracked));
   const [chosen, setChosen] = useState(tracked);
   const [filter, setFilter] = useState<HeroFilter>(NO_FILTER);
@@ -22,16 +23,6 @@ export function CharacterManager({ heroes, tracked, onSave, onCancel }: Props) {
   const shown = filterHeroes(ordered, chosen, filter);
   const changed = chosen.size !== tracked.size || [...chosen].some((id) => !tracked.has(id));
   const update = (part: Partial<HeroFilter>) => setFilter({ ...filter, ...part });
-
-  useEffect(() => {
-    const element = dialog.current;
-    const opener = document.activeElement;
-    element?.showModal();
-    return () => {
-      element?.close();
-      if (opener instanceof HTMLElement) opener.focus();
-    };
-  }, []);
 
   async function save() {
     setSaving(true);
@@ -61,9 +52,9 @@ export function CharacterManager({ heroes, tracked, onSave, onCancel }: Props) {
       >
         <header>
           <h2 id="manager-title">캐릭터 관리</h2>
-          <output>추적 {chosen.size}명</output>
+          <output>{chosen.size}명 선택</output>
           <button type="button" className="filter" aria-pressed={filter.onlyTracked} onClick={() => update({ onlyTracked: !filter.onlyTracked })}>
-            추적 중만
+            고른 캐릭터만
           </button>
         </header>
         <div className="filters">

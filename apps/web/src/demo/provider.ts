@@ -1,7 +1,7 @@
 import { parseEvents, parseHeroes, parseSchedule, recordSales, setParty, type Ledger, type Weekly } from "@memoa/core";
+import demo from "@memoa/demo";
+import history from "@memoa/demo/history";
 import type { Provider, Snapshot } from "../provider";
-import demo from "./demo.json";
-import history from "./history.json";
 
 const TRACKED = "memoa.demo.tracked";
 const PARTY = "memoa.demo.party";
@@ -67,6 +67,7 @@ export function demoProvider(search: string): Provider {
       eventsAt: null,
       weeks,
       ledger: buildLedger(weeks),
+      ledgerWeek: null,
     };
   };
   return {

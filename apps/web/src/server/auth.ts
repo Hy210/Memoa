@@ -1,6 +1,5 @@
-import type { ConnectOutcome, ConnectResult, Dashboard, Device, DeviceCode, EntryStatus, MockAccount } from "@memoa/contracts";
-import { startAuthentication, startRegistration, WebAuthnError } from "@simplewebauthn/browser";
-import { ProviderError } from "../provider";
+import type { ConnectOutcome, Device, DeviceCode, EntryStatus, MockAccount } from "@memoa/contracts";
+import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import { read, request } from "./request";
 
 export const entryStatus = () => read<EntryStatus>("GET", "/auth/status");
@@ -30,23 +29,6 @@ export const loadDevices = () => read<Device[]>("GET", "/devices");
 export const createDeviceCode = () => read<DeviceCode>("POST", "/devices/code");
 export const signOutOthers = () => request("DELETE", "/sessions");
 export const removeDevice = (id: string) => request("DELETE", `/devices/${encodeURIComponent(id)}`);
-
-export const connectNexon = (key: string, replace: boolean) => read<ConnectResult>("POST", "/connection", { key, replace });
-export const disconnectNexon = (records: boolean) => read<Dashboard>("DELETE", "/connection", { records });
-
-export function explain(error: unknown): string {
-  if (error instanceof ProviderError) {
-    if (error.code === "invalid_code") return "등록 링크의 기한이 지났거나 이미 썼습니다. 새로 만들어 주세요.";
-    if (error.code === "passkey") return "등록된 기기인지 확인하지 못했습니다. 다시 시도하거나 넥슨 키로 들어오세요.";
-    if (error.code === "bad_request") return "입력한 값을 확인하세요.";
-    if (error.code === "offline") return "메모아 서버에 연결하지 못했습니다.";
-    return "요청을 처리하지 못했습니다.";
-  }
-  if (error instanceof WebAuthnError && error.code === "ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED")
-    return "이미 등록된 기기입니다.";
-  if (error instanceof Error && error.name === "NotAllowedError") return "취소했거나 이 기기에 등록 정보가 없습니다.";
-  return "이 브라우저나 주소에서는 패스키를 쓸 수 없습니다.";
-}
 
 /** 설정의 기기 목록에 보일 이름 */
 export function guessDevice(agent: string): string {

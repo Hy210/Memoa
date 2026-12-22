@@ -1,8 +1,7 @@
 import type { ConnectOutcome } from "@memoa/contracts";
 import { useState } from "react";
-import { ProviderError } from "../provider";
 import { describe } from "../refresh";
-import { explain } from "../server/auth";
+import { explain, isSignedOut } from "../server/errors";
 
 interface Props {
   /** 버튼에 쓸 말 */
@@ -30,10 +29,10 @@ export function ConnectForm({ action, connect, onExpired }: Props) {
         setMessage("지금 기록과 겹치는 캐릭터가 없는 다른 계정의 키입니다. 계속하면 이전 계정의 기록을 모두 지웁니다.");
       } else if (outcome.status === "not_owner") setMessage("이 메모아에 연결된 넥슨 계정의 키가 아닙니다.");
       else if (outcome.status === "no_characters") setMessage("이 계정에는 메이플스토리 캐릭터가 없습니다.");
-      else if (outcome.code === "waiting") setMessage(`키를 여러 번 확인했습니다. 잠시 뒤 다시 시도하세요.`);
+      else if (outcome.code === "waiting") setMessage("키를 여러 번 확인했습니다. 잠시 뒤 다시 시도하세요.");
       else setMessage(describe({ ...outcome, stop: true }));
     } catch (error) {
-      if (onExpired && error instanceof ProviderError && error.code === "unauthorized") return onExpired();
+      if (onExpired && isSignedOut(error)) return onExpired();
       setMessage(explain(error));
     }
     setBusy(false);

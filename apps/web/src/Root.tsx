@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { App } from "./App";
-import { Entry } from "./components/Entry";
-import { ProviderError, type Provider, type Snapshot } from "./provider";
+import type { Provider, Snapshot } from "./provider";
+import { isSignedOut } from "./server/errors";
+
+const Entry = lazy(() => import("./components/Entry"));
 
 type State = { view: "loading" | "entry" | "error" } | { view: "ready"; snapshot: Snapshot };
 
@@ -13,13 +15,13 @@ export function Root({ provider }: { provider: Provider }) {
     try {
       setState({ view: "ready", snapshot: await provider.load() });
     } catch (error) {
-      setState({ view: error instanceof ProviderError && error.code === "unauthorized" ? "entry" : "error" });
+      setState({ view: isSignedOut(error) ? "entry" : "error" });
     }
   }, [provider]);
   useEffect(() => void load(), [load]);
 
   if (state.view === "ready") return <App provider={provider} initial={state.snapshot} onSignedOut={() => setState({ view: "entry" })} />;
-  if (state.view === "entry") return <Entry onEnter={load} />;
+  if (state.view === "entry") return <Suspense><Entry onEnter={load} /></Suspense>;
   if (state.view === "loading") return <p className="empty" role="status">불러오는 중</p>;
   return (
     <main className="entry">

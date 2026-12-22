@@ -1,4 +1,4 @@
-import type { RefreshPlan, RefreshResult } from "@memoa/contracts";
+import type { ConnectResult, RefreshPlan, RefreshResult } from "@memoa/contracts";
 import type { Provider, Snapshot } from "../provider";
 import { read, request } from "./request";
 
@@ -21,6 +21,12 @@ export function serverProvider(): Provider {
         sync(result.dashboard);
         return result;
       },
+      connect: async (key, replace) => {
+        const result = await read<ConnectResult>("POST", "/connection", { key, replace });
+        sync(result.dashboard);
+        return result;
+      },
+      disconnect: async (records) => sync(await read("DELETE", "/connection", { records })),
       signOut: async () => void (await request("DELETE", "/session")),
     },
   };

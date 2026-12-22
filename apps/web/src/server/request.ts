@@ -1,6 +1,9 @@
 import type { ErrorBody } from "@memoa/contracts";
 import { ProviderError } from "../provider";
 
+/** 이 PC에서만 열리는 주소인지 */
+export const LOCAL = ["localhost", "127.0.0.1"].includes(globalThis.location?.hostname);
+
 export async function request(method: string, path: string, body?: unknown): Promise<Response> {
   let response: Response;
   try {

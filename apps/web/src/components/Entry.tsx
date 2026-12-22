@@ -1,13 +1,14 @@
 import { MOCK_ACCOUNTS, type MockAccount } from "@memoa/contracts";
 import { useEffect, useState } from "react";
 import { art } from "../artwork";
-import { enterMock, enterWithKey, entryStatus, explain, registerDevice, signIn, takeInvite } from "../server/auth";
+import { enterMock, enterWithKey, entryStatus, registerDevice, signIn, takeInvite } from "../server/auth";
+import { explain } from "../server/errors";
+import { LOCAL } from "../server/request";
 import { ConnectForm } from "./ConnectForm";
 
 const MOCK_NAMES: Record<MockAccount, string> = { a: "모의 계정 가", b: "모의 계정 나" };
-const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
 
-export function Entry({ onEnter }: { onEnter(): Promise<void> }) {
+export default function Entry({ onEnter }: { onEnter(): Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   /** 다른 기기의 QR이나 링크로 열었을 때의 등록 코드 */

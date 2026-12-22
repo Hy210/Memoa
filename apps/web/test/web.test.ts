@@ -7,8 +7,9 @@ import sources from "../src/assets/sources.json";
 import contentRules from "../src/data/contents.json";
 import eventRules from "../src/data/event-icons.json";
 import jobs from "../src/data/jobs.json";
-import demo from "../src/demo/demo.json";
+import demo from "@memoa/demo";
 import type { RefreshOutcome } from "@memoa/contracts";
+import { mergeSnapshot, type Snapshot } from "../src/provider";
 import { refreshAll } from "../src/refresh";
 import { filterHeroes, NO_FILTER, optionsOf, trackedFirst } from "../src/tracking";
 
@@ -26,16 +27,19 @@ test("가격표의 모든 보스와 난이도에 게임 아이콘이 있다", ()
 });
 
 test("직업과 이벤트 규칙이 가리키는 파일이 모두 있다", () => {
-  for (const job of Object.keys(jobs)) expect(jobArt(job).role, job).toBeGreaterThan(0);
+  for (const job of Object.keys(jobs)) {
+    expect(jobArt(job).role, job).toBeGreaterThan(0);
+    expect(jobArt(job).face === null, job).toBe(jobArt(job).portrait === null);
+  }
   expect(jobArt("듀얼블레이드").portrait).toBe(art("Portraits/430"));
-  expect(jobArt("새 직업")).toEqual({ role: 0, icon: art("leaf"), portrait: null });
+  expect(jobArt("새 직업")).toEqual({ role: 0, icon: art("leaf"), portrait: null, face: null });
   for (const { icon } of eventRules) art(`Events/${icon}`);
   expect(eventIcon("하이퍼 버닝")).toBe(art("Events/hyper"));
   expect(eventIcon("처음 보는 이벤트")).toBe(art("Events/present"));
 });
 
 test("리소스 출처 목록의 파일이 모두 있다", () => {
-  for (const { file } of sources) art(file.replace(/\.png$/, ""));
+  for (const { file } of sources) art(file.replace(/\.(png|webp)$/, ""));
 });
 
 test("이름, 월드, 직업 필터를 함께 적용하고 이름 검색은 직업에 걸리지 않는다", () => {
@@ -85,4 +89,15 @@ test("에픽 던전과 주간 콘텐츠 이름에 맞는 배너 그림을 쓴다
   expect(contentArt("앵글러 컴퍼니")).toBe(art("Contents/angler"));
   expect(contentArt("프로텍트 에스페라")).toBe(art("Contents/esfera"));
   expect(contentArt("[주간 퀘스트] 성실한 조사에 대한 보답")).toBeNull();
+});
+
+test("늦게 온 응답은 버리고, 한 주만 온 수익은 지난 주 기록과 합친다", () => {
+  const entry = (fetchedAt: number) => ({ a: { fetchedAt, sales: [], party: {} } });
+  const at = (now: number, ledgerWeek: string | null, ledger: Snapshot["ledger"]): Snapshot =>
+    ({ now, source: "nexon", connected: true, heroes: [], tracked: [], weeks: {}, events: [], eventsAt: null, ledger, ledgerWeek });
+  const shown = at(10, null, { "2026-12-10": entry(1), "2026-12-17": entry(2) });
+  expect(mergeSnapshot(shown, at(9, null, {}))).toBe(shown);
+  expect(mergeSnapshot(shown, at(11, "2026-12-17", { "2026-12-17": entry(3) })).ledger).toEqual({ "2026-12-10": entry(1), "2026-12-17": entry(3) });
+  // 연결을 지우면 전체 응답이 와서 지난 기록도 사라진다
+  expect(mergeSnapshot(shown, at(11, null, {})).ledger).toEqual({});
 });

@@ -28,7 +28,7 @@ void Add(string name, JsonNode response)
 }
 foreach (var (name, response) in JsonNode.Parse(File.ReadAllText(Fixtures + "schedules.json"))!.AsObject())
     Add(name, response!);
-foreach (var (id, record) in JsonNode.Parse(File.ReadAllText("apps/web/src/demo/demo.json"))!["schedules"]!.AsObject())
+foreach (var (id, record) in JsonNode.Parse(File.ReadAllText("packages/demo/demo.json"))!["schedules"]!.AsObject())
     Add(id, record!["response"]!);
 
 var start = DateTimeOffset.Parse("2026-12-20T14:59:59Z");

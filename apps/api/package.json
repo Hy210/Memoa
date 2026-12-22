@@ -10,7 +10,7 @@
   "dependencies": {
     "@memoa/contracts": "*",
     "@memoa/core": "*",
-    "@memoa/web": "*",
+    "@memoa/demo": "*",
     "@simplewebauthn/server": "^14.2.1",
     "hono": "^5.0.4"
   },

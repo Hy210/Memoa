@@ -1,4 +1,4 @@
-import type { Dashboard, ErrorCode, RefreshPlan, RefreshResult, RefreshTarget } from "@memoa/contracts";
+import type { ConnectResult, Dashboard, ErrorCode, RefreshPlan, RefreshResult, RefreshTarget } from "@memoa/contracts";
 
 export type Snapshot = Dashboard;
 
@@ -9,7 +9,7 @@ export class ProviderError extends Error {
   }
 }
 
-/** 화면은 데이터 출처를 모른다. 변경 함수는 저장이 끝난 뒤의 전체 기록을 돌려준다. */
+/** 화면은 데이터 출처를 모른다. 변경 함수는 저장이 끝난 뒤의 기록을 돌려준다. */
 export interface Provider {
   now(): number;
   /** 저장된 기록만 읽는다. */
@@ -20,6 +20,14 @@ export interface Provider {
   live?: {
     plan(): Promise<RefreshPlan>;
     refresh(target: RefreshTarget): Promise<RefreshResult>;
+    connect(key: string, replace: boolean): Promise<ConnectResult>;
+    disconnect(records: boolean): Promise<Snapshot>;
     signOut(): Promise<void>;
   };
+}
+
+/** 응답 순서가 뒤바뀌어도 더 새로운 기록을 남기고, 한 주만 온 수익은 나머지 주와 합친다. */
+export function mergeSnapshot(shown: Snapshot, next: Snapshot): Snapshot {
+  if (next.now < shown.now) return shown;
+  return next.ledgerWeek === null ? next : { ...next, ledger: { ...shown.ledger, ...next.ledger } };
 }

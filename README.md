@@ -25,10 +25,11 @@ Node.js 22.18 이상의 22 버전 또는 24 이상이 필요하다. 22.20.0과 n
 | 위치 | 역할 |
 | --- | --- |
 | `packages/core` | 응답 해석, 주차, 진행률, 에픽, 수익, 이벤트 계산. 화면과 네트워크에 의존하지 않는다 |
+| `packages/demo` | 합성 예시 응답. 예시 모드, 가짜 넥슨, 테스트, C# 비교 도구가 함께 쓴다 |
 | `packages/contracts` | 화면과 서버가 주고받는 요청·응답 타입 |
 | `apps/api` | Hono Worker와 D1 마이그레이션. 넥슨 호출 예약과 한도, 저장, 사용자 격리를 맡는다. `src/mock.ts`가 가짜 넥슨이다 |
-| `apps/web` | React 화면. `src/provider.ts`가 데이터 출처의 경계이고 `src/demo`는 예시 모드, `src/server`는 메모아 서버를 쓴다. `src/artwork.ts`가 직업·보스·이벤트와 게임 이미지를 연결한다 |
-| `tools/sprites` | DuskMaple의 작은 도트 PNG를 최근접 방식으로 4배 확대해 `apps/web/src/assets`에 넣는다. Python과 Pillow가 필요하다 |
+| `apps/web` | React 화면. `src/provider.ts`가 데이터 출처의 경계이고 `src/demo`는 예시 모드, `src/server`는 메모아 서버를 쓴다. 기록을 바꾸는 동작은 모두 `src/useDashboard.ts`에 있다. `src/artwork.ts`가 직업·보스·이벤트와 게임 이미지를 연결한다 |
+| `tools/sprites` | `upscale.py`는 DuskMaple의 작은 도트 PNG를 4배 확대하고, `illustrations.py`는 일러스트와 배경을 WebP로 줄이고 캐릭터 목록에 쓸 직업별 얼굴을 자른다. Python과 Pillow가 필요하다 |
 | `tools/golden` | 같은 응답을 DuskMaple C# 코드로 해석해 `packages/core/test/fixtures/golden.json`을 만든다. 예시 응답을 바꾸면 루트에서 `dotnet run --project tools/golden`을 다시 실행한다. .NET 10 SDK와 옆 폴더의 DuskMaple이 필요하다 |
 
 ## 다음 세션에서 시작하기

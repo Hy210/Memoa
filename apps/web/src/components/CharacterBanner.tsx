@@ -1,7 +1,7 @@
 import { formatKst, progressOf, type Hero, type Progress, type Revenue, type Weekly, type WeekState } from "@memoa/core";
 import type { CSSProperties } from "react";
 import { art, jobArt } from "../artwork";
-import { revenueNotes } from "./IncomeBoard";
+import { meso, revenueNotes } from "../money";
 import { Sprite } from "./marks";
 
 function Gauge({ progress }: { progress: Progress }) {
@@ -29,7 +29,7 @@ function Income({ state, revenue }: { state: WeekState; revenue: Revenue | null 
   return (
     <p className="income">
       <Sprite src={art("meso")} />
-      이번 주 예상 수익 <b>{revenue.total.toLocaleString("ko-KR")} 메소</b>
+      이번 주 예상 수익 <b>{meso(revenue.total)}</b>
       {notes && <small>{notes}</small>}
     </p>
   );

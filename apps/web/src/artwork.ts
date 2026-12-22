@@ -3,10 +3,10 @@ import eventRules from "./data/event-icons.json";
 import jobs from "./data/jobs.json";
 
 /** 게임 원본 PNG. WZ 경로는 assets/sources.json에 있다. */
-const files = import.meta.glob<string>("./assets/**/*.png", { eager: true, query: "?url", import: "default" });
+const files = import.meta.glob<string>("./assets/**/*.{png,webp}", { eager: true, query: "?url", import: "default" });
 
 export function art(key: string): string {
-  const url = files[`./assets/${key}.png`];
+  const url = files[`./assets/${key}.png`] ?? files[`./assets/${key}.webp`];
   if (!url) throw new Error(`없는 리소스: ${key}`);
   return url;
 }
@@ -23,6 +23,8 @@ export interface JobArt {
   role: number;
   icon: string;
   portrait: string | null;
+  /** 캐릭터 목록에 쓰는 얼굴 그림 */
+  face: string | null;
 }
 
 export function jobArt(job: string): JobArt {
@@ -32,6 +34,7 @@ export function jobArt(job: string): JobArt {
     role,
     icon: art(role ? `Jobs/job${role}` : "leaf"),
     portrait: id ? art(`Portraits/${id}`) : null,
+    face: id ? art(`Faces/${id}`) : null,
   };
 }
 

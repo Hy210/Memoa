@@ -1,4 +1,4 @@
-import demo from "@memoa/web/demo";
+import demo from "@memoa/demo";
 import type { Transport } from "./nexon";
 
 /** 이 캐릭터를 조회하면 해당 상태로 응답한다. 화면에서 실패를 재현할 때 쓴다. */

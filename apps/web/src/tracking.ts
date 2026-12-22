@@ -25,6 +25,6 @@ export function filterHeroes(heroes: readonly Hero[], chosen: ReadonlySet<string
 export const optionsOf = (heroes: readonly Hero[], key: "world" | "job"): string[] =>
   [...new Set(heroes.map((hero) => hero[key]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ko"));
 
-/** 추적 중인 캐릭터를 앞에 둔다. 화면을 연 시점의 순서라 토글해도 행이 움직이지 않는다. */
+/** 고른 캐릭터를 앞에 둔다. 화면을 연 시점의 순서라 토글해도 행이 움직이지 않는다. */
 export const trackedFirst = (heroes: readonly Hero[], tracked: ReadonlySet<string>): Hero[] =>
   [...heroes].sort((a, b) => Number(tracked.has(b.id)) - Number(tracked.has(a.id)) || b.level - a.level);

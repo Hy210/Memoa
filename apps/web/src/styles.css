@@ -63,7 +63,7 @@ small { font-size: .8125rem; }
 .entry form small, .connect small { display: block; margin-top: 10px; color: var(--sub); word-break: keep-all; }
 .checked { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 8px; color: var(--sub); }
 
-.layout { display: grid; grid-template-columns: 252px minmax(0, 1fr) 312px; gap: 18px; align-items: start; max-width: 1480px; margin: 0 auto; padding: 18px 20px; }
+.layout { display: grid; grid-template-columns: 276px minmax(0, 1fr) 312px; gap: 18px; align-items: start; max-width: 1480px; margin: 0 auto; padding: 18px 20px; }
 main { display: grid; gap: 14px; min-width: 0; }
 footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; max-width: 1480px; margin: 0 auto; padding: 6px 20px 24px; color: var(--sub); font-size: .8125rem; }
 
@@ -79,8 +79,10 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4p
 .empty .primary { margin-top: 14px; }
 /* relative가 없으면 가로 스크롤 안의 .sr-only가 페이지 폭을 늘린다 */
 .roster ul { position: relative; display: grid; gap: 4px; }
-.roster li button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 58px; padding: 8px 10px; border-radius: 8px; background: none; text-align: left; }
-.roster li button:hover { background: var(--panel); }
+.roster li button { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; height: 58px; padding: 0 10px 0 88px; border-radius: 8px; background: var(--panel); overflow: hidden; text-align: left; }
+.roster li button:hover { background: var(--raised); }
+.face-strip { position: absolute; inset: 0 auto 0 0; display: grid; place-items: center; width: 84px; -webkit-mask: linear-gradient(90deg, #000 60%, transparent); mask: linear-gradient(90deg, #000 60%, transparent); }
+.face-strip img:not([srcset]) { width: 84px; height: 58px; }
 .roster li button[aria-pressed="true"] { background: #40302f; }
 .roster [aria-pressed="true"] strong { color: var(--warm); }
 .who { display: grid; flex: 1; min-width: 0; }
@@ -307,7 +309,9 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4p
 
 /* 태블릿: 이벤트를 현황 아래로 */
 @media (max-width: 1179px) {
-  .layout { grid-template-columns: 232px minmax(0, 1fr); }
+  .layout { grid-template-columns: 256px minmax(0, 1fr); }
+  .roster li button { padding-left: 74px; }
+  .face-strip { left: -12px; }
   .events { grid-column: 2; }
 }
 @media (max-width: 959px) {
@@ -367,7 +371,7 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4p
   .heading { padding-left: 0; }
   .roster ul { display: flex; overflow-x: auto; margin: 0 -14px; padding: 2px 14px 6px; scrollbar-width: none; }
   .roster li { flex: 0 0 auto; }
-  .roster li button { width: auto; min-width: 150px; background: var(--panel); }
+  .roster li button { width: auto; min-width: 190px; }
   .events { grid-column: auto; }
   .manager:not(.settings) { width: 100vw; height: 100dvh; border: 0; border-radius: 0; }
   .manager header, .manager footer { padding: 10px 14px; }

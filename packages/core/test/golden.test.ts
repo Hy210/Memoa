@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import demo from "../../../apps/web/src/demo/demo.json";
+import demo from "../../demo/demo.json";
 import { parseSchedule, progressOf, recordSales, revenueOf, weekOf } from "../src/index";
 import golden from "./fixtures/golden.json";
 import schedules from "./fixtures/schedules.json";

@@ -1,18 +1,11 @@
 import {
   formatKst, formatWeek, priceDate, revenueOf, revenueTotal, salesOf, weekOf, weeksOf,
-  type Hero, type Ledger, type Revenue, type SaleLine,
+  type Hero, type Ledger, type SaleLine,
 } from "@memoa/core";
 import { useState } from "react";
 import { art, bossIcon, difficultyArt, jobArt } from "../artwork";
+import { meso, revenueNotes } from "../money";
 import { Sprite } from "./marks";
-
-const meso = (value: number) => `${value.toLocaleString("ko-KR")} 메소`;
-
-export const revenueNotes = (revenue: Revenue): string =>
-  [
-    revenue.unknown > 0 && `가격 미확인 ${revenue.unknown}마리 제외`,
-    revenue.reference > 0 && `참고가 ${revenue.reference}마리 포함`,
-  ].filter(Boolean).join(" · ");
 
 function Line({ line, onParty }: { line: SaleLine; onParty(size: number): void }) {
   const difficulty = difficultyArt(line.difficulty);
@@ -66,7 +59,7 @@ export function IncomeBoard({ heroes, ledger, now, selected, onOpen, onParty }: 
       <section className="income-total" aria-label="예상 수익 합계">
         <Sprite src={art("meso")} />
         <div>
-          <p>예상 수익 합계 <small>추적 {heroes.length}명 중 기록 있는 {total.recorded}명</small></p>
+          <p>예상 수익 합계 <small>내 캐릭터 {heroes.length}명 중 기록 있는 {total.recorded}명</small></p>
           <output>{total.recorded > 0 ? meso(total.total) : "기록 없음"}</output>
           {notes && <small className="unknown">{notes}</small>}
         </div>

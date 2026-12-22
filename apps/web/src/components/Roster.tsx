@@ -3,6 +3,12 @@ import { useEffect, useRef } from "react";
 import { jobArt } from "../artwork";
 import { Crown, Sprite } from "./marks";
 
+/** 직업 일러스트의 얼굴. 모르는 직업은 단풍잎 */
+function Face({ job }: { job: string }) {
+  const { face, icon } = jobArt(job);
+  return <span className="face-strip" aria-hidden="true">{face ? <img src={face} alt="" /> : <Sprite src={icon} />}</span>;
+}
+
 function Badge({ weekly, now }: { weekly: Weekly | undefined; now: number }) {
   const state = weekState(weekly, now);
   if (!weekly || state === "unfetched") return <span className="badge muted">미조회</span>;
@@ -40,16 +46,16 @@ export function Roster({ heroes, weeks, now, selected, onSelect, onManage }: Pro
   }, [selected]);
 
   return (
-    <nav className="roster" aria-label="추적 캐릭터">
+    <nav className="roster" aria-label="내 캐릭터">
       <div className="heading">
-        <h2>추적 캐릭터 <b>{heroes.length}</b></h2>
+        <h2>내 캐릭터 <b>{heroes.length}</b></h2>
         <button type="button" className="small" onClick={onManage}>관리</button>
       </div>
       <ul ref={list}>
         {heroes.map((hero) => (
           <li key={hero.id}>
             <button type="button" aria-pressed={hero.id === selected} onClick={() => onSelect(hero.id)}>
-              <Sprite className="job" src={jobArt(hero.job).icon} />
+              <Face job={hero.job} />
               <span className="who">
                 <strong title={hero.name}>{hero.name}</strong>
                 <small>Lv.{hero.level} {hero.job}</small>

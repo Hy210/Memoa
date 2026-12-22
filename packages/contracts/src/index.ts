@@ -1,6 +1,6 @@
 import type { Hero, Ledger, Notice, Weekly } from "@memoa/core";
 
-/** 저장된 기록 전체. 이 응답을 만들 때는 넥슨을 호출하지 않는다. */
+/** 저장된 기록. 이 응답을 만들 때는 넥슨을 호출하지 않는다. */
 export interface Dashboard {
   /** 서버 시각. 화면의 시계는 여기에 맞춘다. */
   now: number;
@@ -16,6 +16,8 @@ export interface Dashboard {
   /** 이벤트를 조회한 적이 없으면 null */
   eventsAt: number | null;
   ledger: Ledger;
+  /** ledger에 담긴 주차. 변경 뒤 응답은 바뀐 주만 보내고, null이면 전체다 */
+  ledgerWeek: string | null;
 }
 
 export type RefreshTarget = { kind: "roster" } | { kind: "events" } | { kind: "hero"; id: string };
