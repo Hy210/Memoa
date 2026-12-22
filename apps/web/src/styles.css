@@ -142,6 +142,11 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4p
 .rows li { position: relative; display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 6px 12px 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); }
 .rows .done { background: #171d29; border-color: #242c3e; color: var(--sub); }
 .rows .name { flex: 1; min-width: 0; padding-left: 4px; overflow-wrap: anywhere; }
+.rows .content { min-height: 62px; padding: 6px 10px 6px 6px; }
+.scenery { display: grid; place-items: center; flex: none; width: 124px; height: 48px; border-radius: 6px; background: var(--bg); overflow: hidden; }
+.content.done .scenery { opacity: .55; }
+.content .name small { display: block; color: var(--sub); }
+.content .name .unknown { color: var(--gold); }
 .status { flex: none; font-size: .875rem; }
 .check { flex: none; width: 28px; height: 28px; background-repeat: no-repeat; }
 .tile { position: relative; display: grid; place-items: center; flex: none; width: 32px; height: 32px; }

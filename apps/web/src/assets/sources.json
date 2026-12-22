@@ -556,5 +556,65 @@
     "file": "Guild/culvert.png",
     "path": "UI/GuildUI2.img/guild/main/pages/guildContents/backgrnd",
     "note": "지하 수로 칸의 캐릭터만 잘라 창 배경을 투명하게 했다"
+  },
+  {
+    "file": "Contents/monsterpark.png",
+    "path": "UI/UIContentsGuide.img/Maximum/special_wnd/growth/Btgrowth/0/normal/0",
+    "note": "제목 줄을 빼고 그림 부분만 잘랐다"
+  },
+  {
+    "file": "Contents/highmountain.png",
+    "path": "UI/UIContentsGuide.img/Maximum/special_wnd/growth/Btgrowth/1/normal/0",
+    "note": "제목 줄을 빼고 그림 부분만 잘랐다"
+  },
+  {
+    "file": "Contents/angler.png",
+    "path": "UI/UIContentsGuide.img/Maximum/special_wnd/growth/Btgrowth/2/normal/0",
+    "note": "제목 줄을 빼고 그림 부분만 잘랐다"
+  },
+  {
+    "file": "Contents/nightmare.png",
+    "path": "UI/UIContentsGuide.img/Maximum/special_wnd/growth/Btgrowth/3/normal/0",
+    "note": "제목 줄을 빼고 그림 부분만 잘랐다"
+  },
+  {
+    "file": "Contents/aurum.png",
+    "path": "UI/UIContentsGuide.img/Maximum/special_wnd/growth/Btgrowth/4/normal/0",
+    "note": "제목 줄을 빼고 그림 부분만 잘랐다"
+  },
+  {
+    "file": "Contents/dojo.png",
+    "path": "UI/UIContentsGuide.img/Maximum/special_wnd/competition/Btcompetition/1/normal/0",
+    "note": "제목 줄을 빼고 그림 부분만 잘랐다"
+  },
+  {
+    "file": "Contents/erda.png",
+    "path": "UI/UIContentsGuide.img/Maximum/special_wnd/arcane/Btarcane/0/normal/0",
+    "note": "제목 줄을 빼고 그림 부분만 잘랐다"
+  },
+  {
+    "file": "Contents/muto.png",
+    "path": "UI/UIContentsGuide.img/Maximum/special_wnd/arcane/Btarcane/1/normal/0",
+    "note": "제목 줄을 빼고 그림 부분만 잘랐다"
+  },
+  {
+    "file": "Contents/midnight.png",
+    "path": "UI/UIContentsGuide.img/Maximum/special_wnd/arcane/Btarcane/2/normal/0",
+    "note": "제목 줄을 빼고 그림 부분만 잘랐다"
+  },
+  {
+    "file": "Contents/spirit.png",
+    "path": "UI/UIContentsGuide.img/Maximum/special_wnd/arcane/Btarcane/3/normal/0",
+    "note": "제목 줄을 빼고 그림 부분만 잘랐다"
+  },
+  {
+    "file": "Contents/enheim.png",
+    "path": "UI/UIContentsGuide.img/Maximum/special_wnd/arcane/Btarcane/4/normal/0",
+    "note": "제목 줄을 빼고 그림 부분만 잘랐다"
+  },
+  {
+    "file": "Contents/esfera.png",
+    "path": "UI/UIContentsGuide.img/Maximum/special_wnd/arcane/Btarcane/5/normal/0",
+    "note": "제목 줄을 빼고 그림 부분만 잘랐다"
   }
 ]

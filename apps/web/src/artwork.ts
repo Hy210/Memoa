@@ -1,3 +1,4 @@
+import contentRules from "./data/contents.json";
 import eventRules from "./data/event-icons.json";
 import jobs from "./data/jobs.json";
 
@@ -54,6 +55,13 @@ const DIFFICULTY: Record<string, string> = {
 export function difficultyArt(difficulty: string): string | null {
   const key = DIFFICULTY[difficulty];
   return key ? art(`Scheduler/${key}`) : null;
+}
+
+/** 게임 콘텐츠 가이드의 배너 그림. 없으면 null */
+export function contentArt(content: string): string | null {
+  const name = content.replace(/\s/g, "");
+  const rule = contentRules.find(({ match }) => name.includes(match));
+  return rule ? art(`Contents/${rule.art}`) : null;
 }
 
 /** 위에서 처음 일치하는 규칙을 쓴다. 맞는 규칙이 없으면 선물 상자 */

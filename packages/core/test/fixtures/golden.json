@@ -89,12 +89,37 @@
       ],
       "quests": [
         {
-          "name": "주간 퀘스트",
+          "name": "에르다 스펙트럼",
           "status": "완료",
           "done": true
         },
         {
-          "name": "세르니움 조사",
+          "name": "배고픈 무토",
+          "status": "완료",
+          "done": true
+        },
+        {
+          "name": "미드나잇 체이서",
+          "status": "완료",
+          "done": true
+        },
+        {
+          "name": "스피릿 세이비어",
+          "status": "진행 중",
+          "done": false
+        },
+        {
+          "name": "엔하임 디펜스",
+          "status": "진행 중",
+          "done": false
+        },
+        {
+          "name": "프로텍트 에스페라",
+          "status": "진행 중",
+          "done": false
+        },
+        {
+          "name": "[주간 퀘스트] 성실한 조사에 대한 보답",
           "status": "진행 중",
           "done": false
         }

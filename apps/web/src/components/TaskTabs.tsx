@@ -1,6 +1,7 @@
 import { pendingOf, progressOf, type BossItem, type TaskItem, type Weekly } from "@memoa/core";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { bossIcon, difficultyArt } from "../artwork";
+import { ContentRow } from "./ContentRow";
 import { GuildCards } from "./GuildCards";
 import { Check, Sprite } from "./marks";
 
@@ -25,14 +26,6 @@ function BossRow({ item }: { item: BossItem }) {
     </>
   );
 }
-
-const TaskRow = ({ item }: { item: TaskItem }) => (
-  <>
-    <span className="name">{item.name}</span>
-    <span className={item.done === null ? "status unknown" : "status"}>{item.status}</span>
-    {item.done && <Check />}
-  </>
-);
 
 export function TaskTabs({ weekly, live }: { weekly: Weekly | undefined; live: boolean }) {
   const [active, setActive] = useState<TabKey>("bosses");
@@ -87,11 +80,9 @@ export function TaskTabs({ weekly, live }: { weekly: Weekly | undefined; live: b
           <GuildCards weekly={weekly} pendingOnly={pendingOnly} />
         ) : items.length > 0 ? (
           <ul className="rows">
-            {items.map((item, i) => (
-              <li key={`${item.name}-${i}`} className={item.done ? "done" : undefined}>
-                {"boss" in item ? <BossRow item={item} /> : <TaskRow item={item} />}
-              </li>
-            ))}
+            {items.map((item, i) => "boss" in item ? (
+              <li key={`${item.name}-${i}`} className={item.done ? "done" : undefined}><BossRow item={item} /></li>
+            ) : <ContentRow key={`${item.name}-${i}`} item={item} />)}
           </ul>
         ) : (
           <p className="empty">{all.length > 0 ? "모두 완료했습니다." : tab.none}</p>

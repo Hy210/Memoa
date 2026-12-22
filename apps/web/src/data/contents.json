@@ -1,0 +1,14 @@
+[
+  {"match": "몬스터파크", "art": "monsterpark"},
+  {"match": "하이마운틴", "art": "highmountain"},
+  {"match": "앵글러컴퍼니", "art": "angler"},
+  {"match": "악몽선경", "art": "nightmare"},
+  {"match": "아우룸레기스", "art": "aurum"},
+  {"match": "무릉도장", "art": "dojo"},
+  {"match": "에르다스펙트럼", "art": "erda"},
+  {"match": "배고픈무토", "art": "muto"},
+  {"match": "미드나잇체이서", "art": "midnight"},
+  {"match": "스피릿세이비어", "art": "spirit"},
+  {"match": "엔하임디펜스", "art": "enheim"},
+  {"match": "프로텍트에스페라", "art": "esfera"}
+]
