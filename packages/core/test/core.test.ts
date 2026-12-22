@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   accountEpic, activeEvents, boardTotals, countdown, eventTitle, formatDay, formatWeek, groupEvents, guildOf, guildTotals, InvalidResponseError, isSunday, maxParty, parseEvents, parseHeroes,
-  parseSchedule, pendingOf, priceOf, progressOf, recordSales, revenueOf, revenueTotal, salesOf, setParty, weekOf, weeksOf, weekState,
+  parseSchedule, pendingOf, priceOf, progressOf, recordSales, revenueOf, revenueTotal, salesOf, setParty, weekOf, weeksOf, weekState, withCommas,
   type Done, type TaskItem, type Weekly,
 } from "../src/index";
 import fixtures from "./fixtures/schedules.json";
@@ -207,4 +207,8 @@ test("필수 배열이나 값이 없으면 빈 결과가 아니라 오류다", (
     { ocid: "x", character_name: "꽃", character_level: 200 }, { ocid: "y", character_name: "별", character_level: 280 }, { character_name: "식별자 없음" },
   ] }] };
   expect(parseHeroes(roster, (id) => `hero-${id}`).map((h) => h.id)).toEqual(["hero-y", "hero-x"]);
+});
+
+test("쉼표 표기는 toLocaleString과 같다", () => {
+  for (const value of [0, 7, 999, 1000, 48_210, 123_456, 1_000_000, 9_600_000_000, -1234, -999]) expect(withCommas(value)).toBe(value.toLocaleString("en-US"));
 });

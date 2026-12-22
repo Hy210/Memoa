@@ -33,6 +33,9 @@ function integer(row: Row, key: string): number | null {
   return Number.isSafeInteger(parsed) ? parsed : null;
 }
 
+/** 12,345. toLocaleString은 처음 쓸 때 언어 데이터를 준비하느라 10ms 넘게 걸려 무료 플랜의 요청당 CPU를 다 쓴다. */
+export const withCommas = (value: number): string => String(value).replace(/\B(?=(\d{3})+$)/g, ",");
+
 const compact = (value: string) => value.replace(/\s/g, "");
 
 const DIFFICULTY: Record<string, string> = {
@@ -75,7 +78,7 @@ function contentItem(row: Row, name: string): TaskItem {
   }
   const count = integer(row, "now_count");
   if (count === null) return unknown;
-  const shown = count.toLocaleString("en-US");
+  const shown = withCommas(count);
   if (name.includes("플래그 레이스"))
     return { name, status: count > 0 ? `완주 · ${shown}점` : "미완료", done: count > 0 };
   // 수로 0점은 미참여인지 알 수 없어 미완료로 단정하지 않는다.
@@ -85,7 +88,7 @@ function contentItem(row: Row, name: string): TaskItem {
       : { name, status: "기록 없음", done: null };
   const max = integer(row, "max_count");
   if (max === null || max <= 0) return { name, status: `${shown} 점/회`, done: null };
-  return { name, status: `${shown} / ${max.toLocaleString("en-US")}`, done: count >= max };
+  return { name, status: `${shown} / ${withCommas(max)}`, done: count >= max };
 }
 
 export function parseSchedule(node: unknown): Schedule {
