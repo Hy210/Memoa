@@ -15,5 +15,5 @@ const sql = [
 ].join("; ");
 wrangler(["d1", "migrations", "apply", "DB", ...target]);
 wrangler(["d1", "execute", "DB", ...target, "--command", sql]);
-console.log(`\n기기 등록 링크: ${origin ?? "http://localhost:8787"}/#register=${code}`);
+console.log(`\n시작 링크: ${origin ?? "http://localhost:8787"}/#register=${code}`);
 console.log(`${HOURS}시간 안에 한 번만 쓸 수 있습니다. 다른 사람에게 보내지 마세요. 새로 만들면 이전 링크는 무효가 됩니다.\n`);

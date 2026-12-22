@@ -35,24 +35,32 @@ async function consume(db: D1Database, response: unknown, now: number): Promise<
   }
 }
 
+/** 코드가 유효하면 그 해시 */
+export async function findInvite(db: D1Database, code: string, now: number): Promise<{ hash: string; user: string } | null> {
+  const hash = await sha256(cleanCode(code));
+  const row = await db.prepare("SELECT user_id FROM invites WHERE code_hash = ?1 AND expires_at > ?2").bind(hash, now).first<{ user_id: string }>();
+  return row && { hash, user: row.user_id };
+}
+
+export const useInvite = (db: D1Database, hash: string) => db.prepare("DELETE FROM invites WHERE code_hash = ?1").bind(hash).run();
+
 /** 코드가 틀렸거나 만료됐으면 null */
 export async function registrationOptions(db: D1Database, site: Site, code: string, now: number) {
-  const hash = await sha256(cleanCode(code));
-  const invite = await db.prepare("SELECT user_id FROM invites WHERE code_hash = ?1 AND expires_at > ?2").bind(hash, now).first<{ user_id: string }>();
+  const invite = await findInvite(db, code, now);
   if (!invite) return null;
-  const known = await db.prepare("SELECT id FROM credentials WHERE user_id = ?1").bind(invite.user_id).all<{ id: string }>();
+  const known = await db.prepare("SELECT id FROM credentials WHERE user_id = ?1").bind(invite.user).all<{ id: string }>();
   const options = await generateRegistrationOptions({
     rpName: "메모아",
     rpID: site.hostname,
     userName: "메모아",
-    userID: new TextEncoder().encode(invite.user_id),
+    userID: new TextEncoder().encode(invite.user),
     excludeCredentials: known.results,
     authenticatorSelection: { residentKey: "required", userVerification: "required" },
     supportedAlgorithmIDs: [-7, -257],
     // USB 보안 키 대신 이 기기의 지문이나 Windows Hello를 쓰게 한다
     preferredAuthenticatorType: "localDevice",
   });
-  await remember(db, options.challenge, hash, now);
+  await remember(db, options.challenge, invite.hash, now);
   return options;
 }
 

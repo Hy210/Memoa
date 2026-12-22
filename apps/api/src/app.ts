@@ -11,7 +11,7 @@ import { OWNER } from "./code";
 import { connect, disconnect, enterWithKey, findOwner, looksLikeKey } from "./connection";
 import { readDashboard, saveParty, saveTracked } from "./dashboard";
 import type { Bindings, Connection, Runtime, Session } from "./env";
-import { deviceCode, listDevices, login, loginOptions, NAME_LIMIT, register, registrationOptions, removeDevice } from "./passkey";
+import { deviceCode, findInvite, listDevices, login, loginOptions, NAME_LIMIT, register, registrationOptions, removeDevice, useInvite } from "./passkey";
 import { planAll, refresh } from "./refresh";
 import { closeOthers, closeSession, connectMock, COOKIE, MOCK_PREFIX, openSession, SESSION_SECONDS, sessionOf } from "./session";
 
@@ -103,10 +103,16 @@ export function createApp(runtime: Runtime) {
 
   app.post("/auth/key", async (c) => {
     if (!c.env.KEY_SECRET) return fail(c, "unavailable");
-    const key = keyOf(await body(c));
+    const input = await body(c);
+    const key = keyOf(input);
     if (!key) return fail(c, "bad_request");
-    const outcome = await enterWithKey(c.env.DB, runtime, c.env.KEY_SECRET, key, isLocal(c));
-    if (outcome.status === "connected") await enter(c, OWNER, null);
+    // 공개 주소의 첫 시작은 배포한 사람이 받은 시작 링크의 코드가 있어야 한다
+    const invite = typeof input["code"] === "string" ? await findInvite(c.env.DB, input["code"], runtime.now()) : null;
+    const outcome = await enterWithKey(c.env.DB, runtime, c.env.KEY_SECRET, key, isLocal(c) || invite?.user === OWNER);
+    if (outcome.status === "connected") {
+      if (invite) await useInvite(c.env.DB, invite.hash);
+      await enter(c, OWNER, null);
+    }
     return c.json<ConnectOutcome>(outcome);
   });
 

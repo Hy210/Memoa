@@ -23,7 +23,8 @@ export async function registerDevice(code?: string): Promise<void> {
   await request("POST", "/auth/register", { response, name: guessDevice(navigator.userAgent) });
 }
 
-export const enterWithKey = (key: string) => read<ConnectOutcome>("POST", "/auth/key", { key });
+/** code는 시작 링크의 코드. 공개 주소에서 처음 시작할 때만 필요하다. */
+export const enterWithKey = (key: string, code: string | null) => read<ConnectOutcome>("POST", "/auth/key", { key, ...(code && { code }) });
 export const enterMock = (account: MockAccount) => request("POST", "/mock/session", { account });
 export const loadDevices = () => read<Device[]>("GET", "/devices");
 export const createDeviceCode = () => read<DeviceCode>("POST", "/devices/code");

@@ -32,7 +32,7 @@ export default function Entry({ onEnter }: { onEnter(): Promise<void> }) {
   }
 
   async function enter(key: string) {
-    const outcome = await enterWithKey(key);
+    const outcome = await enterWithKey(key, invite);
     if (outcome.status === "connected") {
       // 이어서 이 기기를 등록한다. 취소하거나 쓸 수 없는 기기여도 이미 들어왔으므로 그대로 진행한다
       setMessage("다음부터 키 없이 들어오도록 이 기기를 등록합니다. 지문이나 PIN으로 확인하세요.");
@@ -42,11 +42,13 @@ export default function Entry({ onEnter }: { onEnter(): Promise<void> }) {
     return outcome;
   }
 
+  /** 이미 주인이 있으면 링크는 기기 추가용이고, 없으면 넥슨 키로 시작하는 용도다 */
+  const started = status?.registered || status?.keyEntry;
   const keyForm = <ConnectForm action="시작하기" connect={enter} />;
   return (
     <main className="entry">
       <h1><img src={art("leaf")} alt="" />memoa</h1>
-      {invite ? (
+      {!status ? null : invite && started ? (
         <>
           <button type="button" className="primary" disabled={busy} onClick={() => attempt(() => registerDevice(invite))}>이 기기 등록하기</button>
           <p role="status" className="unknown">{message}</p>
@@ -55,10 +57,10 @@ export default function Entry({ onEnter }: { onEnter(): Promise<void> }) {
         </>
       ) : (
         <>
-          {status?.registered && <button type="button" className="primary" disabled={busy} onClick={() => attempt(signIn)}>지문이나 PIN으로 들어가기</button>}
+          {status.registered && <button type="button" className="primary" disabled={busy} onClick={() => attempt(signIn)}>지문이나 PIN으로 들어가기</button>}
           <p role="status" className="unknown">{message}</p>
-          {status && !status.registered && (status.keyEntry ? keyForm : <p>아직 시작하지 않은 메모아입니다. 배포할 때 받은 시작 링크로 여세요.</p>)}
-          {status?.registered && status.keyEntry && (
+          {!status.registered && (status.keyEntry || invite ? keyForm : <p>아직 시작하지 않은 메모아입니다. 배포할 때 받은 시작 링크로 여세요.</p>)}
+          {status.registered && status.keyEntry && (
             <details>
               <summary>처음 쓰는 기기이거나 들어갈 수 없나요?</summary>
               <div>{keyForm}</div>
@@ -66,7 +68,7 @@ export default function Entry({ onEnter }: { onEnter(): Promise<void> }) {
           )}
         </>
       )}
-      {LOCAL && !invite && (
+      {LOCAL && status && !invite && (
         <details>
           <summary>키 없이 모의 계정으로 보기</summary>
           {MOCK_ACCOUNTS.map((account) => (

@@ -379,3 +379,20 @@ test("공개 주소의 암호화되지 않은 요청은 거부한다", async () 
   expect((await ask("http://localhost.evil.example")).status).toBe(403);
   for (const origin of [ORIGIN, "http://localhost:8787", "http://127.0.0.1:8787"]) expect((await ask(origin)).status).toBe(200);
 });
+
+test("공개 주소는 시작 링크의 코드와 넥슨 키만으로 시작하고, 코드는 성공할 때 한 번만 쓴다", async () => {
+  const code = await invite();
+  const begin = (key: string, given?: string) => send("", "POST", "/auth/key", { key, code: given });
+  expect(await outcomeOf(await begin(KEY_A, "AAAA-BBBB-CCCC"))).toEqual({ status: "closed" });
+  expect(keys).toEqual([]);
+  // 키를 잘못 넣어도 링크는 살아 있다
+  reply = () => Response.json({ error: { name: "OPENAPI00005" } }, { status: 400 });
+  expect(await outcomeOf(await begin(KEY_A, code))).toMatchObject({ code: "credential" });
+  reply = null;
+  const entered = await begin(KEY_A, code);
+  expect(await outcomeOf(entered.clone())).toEqual({ status: "connected" });
+  expect(await status(cookieOf(entered))).toBe(200);
+  expect((await store.db.prepare("SELECT count(*) AS n FROM invites").first<{ n: number }>())!.n).toBe(0);
+  // 주인이 정해진 뒤에는 새 코드가 있어도 다른 계정의 키를 받지 않는다
+  expect(await outcomeOf(await begin(KEY_B, await invite()))).toEqual({ status: "not_owner" });
+});
