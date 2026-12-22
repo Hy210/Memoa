@@ -1,0 +1,64 @@
+import eventRules from "./data/event-icons.json";
+import jobs from "./data/jobs.json";
+
+/** 게임 원본 PNG. WZ 경로는 assets/sources.json에 있다. */
+const files = import.meta.glob<string>("./assets/**/*.png", { eager: true, query: "?url", import: "default" });
+
+export function art(key: string): string {
+  const url = files[`./assets/${key}.png`];
+  if (!url) throw new Error(`없는 리소스: ${key}`);
+  return url;
+}
+
+const ALIASES: Record<string, string> = {
+  듀얼블레이드: "듀얼블레이더",
+  "아크메이지(불독)": "아크메이지(불,독)",
+  "아크메이지(썬콜)": "아크메이지(썬,콜)",
+  캐논슈터: "캐논마스터",
+};
+
+export interface JobArt {
+  /** 1 전사, 2 마법사, 3 궁수, 4 도적, 5 하이브리드, 6 해적, 0 모름 */
+  role: number;
+  icon: string;
+  portrait: string | null;
+}
+
+export function jobArt(job: string): JobArt {
+  const name = job.replace(/\s/g, "");
+  const [role = 0, id = 0] = (jobs as Record<string, number[]>)[ALIASES[name] ?? name] ?? [];
+  return {
+    role,
+    icon: art(role ? `Jobs/job${role}` : "leaf"),
+    portrait: id ? art(`Portraits/${id}`) : null,
+  };
+}
+
+const BOSSES: Record<string, number> = {
+  자쿰: 2, 힐라: 4, 피에르: 5, 반반: 6, 블러디퀸: 7, 벨룸: 8, 레온: 9, 매그너스: 11, 핑크빈: 12, 시그너스: 13,
+  스우: 14, 데미안: 15, 루시드: 16, 파풀라투스: 18, 윌: 19, 마법사: 21, 검은마법사: 21, 더스크: 22, 듄켈: 23,
+  세렌: 24, 슬라임: 25, 칼로스: 26, 카링: 27, 림보: 28, 발드릭스: 29, 대적자: 30, 카이: 31, 흉성: 32,
+  유피테르: 33, 메이린: 34, 벨로나: 35, 힐데: 36,
+};
+
+/** 난이도를 뺀 보스 이름의 아이콘. 모르는 보스는 단풍잎 */
+export function bossIcon(boss: string): string {
+  const id = boss.includes("진 힐라") ? 20 : BOSSES[boss.split(" ").at(-1) ?? ""];
+  return art(id ? `Bosses/boss${id}` : "leaf");
+}
+
+const DIFFICULTY: Record<string, string> = {
+  이지: "easy", 노멀: "normal", 하드: "hard", 카오스: "chaos", 익스트림: "extreme",
+};
+
+export function difficultyArt(difficulty: string): string | null {
+  const key = DIFFICULTY[difficulty];
+  return key ? art(`Scheduler/${key}`) : null;
+}
+
+/** 위에서 처음 일치하는 규칙을 쓴다. 맞는 규칙이 없으면 선물 상자 */
+export function eventIcon(title: string): string {
+  const name = title.toLowerCase();
+  const rule = eventRules.find(({ match }) => name.includes(match.toLowerCase()));
+  return art(`Events/${rule?.icon ?? "present"}`);
+}

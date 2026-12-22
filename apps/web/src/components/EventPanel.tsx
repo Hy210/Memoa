@@ -1,5 +1,6 @@
 import { activeEvents, countdown, formatKst, isSunday, type Notice } from "@memoa/core";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { art, eventIcon } from "../artwork";
 
 const DAY = 86_400_000;
 
@@ -16,7 +17,8 @@ export function EventPanel({ events, now }: { events: Notice[]; now: number }) {
   return (
     <aside className="events" aria-label="이벤트">
       {sunday && (
-        <section className="sunday">
+        <section className="sunday" style={{ "--art": `url(${art("sunset")})` } as CSSProperties}>
+          <img src={art("flags")} alt="" />
           <small>SUNDAY MAPLE</small>
           <h2><Title notice={sunday}>{sunday.title}</Title></h2>
           <p>{now < sunday.start ? "예고" : "진행 중"} · {countdown(sunday, now)}</p>
@@ -27,6 +29,7 @@ export function EventPanel({ events, now }: { events: Notice[]; now: number }) {
         <ul>
           {list.map((notice) => (
             <li key={notice.id}>
+              <img src={eventIcon(notice.title)} alt="" />
               <strong><Title notice={notice}>{notice.title}</Title></strong>
               <span className={notice.end - now < DAY ? "left soon" : "left"}>{countdown(notice, now)}</span>
               <time dateTime={new Date(notice.end).toISOString()}>{formatKst(notice.end)} 종료</time>

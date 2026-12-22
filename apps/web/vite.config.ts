@@ -3,5 +3,6 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [react()],
+  build: { assetsInlineLimit: 0 },
   server: { port: 5173, strictPort: true },
 });

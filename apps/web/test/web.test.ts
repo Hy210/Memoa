@@ -1,0 +1,48 @@
+import { parseHeroes } from "@memoa/core";
+import { expect, test } from "vitest";
+import catalog from "../../../packages/core/src/data/crystals.json";
+import { art, bossIcon, difficultyArt, eventIcon, jobArt } from "../src/artwork";
+import sources from "../src/assets/sources.json";
+import eventRules from "../src/data/event-icons.json";
+import jobs from "../src/data/jobs.json";
+import demo from "../src/demo/demo.json";
+import { filterHeroes, NO_FILTER, optionsOf, trackedFirst } from "../src/tracking";
+
+const heroes = parseHeroes(demo.roster, String);
+const ids = (list: { id: string }[]) => list.map((hero) => hero.id);
+
+test("가격표의 모든 보스와 난이도에 게임 아이콘이 있다", () => {
+  for (const name of Object.keys(catalog.prices)) {
+    const [difficulty = "", ...boss] = name.split(" ");
+    expect(bossIcon(boss.join(" ")), name).toMatch(/Bosses\/boss\d+/);
+    expect(difficultyArt(difficulty), name).not.toBeNull();
+  }
+  expect(bossIcon("진 힐라")).not.toBe(bossIcon("힐라"));
+  expect(bossIcon("처음 보는 보스")).toBe(art("leaf"));
+});
+
+test("직업과 이벤트 규칙이 가리키는 파일이 모두 있다", () => {
+  for (const job of Object.keys(jobs)) expect(jobArt(job).role, job).toBeGreaterThan(0);
+  expect(jobArt("듀얼블레이드").portrait).toBe(art("Portraits/430"));
+  expect(jobArt("새 직업")).toEqual({ role: 0, icon: art("leaf"), portrait: null });
+  for (const { icon } of eventRules) art(`Events/${icon}`);
+  expect(eventIcon("하이퍼 버닝")).toBe(art("Events/hyper"));
+  expect(eventIcon("처음 보는 이벤트")).toBe(art("Events/present"));
+});
+
+test("리소스 출처 목록의 파일이 모두 있다", () => {
+  for (const { file } of sources) art(file.replace(/\.png$/, ""));
+});
+
+test("이름, 월드, 직업 필터를 함께 적용하고 이름 검색은 직업에 걸리지 않는다", () => {
+  const none = new Set<string>();
+  expect(filterHeroes(heroes, none, { ...NO_FILTER, query: "레테" })).toEqual([]);
+  expect(ids(filterHeroes(heroes, none, { ...NO_FILTER, query: " 새벽 " }))).toEqual(["demo-2", "demo-11"]);
+  expect(ids(filterHeroes(heroes, none, { ...NO_FILTER, query: "새벽", world: "스카니아", job: "팔라딘" }))).toEqual(["demo-11"]);
+  expect(ids(filterHeroes(heroes, new Set(["demo-3"]), { ...NO_FILTER, onlyTracked: true }))).toEqual(["demo-3"]);
+  expect(optionsOf(heroes, "world")).toEqual(["루나", "스카니아", "엘리시움", "챌린저스2"]);
+});
+
+test("추적 중인 캐릭터를 앞에, 그 안에서는 레벨순으로 둔다", () => {
+  expect(ids(trackedFirst(heroes, new Set(["demo-12", "demo-9"]))).slice(0, 3)).toEqual(["demo-9", "demo-12", "demo-1"]);
+});

@@ -1,0 +1,98 @@
+[
+  {
+    "match": "긴급 구조",
+    "icon": "sos"
+  },
+  {
+    "match": "MEKA",
+    "icon": "meka"
+  },
+  {
+    "match": "닉네임",
+    "icon": "nickname"
+  },
+  {
+    "match": "뷰티",
+    "icon": "beauty"
+  },
+  {
+    "match": "골드리치",
+    "icon": "rich"
+  },
+  {
+    "match": "길드 아레나",
+    "icon": "arena"
+  },
+  {
+    "match": "화이트 아르크스",
+    "icon": "arcs"
+  },
+  {
+    "match": "함박눈",
+    "icon": "snow"
+  },
+  {
+    "match": "스노우 러시",
+    "icon": "winter"
+  },
+  {
+    "match": "교역 주화",
+    "icon": "trade"
+  },
+  {
+    "match": "힐데",
+    "icon": "hilde"
+  },
+  {
+    "match": "아이템 버닝",
+    "icon": "item"
+  },
+  {
+    "match": "HEXA 버닝",
+    "icon": "hexa"
+  },
+  {
+    "match": "챌린저스 패스",
+    "icon": "pass"
+  },
+  {
+    "match": "하이퍼 버닝",
+    "icon": "hyper"
+  },
+  {
+    "match": "버닝",
+    "icon": "burning"
+  },
+  {
+    "match": "루나 쁘띠",
+    "icon": "luna"
+  },
+  {
+    "match": "아티팩트",
+    "icon": "artifact"
+  },
+  {
+    "match": "워밍업",
+    "icon": "warmup"
+  },
+  {
+    "match": "챌린저스 월드",
+    "icon": "challenge"
+  },
+  {
+    "match": "상점",
+    "icon": "shop"
+  },
+  {
+    "match": "출석",
+    "icon": "calendar"
+  },
+  {
+    "match": "썬데이",
+    "icon": "sunday"
+  },
+  {
+    "match": "선데이",
+    "icon": "sunday"
+  }
+]

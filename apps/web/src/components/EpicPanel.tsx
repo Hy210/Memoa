@@ -1,5 +1,5 @@
 import type { TaskItem } from "@memoa/core";
-import { Check } from "../icons";
+import { Check } from "./marks";
 
 export function EpicPanel({ items }: { items: TaskItem[] }) {
   return (

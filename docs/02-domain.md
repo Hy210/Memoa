@@ -51,4 +51,4 @@
 
 1. ‘이벤트 목록 정보 갱신해’ 요청 시 이벤트만 한 번 조회하고 미매칭 제목을 확인한다. 기존 문서상 최근 20건 제약이 있어 누락분을 생성하지 않는다. 제목 키워드는 구체적인 규칙부터 배치하고 기본 선물 아이콘을 둔다. 일정 변경은 데이터만, 신규 아이콘·규칙은 검증 후 배포한다.
 2. ‘결정석 가격 패치해’ 요청 시 [한국 공식 업데이트](https://maplestory.nexon.com/News/Update)에서 금액·적용일·인원 제한을 확인한다. 기준일, 근거 URL, 참고가 여부를 적고 적용 전후 계산을 테스트한다. 기존 가격표 날짜는 2026-12-22이며 익스트림 림보·발드릭스, 하드 벨로나는 참고가다.
-3. MapleAssets는 `DuskMaple/tools/MapleAssets`에 유지한다. 로컬 `maple-assets` 스킬과 도구 README의 list → search → inspect → sheet/export 순서를 따른다. 선택한 PNG의 WZ 경로와 용도를 기록한다. 기존 상태창 게이지는 `UI/StatusBar3.img/mainBar/status/gauge/pp/layer:1`과 `layer:0`, 발광은 `UI/UIWindow8.img/EldaGauge/light`다. 공개 사용 권한 검토 전에는 대체 이미지로 작업한다.
+3. MapleAssets는 `DuskMaple/tools/MapleAssets`에 유지한다. 로컬 `maple-assets` 스킬과 도구 README의 list → search → inspect → sheet/export 순서를 따른다. 선택한 PNG의 WZ 경로와 용도를 기록한다. 기존 상태창 게이지는 `UI/StatusBar3.img/mainBar/status/gauge/pp/layer:1`과 `layer:0`, 발광은 `UI/UIWindow8.img/EldaGauge/light`다. 웹 공개는 허용된 것으로 확정했으므로 원본 PNG를 그대로 쓴다.

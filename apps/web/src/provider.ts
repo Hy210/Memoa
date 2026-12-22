@@ -1,7 +1,9 @@
 import type { Hero, Notice, Weekly } from "@memoa/core";
 
 export interface Snapshot {
+  /** 보유 캐릭터 전체. 레벨 내림차순 */
   heroes: Hero[];
+  tracked: string[];
   /** 캐릭터 ID별 마지막 기록. 조회한 적 없으면 키가 없다. */
   weeks: Record<string, Weekly>;
   events: Notice[];
@@ -11,4 +13,5 @@ export interface Snapshot {
 export interface Provider {
   now(): number;
   snapshot(): Snapshot;
+  saveTracked(ids: string[]): void;
 }

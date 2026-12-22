@@ -1,5 +1,6 @@
 {
   "now": "2026-12-22T13:04:00+09:00",
+  "tracked": ["demo-1", "demo-2", "demo-8", "demo-3", "demo-4", "demo-5", "demo-6", "demo-7"],
   "roster": {
     "account_list": [
       {
@@ -11,7 +12,11 @@
           {"ocid":"demo-4","character_name":"구름고래","world_name":"엘리시움","character_class":"아크메이지(썬,콜)","character_level":261},
           {"ocid":"demo-5","character_name":"여름여우","world_name":"스카니아","character_class":"호영","character_level":260},
           {"ocid":"demo-6","character_name":"겨울마을","world_name":"루나","character_class":"비숍","character_level":251},
-          {"ocid":"demo-7","character_name":"안개솔","world_name":"챌린저스2","character_class":"윈드브레이커","character_level":246}
+          {"ocid":"demo-7","character_name":"안개솔","world_name":"챌린저스2","character_class":"윈드브레이커","character_level":246},
+          {"ocid":"demo-9","character_name":"노을빛파도","world_name":"루나","character_class":"바이퍼","character_level":240},
+          {"ocid":"demo-10","character_name":"참새우산","world_name":"엘리시움","character_class":"라라","character_level":232},
+          {"ocid":"demo-11","character_name":"새벽바다","world_name":"스카니아","character_class":"팔라딘","character_level":218},
+          {"ocid":"demo-12","character_name":"하얀서리","world_name":"루나","character_class":"메카닉","character_level":211}
         ]
       }
     ]

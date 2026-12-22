@@ -1,7 +1,7 @@
 import { progressOf, weekState, type Hero, type Weekly } from "@memoa/core";
 import { useEffect, useRef } from "react";
-import { Crown, JobIcon } from "../icons";
-import { jobGroup } from "../jobs";
+import { jobArt } from "../artwork";
+import { Crown } from "./marks";
 
 function Badge({ weekly, now }: { weekly: Weekly | undefined; now: number }) {
   const state = weekState(weekly, now);
@@ -24,9 +24,10 @@ interface Props {
   now: number;
   selected: string | undefined;
   onSelect(id: string): void;
+  onManage(): void;
 }
 
-export function Roster({ heroes, weeks, now, selected, onSelect }: Props) {
+export function Roster({ heroes, weeks, now, selected, onSelect, onManage }: Props) {
   const list = useRef<HTMLUListElement>(null);
   // 좁은 화면의 가로 목록에서 선택한 캐릭터가 보이게 한다. 페이지 자체는 움직이지 않는다.
   useEffect(() => {
@@ -40,12 +41,15 @@ export function Roster({ heroes, weeks, now, selected, onSelect }: Props) {
 
   return (
     <nav className="roster" aria-label="추적 캐릭터">
-      <h2>추적 캐릭터 <b>{heroes.length}</b></h2>
+      <div className="heading">
+        <h2>추적 캐릭터 <b>{heroes.length}</b></h2>
+        <button type="button" className="small" onClick={onManage}>관리</button>
+      </div>
       <ul ref={list}>
         {heroes.map((hero) => (
           <li key={hero.id}>
             <button type="button" aria-pressed={hero.id === selected} onClick={() => onSelect(hero.id)}>
-              <JobIcon group={jobGroup(hero.job)} />
+              <img className="job" src={jobArt(hero.job).icon} alt="" />
               <span className="who">
                 <strong title={hero.name}>{hero.name}</strong>
                 <small>Lv.{hero.level} {hero.job}</small>

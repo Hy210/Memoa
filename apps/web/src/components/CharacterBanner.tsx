@@ -1,14 +1,13 @@
 import { formatKst, progressOf, type Hero, type Progress, type Revenue, type Weekly, type WeekState } from "@memoa/core";
 import type { CSSProperties } from "react";
-import { NightScene } from "../icons";
-import { jobGroup } from "../jobs";
+import { art, jobArt } from "../artwork";
 
 function Gauge({ progress }: { progress: Progress }) {
   const { cleared, total, unknown, complete } = progress;
   return (
     <div
       className={complete ? "gauge full" : "gauge"}
-      style={{ "--total": total, "--ratio": cleared / total } as CSSProperties}
+      style={{ "--total": total, "--ratio": cleared / total, "--art": `url(${art(complete ? "Gauge/clear" : "Gauge/active")})` } as CSSProperties}
       role="img"
       aria-label={`주간 보스 ${total}마리 중 ${cleared}마리 완료${unknown ? `, ${unknown}마리 확인 필요` : ""}`}
     >
@@ -16,20 +15,21 @@ function Gauge({ progress }: { progress: Progress }) {
         <div className="fill" />
         <div className="ticks" />
       </div>
-      {cleared > 0 && <svg className="spark" viewBox="-10 -10 20 20"><path d="M0-10L1.5-2 8 0 1.5 2 0 10-1.5 2-8 0-1.5-2z" /></svg>}
+      {cleared > 0 && !complete && <img className="light" src={art("Gauge/light")} alt="" />}
     </div>
   );
 }
 
 function Income({ state, revenue }: { state: WeekState; revenue: Revenue | null }) {
   if (state === "unfetched") return null;
-  if (!revenue) return <p className="income">이번 주 예상 수익 <b className="none">기록 없음</b></p>;
+  if (!revenue) return <p className="income"><img src={art("meso")} alt="" />이번 주 예상 수익 <b className="none">기록 없음</b></p>;
   const notes = [
     revenue.unknown > 0 && `가격 미확인 ${revenue.unknown}마리 제외`,
     revenue.reference > 0 && `참고가 ${revenue.reference}마리 포함`,
   ].filter(Boolean);
   return (
     <p className="income">
+      <img src={art("meso")} alt="" />
       이번 주 예상 수익 <b>{revenue.total.toLocaleString("ko-KR")} 메소</b>
       {notes.length > 0 && <small>{notes.join(" · ")}</small>}
     </p>
@@ -45,9 +45,16 @@ interface Props {
 
 export function CharacterBanner({ hero, weekly, state, revenue }: Props) {
   const progress = weekly && progressOf(weekly.bosses);
+  const { role, portrait } = jobArt(hero.job);
   return (
-    <section className={`banner tone-${jobGroup(hero.job)}`} aria-label={`${hero.name} 현황`}>
-      <NightScene />
+    <section className={`banner role-${role}`} aria-label={`${hero.name} 현황`}>
+      <div className="scene" aria-hidden="true">
+        <img className="stars" src={art("stars")} alt="" />
+        <img className="cloud" src={art("cloud")} alt="" />
+        <img className="moon" src={art("moon")} alt="" />
+        <img className="town" src={art("town")} alt="" />
+        {portrait && <img className="portrait" key={portrait} src={portrait} alt="" />}
+      </div>
       <p className="meta">{hero.world} · Lv.{hero.level} {hero.job}</p>
       <h2>{hero.name}</h2>
       <p className="count">
