@@ -8,7 +8,7 @@ import { ConnectForm } from "./ConnectForm";
 
 const MOCK_NAMES: Record<MockAccount, string> = { a: "모의 계정 가", b: "모의 계정 나" };
 
-export default function Entry({ onEnter }: { onEnter(): Promise<void> }) {
+export default function Entry({ onEnter }: { onEnter(notice?: string): Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   /** 다른 기기의 QR이나 링크로 열었을 때의 등록 코드 */
@@ -36,8 +36,8 @@ export default function Entry({ onEnter }: { onEnter(): Promise<void> }) {
     if (outcome.status === "connected") {
       // 이어서 이 기기를 등록한다. 취소하거나 쓸 수 없는 기기여도 이미 들어왔으므로 그대로 진행한다
       setMessage("다음부터 키 없이 들어오도록 이 기기를 등록합니다. 지문이나 PIN으로 확인하세요. 취소해도 들어갑니다.");
-      await registerDevice().catch(() => {});
-      await onEnter();
+      const notice = await registerDevice().then(() => "", (error: unknown) => `들어왔지만 이 기기는 등록하지 못했습니다. ${explain(error)}`);
+      await onEnter(notice);
     }
     return outcome;
   }

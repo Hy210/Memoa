@@ -8,11 +8,18 @@ export interface Site {
   hostname: string;
 }
 
-/** 검증할 때 한 번만 쓸 요청 값을 저장한다. 등록이면 초대 코드의 해시를 함께 둔다. */
-export async function remember(db: D1Database, challenge: string, invite: string | null, now: number): Promise<void> {
+/** 누구의 기기를 등록하는지. 등록 링크로 왔으면 invite가 있고, 등록을 마칠 때 그 링크를 쓴 것으로 처리한다 */
+export interface Registrant {
+  user: string;
+  invite: string | null;
+}
+
+/** 검증할 때 한 번만 쓸 요청 값을 저장한다. 로그인 요청이면 registrant는 null */
+export async function remember(db: D1Database, challenge: string, registrant: Registrant | null, now: number): Promise<void> {
   await db.batch([
     db.prepare("DELETE FROM challenges WHERE expires_at <= ?1").bind(now),
-    db.prepare("INSERT INTO challenges (challenge, invite_hash, expires_at) VALUES (?1, ?2, ?3)").bind(challenge, invite, now + LIFETIME),
+    db.prepare("INSERT INTO challenges (challenge, invite_hash, user_id, expires_at) VALUES (?1, ?2, ?3, ?4)")
+      .bind(challenge, registrant?.invite ?? null, registrant?.user ?? null, now + LIFETIME),
   ]);
 }
 

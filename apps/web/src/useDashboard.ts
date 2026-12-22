@@ -6,10 +6,10 @@ import { describe, refreshAll } from "./refresh";
 import { explain, isSignedOut } from "./server/errors";
 
 /** 화면이 보여 줄 기록과, 그것을 바꾸는 모든 동작. 실패하면 기록은 그대로 두고 message로 알린다. */
-export function useDashboard(provider: Provider, initial: Snapshot, onSignedOut: () => void) {
+export function useDashboard(provider: Provider, initial: Snapshot, notice: string, onSignedOut: () => void) {
   const [snapshot, setSnapshot] = useState(initial);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(notice);
   const { live } = provider;
 
   const apply = (patch: Patch) => setSnapshot((shown) => mergePatch(shown, patch));
@@ -72,6 +72,8 @@ export function useDashboard(provider: Provider, initial: Snapshot, onSignedOut:
       return outcome;
     },
     disconnect: async (records: boolean) => setSnapshot(await live!.disconnect(records)),
+    /** 설정 창에서 쓴다. 실패는 던져서 창 안에 보이게 한다. */
+    addDevice: async () => setSnapshot(await live!.registerDevice()),
     async registerDevice() {
       setMessage("지문이나 PIN으로 확인하세요.");
       if (await attempt(async () => setSnapshot(await live!.registerDevice()))) setMessage("이 기기를 등록했습니다. 다음부터 지문이나 PIN으로 들어옵니다.");

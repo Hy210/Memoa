@@ -5,22 +5,22 @@ import { isSignedOut } from "./server/errors";
 
 const Entry = lazy(() => import("./components/Entry"));
 
-type State = { view: "loading" | "entry" | "error" } | { view: "ready"; snapshot: Snapshot };
+type State = { view: "loading" | "entry" | "error" } | { view: "ready"; snapshot: Snapshot; notice: string };
 
 /** 저장된 기록을 한 번 읽고 화면을 고른다. */
 export function Root({ provider }: { provider: Provider }) {
   const [state, setState] = useState<State>({ view: "loading" });
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (notice = "") => {
     try {
-      setState({ view: "ready", snapshot: await provider.load() });
+      setState({ view: "ready", snapshot: await provider.load(), notice });
     } catch (error) {
       setState({ view: isSignedOut(error) ? "entry" : "error" });
     }
   }, [provider]);
   useEffect(() => void load(), [load]);
 
-  if (state.view === "ready") return <App provider={provider} initial={state.snapshot} onSignedOut={() => setState({ view: "entry" })} />;
+  if (state.view === "ready") return <App provider={provider} initial={state.snapshot} notice={state.notice} onSignedOut={() => setState({ view: "entry" })} />;
   if (state.view === "entry") return <Suspense><Entry onEnter={load} /></Suspense>;
   if (state.view === "loading") return <p className="empty" role="status">불러오는 중</p>;
   return (

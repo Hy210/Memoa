@@ -37,10 +37,12 @@ function useNow(provider: Provider): number {
 interface Props {
   provider: Provider;
   initial: Snapshot;
+  /** 들어오자마자 보여 줄 말 */
+  notice: string;
   onSignedOut(): void;
 }
 
-export function App({ provider, initial, onSignedOut }: Props) {
+export function App({ provider, initial, notice, onSignedOut }: Props) {
   const now = useNow(provider);
   const route = useRoute();
   useEffect(() => {
@@ -48,7 +50,7 @@ export function App({ provider, initial, onSignedOut }: Props) {
     void scrollTo(0, 0);
   }, [route]);
 
-  const { snapshot, busy, message, ...actions } = useDashboard(provider, initial, onSignedOut);
+  const { snapshot, busy, message, ...actions } = useDashboard(provider, initial, notice, onSignedOut);
   const { weeks, events, ledger, source, connected } = snapshot;
   const tracked = useMemo<ReadonlySet<string>>(() => new Set(snapshot.tracked), [snapshot.tracked]);
   const heroes = useMemo(() => snapshot.heroes.filter((h) => tracked.has(h.id)), [snapshot.heroes, tracked]);
@@ -134,7 +136,7 @@ export function App({ provider, initial, onSignedOut }: Props) {
             onConnect={actions.connect}
             onDisconnect={actions.disconnect}
             registered={snapshot.deviceRegistered}
-            onRegister={actions.registerDevice}
+            onRegister={actions.addDevice}
             onClose={() => setShowSettings(false)}
             onSignOut={() => { setShowSettings(false); void actions.signOut(); }}
             onExpired={onSignedOut}

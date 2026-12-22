@@ -1,10 +1,10 @@
 import { MOCK_ACCOUNTS, type ConnectOutcome, type EntryStatus, type MockAccount } from "@memoa/contracts";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import { deleteCookie, getCookie } from "hono/cookie";
-import { loginOptions } from "../challenge";
+import { loginOptions, type Registrant } from "../challenge";
 import { OWNER } from "../code";
 import { enterWithKey, findOwner, keyOf } from "../connection";
-import { deviceCode, findInvite, NAME_LIMIT, useInvite } from "../devices";
+import { findInvite, NAME_LIMIT, useInvite } from "../devices";
 import type { Runtime } from "../env";
 import { body, enter, fail, isLocal, type App } from "../http";
 import { refresh } from "../refresh";
@@ -21,17 +21,21 @@ export function authRoutes(app: App, runtime: Runtime) {
   });
 
   app.post("/auth/register/options", async (c) => {
-    // 이미 들어와 있으면 코드 없이 지금 기기를 등록한다
-    let { code } = await body(c);
+    const { code } = await body(c);
+    const now = runtime.now();
+    let registrant: Registrant;
     if (code === undefined) {
-      const session = await sessionOf(c.env.DB, getCookie(c, COOKIE), runtime.now());
+      // 이미 들어와 있으면 링크 없이 지금 기기를 등록한다
+      const session = await sessionOf(c.env.DB, getCookie(c, COOKIE), now);
       if (!session) return fail(c, "unauthorized");
       if (session.mock) return fail(c, "forbidden");
-      ({ code } = await deviceCode(c.env.DB, session.user, runtime.now()));
+      registrant = { user: session.user, invite: null };
+    } else {
+      const invite = typeof code === "string" ? await findInvite(c.env.DB, code, now) : null;
+      if (!invite) return fail(c, "invalid_code");
+      registrant = { user: invite.user, invite: invite.hash };
     }
-    if (typeof code !== "string") return fail(c, "bad_request");
-    const options = await (await passkey()).registrationOptions(c.env.DB, new URL(c.req.url), code, runtime.now());
-    return options ? c.json(options) : fail(c, "invalid_code");
+    return c.json(await (await passkey()).registrationOptions(c.env.DB, new URL(c.req.url), registrant, now));
   });
 
   app.post("/auth/register", async (c) => {

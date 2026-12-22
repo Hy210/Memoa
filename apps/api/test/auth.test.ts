@@ -397,3 +397,11 @@ test("공개 주소는 시작 링크의 코드와 넥슨 키만으로 시작하�
   // 주인이 정해진 뒤에는 새 코드가 있어도 다른 계정의 키를 받지 않는다
   expect(await outcomeOf(await begin(KEY_B, await invite()))).toEqual({ status: "not_owner" });
 });
+
+test("등록 창을 여러 번 띄워도 확인을 마친 창의 등록이 거부되지 않는다", async () => {
+  const cookie = cookieOf(await start(KEY_A));
+  const pc = await createAuthenticator(ORIGIN);
+  const ask = () => read<Parameters<Authenticator["create"]>[0]>(send(cookie, "POST", "/auth/register/options", {}));
+  const [first] = [await ask(), await ask()];
+  expect((await send(cookie, "POST", "/auth/register", { response: await pc.create(first), name: "내 PC" })).status).toBe(204);
+});
