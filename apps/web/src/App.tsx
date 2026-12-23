@@ -82,7 +82,7 @@ export function App({ provider, initial, notice, onSignedOut }: Props) {
     if (heroes.length > 0) {
       const shared = { heroes, now, onOpen: open };
       if (route === "board") return <BossBoard {...shared} weeks={weeks} />;
-      if (route === "guild") return <GuildBoard {...shared} weeks={weeks} />;
+      if (route === "guild") return <GuildBoard {...shared} weeks={weeks} selected={hero?.id} live={live && source === "nexon"} connected={connected} />;
       if (route === "income") return <IncomeBoard {...shared} ledger={ledger} selected={hero?.id} onParty={actions.saveParty} />;
     }
     const weekly = hero && weeks[hero.id];

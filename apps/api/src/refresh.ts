@@ -24,7 +24,7 @@ const HELD = "EXISTS (SELECT 1 FROM cache WHERE connection_id = ?1 AND resource 
 
 type Held = readonly [connection: string, resource: string, token: string];
 
-const done = (db: D1Database, held: Held, data: string | null, at: number) =>
+export const done = (db: D1Database, held: Held, data: string | null, at: number) =>
   db.prepare("UPDATE cache SET data = ?4, fetched_at = ?5, retry_at = 0 WHERE connection_id = ?1 AND resource = ?2 AND reservation = ?3")
     .bind(...held, data, at);
 
@@ -66,11 +66,10 @@ function heroStatements(db: D1Database, held: Held, hero: string, weekly: Weekly
  * 캐시 만료, 429 대기, 24시간 한도, 같은 항목의 중복을 한 트랜잭션에서 확인하고 호출 한 건을 예약한다.
  * 호출 시각은 연결 전체에서 350ms 이상 떨어지게 잡는다.
  */
-async function reserve(db: D1Database, connection: string, target: RefreshTarget, now: number) {
-  const resource = resourceOf(target);
+export async function reserve(db: D1Database, connection: string, target: RefreshTarget, now: number, resource = resourceOf(target), cutoff = staleBefore(target.kind, now)) {
   const token = crypto.randomUUID();
   const hero = target.kind === "hero" ? target.id : null;
-  const mine = "SELECT ocid FROM heroes WHERE connection_id = ?1 AND id = ?2 AND tracked = 1";
+  const mine = "SELECT ocid FROM heroes WHERE connection_id = ?1 AND id = ?2 AND tracked = 1 AND listed = 1";
   const [heroes, , , calls] = await db.batch<{ ocid: string; at: number }>([
     db.prepare(mine).bind(connection, hero),
     db.prepare("DELETE FROM calls WHERE connection_id = ?1 AND at <= ?2").bind(connection, now - DAY),
@@ -82,7 +81,7 @@ async function reserve(db: D1Database, connection: string, target: RefreshTarget
          AND (?6 IS NULL OR EXISTS (${mine.replace("?2", "?6")}))
        ON CONFLICT (connection_id, resource) DO UPDATE SET reservation = excluded.reservation, retry_at = excluded.retry_at
        WHERE cache.retry_at <= ?4 AND (cache.fetched_at IS NULL OR cache.fetched_at <= ?5)`,
-    ).bind(connection, resource, token, now, staleBefore(target.kind, now), hero),
+    ).bind(connection, resource, token, now, cutoff, hero),
     db.prepare(
       `INSERT INTO calls (connection_id, at)
        SELECT ?1, max(?4, coalesce((SELECT max(at) FROM calls WHERE connection_id = ?1), 0) + ${SPACING})

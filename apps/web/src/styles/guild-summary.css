@@ -1,0 +1,20 @@
+.guild-summary { display: grid; gap: 14px; margin-bottom: 24px; padding: 18px; background: var(--panel); border-radius: 14px; font-size: .9rem; }
+.guild-line { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.guild-summary .primary { justify-self: start; }
+.guild-summary small { display: block; color: var(--sub); }
+.guild-summary input { width: 96px; }
+.guild-summary select { max-width: 100%; }
+.guild-summary summary { cursor: pointer; color: var(--soft); }
+.guild-summary details .guild-line { justify-content: start; margin: 10px 0; gap: 14px; }
+.guild-summary .reminder { border-top: 1px solid var(--line); padding-top: 14px; }
+.guild-values { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.guild-values div { border-radius: 10px; padding: 14px; background: var(--raised); }
+.guild-values strong { display: block; margin: 4px 0; font-size: 1.25rem; color: var(--mint); }
+.guild-values div:last-child strong { color: var(--gold); }
+.guild-summary [role=alert], .guild-summary [role=status] { color: var(--warm); }
+@media (max-width: 800px) {
+  .guild-values { grid-template-columns: repeat(2, 1fr); }
+  .guild-summary { padding: 12px; }
+  .guild-values div { padding: 10px; }
+  .guild-values small { font-size: .75rem; }
+}

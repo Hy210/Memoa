@@ -6,6 +6,7 @@ import { readDashboard, saveParty, saveTracked } from "../dashboard";
 import { deviceCode, listDevices, removeDevice } from "../devices";
 import type { Runtime } from "../env";
 import { body, fail, type App, type Env } from "../http";
+import { guildRoutes } from "../push";
 import { planAll, refresh } from "../refresh";
 import { closeOthers, COOKIE, sessionOf } from "../session";
 
@@ -67,6 +68,8 @@ export function recordRoutes(app: App, runtime: Runtime) {
     c.set("connection", connection);
     await next();
   });
+
+  guildRoutes(app, runtime);
 
   app.delete("/connection", async (c) => {
     if (c.var.connection.mock) return fail(c, "forbidden");

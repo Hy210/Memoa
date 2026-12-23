@@ -3,6 +3,7 @@ import {
   type GuildCount, type GuildKey, type Hero, type Weekly,
 } from "@memoa/core";
 import { useState } from "react";
+import { GuildSummary } from "./GuildSummary";
 import { GuildPicture } from "./GuildCards";
 import { Face, Toggle } from "./marks";
 
@@ -55,13 +56,16 @@ function Row({ hero, weekly, now, onOpen }: RowProps) {
 }
 
 interface Props {
+  selected: string | undefined;
+  live: boolean;
+  connected: boolean;
   heroes: Hero[];
   weeks: Record<string, Weekly>;
   now: number;
   onOpen(id: string): void;
 }
 
-export function GuildBoard({ heroes, weeks, now, onOpen }: Props) {
+export function GuildBoard({ selected, live, connected, heroes, weeks, now, onOpen }: Props) {
   const [flagOnly, setFlagOnly] = useState(false);
   const records = heroes.map((hero) => weeks[hero.id]);
   const totals = guildTotals(records, now);
@@ -75,8 +79,9 @@ export function GuildBoard({ heroes, weeks, now, onOpen }: Props) {
     : heroes;
   return (
     <main className="board">
+      <GuildSummary heroes={heroes} selected={selected} live={live} connected={connected} now={now} />
       <div className="board-head">
-        <h2>길드</h2>
+        <h2>캐릭터별 길드 활동</h2>
         <p>목요일 0시 기준{outdated > 0 && <small> · 이번 주 기록 없음 {outdated}명</small>}</p>
         <Toggle label="플래그 남은 캐릭터만" on={flagOnly} onChange={setFlagOnly} />
       </div>

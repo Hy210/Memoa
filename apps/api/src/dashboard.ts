@@ -38,7 +38,7 @@ export async function readDashboard(db: D1Database, { connection, device, mock }
   if (!connection) return result;
   const [heroes, cache, income, party] = await db.batch<unknown>([
     heroesOf(db, connection.id),
-    db.prepare("SELECT resource, data, fetched_at FROM cache WHERE connection_id = ?1 AND data IS NOT NULL AND fetched_at > ?2").bind(connection.id, now - KEEP),
+    db.prepare("SELECT resource, data, fetched_at FROM cache WHERE connection_id = ?1 AND (resource = 'events' OR resource LIKE 'hero:%') AND data IS NOT NULL AND fetched_at > ?2").bind(connection.id, now - KEEP),
     db.prepare("SELECT week, hero_id, fetched_at, sales FROM income WHERE connection_id = ?1").bind(connection.id),
     db.prepare("SELECT week, hero_id, boss, size FROM party WHERE connection_id = ?1").bind(connection.id),
   ]);
@@ -46,7 +46,7 @@ export async function readDashboard(db: D1Database, { connection, device, mock }
     if (resource === "events") {
       result.events = JSON.parse(data) as Notice[];
       result.eventsAt = fetched_at;
-    } else result.weeks[resource.slice("hero:".length)] = JSON.parse(data) as Weekly;
+    } else if (resource.startsWith("hero:")) result.weeks[resource.slice("hero:".length)] = JSON.parse(data) as Weekly;
   }
   return {
     ...result,
@@ -91,9 +91,13 @@ export async function saveTracked(db: D1Database, connection: string, ids: reado
   ).bind(connection, list).first<{ n: number }>();
   if (known?.n !== tracked.length) return null;
   // 바뀐 캐릭터만 쓴다
-  await db.prepare(
-    "UPDATE heroes SET tracked = 1 - tracked WHERE connection_id = ?1 AND listed = 1 AND tracked <> (id IN (SELECT value FROM json_each(?2)))",
-  ).bind(connection, list).run();
+  await db.batch([
+    db.prepare(
+      "UPDATE heroes SET tracked = 1 - tracked WHERE connection_id = ?1 AND listed = 1 AND tracked <> (id IN (SELECT value FROM json_each(?2)))",
+    ).bind(connection, list),
+    db.prepare("DELETE FROM guild_alerts WHERE connection_id = ?1 AND hero_id NOT IN (SELECT value FROM json_each(?2))")
+      .bind(connection, list),
+  ]);
   return { now, tracked };
 }
 

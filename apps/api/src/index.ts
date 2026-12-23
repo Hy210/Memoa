@@ -1,10 +1,17 @@
 import { createApp } from "./app";
+import type { Bindings, Runtime } from "./env";
+import { notifyGuilds } from "./push";
 
 const now = () => Date.now();
-
-export default createApp({
+const runtime: Runtime = {
   transport: (request) => fetch(request),
   mock: async (request) => (await import("./mock")).mockTransport(now)(request),
   now,
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-});
+};
+
+const app = createApp(runtime);
+export default {
+  fetch: app.fetch,
+  scheduled: (_event: ScheduledController, env: Bindings) => notifyGuilds(env, runtime),
+};

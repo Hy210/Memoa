@@ -115,5 +115,8 @@ export async function enterWithKey(db: D1Database, runtime: Runtime, secret: str
 
 /** 저장된 키는 항상 지운다. records가 true면 캐릭터와 수익 기록까지 지운다. */
 export async function disconnect(db: D1Database, connection: string, records: boolean): Promise<void> {
-  await db.prepare(records ? "DELETE FROM connections WHERE id = ?1" : "UPDATE connections SET credential = NULL WHERE id = ?1").bind(connection).run();
+  await db.batch([
+    db.prepare("DELETE FROM guild_alerts WHERE connection_id = ?1").bind(connection),
+    db.prepare(records ? "DELETE FROM connections WHERE id = ?1" : "UPDATE connections SET credential = NULL WHERE id = ?1").bind(connection),
+  ]);
 }

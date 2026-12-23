@@ -17,6 +17,7 @@
     "production": {
       "name": "memoa",
       "workers_dev": true,
+      "triggers": { "crons": ["0 1,3,9 * * WED"] },
       "preview_urls": false,
       // npm run deploy가 처음 한 번 DB를 만들고 id를 채운다. id는 비밀이 아니다
       "d1_databases": [{ "binding": "DB", "database_name": "memoa", "database_id": "0b0c535f-94cd-41ec-b197-fd3ff31b3243", "migrations_dir": "migrations" }],
