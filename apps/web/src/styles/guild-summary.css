@@ -1,5 +1,5 @@
 .guild-nav { display: flex; gap: 24px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
-.guild-nav button { padding: 8px 4px 12px; background: none; color: var(--sub); font-weight: 700; border-bottom: 3px solid transparent; }
+.guild-nav button { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 4px 4px 8px; background: none; color: var(--sub); font-weight: 700; border-bottom: 3px solid transparent; }
 .guild-nav [aria-pressed=true] { color: var(--warm); border-color: currentColor; }
 .guild-summary { position: relative; display: grid; gap: 14px; font-size: .94rem; }
 .guild-line, .guild-banner, .guild-identity, .noble-total, .guild-values article { display: flex; align-items: center; gap: 12px; }

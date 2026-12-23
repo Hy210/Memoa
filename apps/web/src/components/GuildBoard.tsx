@@ -5,7 +5,8 @@ import {
 import { useState } from "react";
 import { GuildSummary } from "./GuildSummary";
 import { GuildPicture } from "./GuildCards";
-import { Face, Toggle } from "./marks";
+import { art } from "../artwork";
+import { Face, Sprite, Toggle } from "./marks";
 
 const CARDS: Record<GuildKey, { done: string; rest(count: GuildCount): string }> = {
   flag: { done: "완주", rest: (c) => rest(["미완주", c.pending], ["확인 필요", c.unknown]) },
@@ -66,7 +67,7 @@ interface Props {
 }
 
 export function GuildBoard({ selected, live, connected, heroes, weeks, now, onOpen }: Props) {
-  const [mine, setMine] = useState(() => localStorage.getItem("memoa.guildView") === "mine");
+  const [mine, setMine] = useState(() => localStorage.getItem("memoa.guildView") !== "guild");
   const [visited, setVisited] = useState(!mine);
   function switchView(personal: boolean) {
     if (!personal) setVisited(true);
@@ -87,8 +88,12 @@ export function GuildBoard({ selected, live, connected, heroes, weeks, now, onOp
   return (
     <main className="board">
       <div className="guild-nav" role="group" aria-label="길드 보기">
-        <button aria-pressed={!mine} onClick={() => switchView(false)}>길드 현황</button>
-        <button aria-pressed={mine} onClick={() => switchView(true)}>내 캐릭터</button>
+        <button aria-pressed={mine} onClick={() => switchView(true)}>
+          <Sprite src={art("Events/character")} />내 캐릭터
+        </button>
+        <button aria-pressed={!mine} onClick={() => switchView(false)}>
+          <Sprite src={art("Events/guild")} />길드 현황
+        </button>
       </div>
       <div hidden={mine}>
         {visited && <GuildSummary heroes={heroes} selected={selected} live={live} connected={connected} now={now} />}
