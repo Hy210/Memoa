@@ -66,6 +66,13 @@ interface Props {
 }
 
 export function GuildBoard({ selected, live, connected, heroes, weeks, now, onOpen }: Props) {
+  const [mine, setMine] = useState(() => localStorage.getItem("memoa.guildView") === "mine");
+  const [visited, setVisited] = useState(!mine);
+  function switchView(personal: boolean) {
+    if (!personal) setVisited(true);
+    setMine(personal);
+    localStorage.setItem("memoa.guildView", personal ? "mine" : "guild");
+  }
   const [flagOnly, setFlagOnly] = useState(false);
   const records = heroes.map((hero) => weeks[hero.id]);
   const totals = guildTotals(records, now);
@@ -79,7 +86,14 @@ export function GuildBoard({ selected, live, connected, heroes, weeks, now, onOp
     : heroes;
   return (
     <main className="board">
-      <GuildSummary heroes={heroes} selected={selected} live={live} connected={connected} now={now} />
+      <div className="guild-nav" role="group" aria-label="길드 보기">
+        <button aria-pressed={!mine} onClick={() => switchView(false)}>길드 현황</button>
+        <button aria-pressed={mine} onClick={() => switchView(true)}>내 캐릭터</button>
+      </div>
+      <div hidden={mine}>
+        {visited && <GuildSummary heroes={heroes} selected={selected} live={live} connected={connected} now={now} />}
+      </div>
+      <div hidden={!mine}>
       <div className="board-head">
         <h2>캐릭터별 길드 활동</h2>
         <p>목요일 0시 기준{outdated > 0 && <small> · 이번 주 기록 없음 {outdated}명</small>}</p>
@@ -108,6 +122,7 @@ export function GuildBoard({ selected, live, connected, heroes, weeks, now, onOp
         {shown.map((hero) => <Row key={hero.id} hero={hero} weekly={weeks[hero.id]} now={now} onOpen={onOpen} />)}
       </ul>
       {shown.length === 0 && <p className="empty">플래그 레이스가 남은 캐릭터가 없습니다.</p>}
+      </div>
     </main>
   );
 }

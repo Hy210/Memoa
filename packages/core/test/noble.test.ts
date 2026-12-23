@@ -3,7 +3,7 @@ import { flagReminder, guildScore, noble, rankingDate } from "../src";
 
 const guild = { name: "아침숲", world: "루나", date: "2026-12-23", flag: 9999, culvert: 60000, rank: 11 };
 test("플래그·미션 상한, 수로 최소 점수와 순위·비율·절대 점수 중 최선", () => {
-  expect(noble(guild, 199, null)).toMatchObject({ flag: 9, remaining: 1, weekly: 9, culvert: 25, total: 43 });
+  expect(noble(guild, 199, null)).toMatchObject({ flag: 9, remaining: 1, finishes: 1, weekly: 9, culvert: 25, total: 43 });
   expect(noble({ ...guild, flag: 11000, rank: 1 }, 250, null).total).toBe(60);
   expect(noble({ ...guild, culvert: 499, rank: 1 }, null, 1).culvert).toBe(0);
   expect(noble({ ...guild, culvert: 500 }, null, 5).culvert).toBe(29);

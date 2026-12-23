@@ -620,5 +620,97 @@
   {
     "file": "Events/character.png",
     "path": "UI/UIEventList.img/icon/45"
+  },
+  {
+    "file": "World/0.png",
+    "path": "UI/Login.img/CharSelect/selectedWorld/icon/0"
+  },
+  {
+    "file": "World/1.png",
+    "path": "UI/Login.img/CharSelect/selectedWorld/icon/1"
+  },
+  {
+    "file": "World/3.png",
+    "path": "UI/Login.img/CharSelect/selectedWorld/icon/3"
+  },
+  {
+    "file": "World/4.png",
+    "path": "UI/Login.img/CharSelect/selectedWorld/icon/4"
+  },
+  {
+    "file": "World/5.png",
+    "path": "UI/Login.img/CharSelect/selectedWorld/icon/5"
+  },
+  {
+    "file": "World/10.png",
+    "path": "UI/Login.img/CharSelect/selectedWorld/icon/10"
+  },
+  {
+    "file": "World/16.png",
+    "path": "UI/Login.img/CharSelect/selectedWorld/icon/16"
+  },
+  {
+    "file": "World/29.png",
+    "path": "UI/Login.img/CharSelect/selectedWorld/icon/29"
+  },
+  {
+    "file": "World/43.png",
+    "path": "UI/Login.img/CharSelect/selectedWorld/icon/43"
+  },
+  {
+    "file": "World/44.png",
+    "path": "UI/Login.img/CharSelect/selectedWorld/icon/44"
+  },
+  {
+    "file": "World/45.png",
+    "path": "UI/Login.img/CharSelect/selectedWorld/icon/45"
+  },
+  {
+    "file": "World/46.png",
+    "path": "UI/Login.img/CharSelect/selectedWorld/icon/46"
+  },
+  {
+    "file": "World/47.png",
+    "path": "UI/Login.img/CharSelect/selectedWorld/icon/47"
+  },
+  {
+    "file": "World/48.png",
+    "path": "UI/Login.img/CharSelect/selectedWorld/icon/48"
+  },
+  {
+    "file": "World/49.png",
+    "path": "UI/Login.img/CharSelect/selectedWorld/icon/49"
+  },
+  {
+    "file": "World/50.png",
+    "path": "UI/Login.img/CharSelect/selectedWorld/icon/50"
+  },
+  {
+    "file": "World/51.png",
+    "path": "UI/Login.img/CharSelect/selectedWorld/icon/51"
+  },
+  {
+    "file": "World/52.png",
+    "path": "UI/Login.img/CharSelect/selectedWorld/icon/52"
+  },
+  {
+    "file": "World/53.png",
+    "path": "UI/Login.img/CharSelect/selectedWorld/icon/53"
+  },
+  {
+    "file": "World/54.png",
+    "path": "UI/Login.img/CharSelect/selectedWorld/icon/54"
+  },
+  {
+    "file": "World/55.png",
+    "path": "UI/Login.img/CharSelect/selectedWorld/icon/55"
+  },
+  {
+    "file": "World/56.png",
+    "path": "UI/Login.img/CharSelect/selectedWorld/icon/56"
+  },
+  {
+    "file": "World/57.png",
+    "path": "UI/Login.img/CharSelect/selectedWorld/icon/57"
   }
 ]

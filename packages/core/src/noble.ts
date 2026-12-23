@@ -50,5 +50,6 @@ export function noble(guild: GuildRanking, mission: number | null, percentile: n
   const culvert = guild.culvert === null ? null : waterSP(guild.culvert, guild.rank, percentile ?? 100);
   const weekly = mission === null ? null : Math.min(10, Math.floor(mission / 20));
   const total = flag === null && culvert === null && weekly === null ? null : (flag ?? 0) + (culvert ?? 0) + (weekly ?? 0);
-  return { flag, remaining, culvert, weekly, total };
+  const finishes = remaining === null ? null : Math.ceil(remaining / 1000);
+  return { flag, remaining, finishes, culvert, weekly, total };
 }

@@ -11,6 +11,17 @@ export function art(key: string): string {
   return url;
 }
 
+// Login.img의 월드 선택 아이콘 번호. 테스트 월드는 사용하지 않는다.
+const worldIds: Record<string, number> = {
+  스카니아: 0, 베라: 1, 루나: 3, 제니스: 4, 크로아: 5, 유니온: 10, 엘리시움: 16, 이노시스: 29,
+  레드: 43, 오로라: 44, 에오스: 45, 헬리오스: 46, 예티X핑크빈: 47, 챌린저스2: 48, 챌린저스: 49,
+  아케인: 50, 노바: 51, 챌린저스3: 52, 예티X핑크빈2: 53, 챌린저스4: 54, 스페셜: 55, 스페셜2: 56,
+};
+export function worldArt(world: string) {
+  const id = worldIds[world.replaceAll(" ", "")];
+  return typeof id === "number" ? art("World/" + id) : null;
+}
+
 const ALIASES: Record<string, string> = {
   듀얼블레이드: "듀얼블레이더",
   "아크메이지(불독)": "아크메이지(불,독)",

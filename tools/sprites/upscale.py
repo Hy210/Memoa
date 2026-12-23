@@ -3,6 +3,8 @@
 화면 배율이 125%, 150%여도 도트가 고르게 보이게 하려는 것이며 그림 내용은 바꾸지 않는다.
 Memoa 루트에서: python tools/sprites/upscale.py  (Pillow 필요)
 """
+import json
+import sys
 from pathlib import Path
 
 from PIL import Image
@@ -13,6 +15,25 @@ TARGET = Path("apps/web/src/assets")
 # 인게임 이벤트 목록과 대조해 Memoa에서 바꾼 아이콘. DuskMaple 것으로 덮지 않는다
 KEEP = {"arcs", "winter", "snow", "meka", "sos", "shop"}
 SPRITES = ["Bosses/*.png", "Events/*.png", "Jobs/*.png", "Scheduler/*.png", "Gauge/light.png", "meso.png"]
+
+# MapleAssets sheet 출력 폴더에서 월드 선택 아이콘을 추가한다.
+if len(sys.argv) == 2:
+    folder = Path(sys.argv[1])
+    sources = TARGET / "sources.json"
+    items = json.loads(sources.read_text(encoding="utf-8"))
+    (TARGET / "World").mkdir(exist_ok=True)
+    for entry in json.loads((folder / "manifest.json").read_text(encoding="utf-8-sig")):
+        node = entry["path"]
+        number = node.removeprefix("UI/Login.img/CharSelect/selectedWorld/icon/")
+        if not number.isdecimal() or int(number) > 57:
+            continue
+        file = f"World/{number}.png"
+        image = Image.open(folder / entry["file"]).convert("RGBA")
+        image.resize((image.width * SCALE, image.height * SCALE), Image.Resampling.NEAREST).save(TARGET / file, optimize=True)
+        if not any(item["file"] == file for item in items):
+            items.append({"file": file, "path": node})
+    sources.write_text(json.dumps(items, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    sys.exit()
 
 count = 0
 for pattern in SPRITES:
