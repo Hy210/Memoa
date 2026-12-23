@@ -18,6 +18,18 @@ const points = (value: number | null) => value === null ? "미확인" : value.to
 const sp = (value: number | null) => value === null ? "—" : value + " SP";
 
 
+function FlagGauge({ value }: { value: number }) {
+  return (
+    <div className={value === 10000 ? "race-meter complete" : "race-meter"}
+      role="progressbar" aria-label="플래그 레이스" aria-valuenow={value} aria-valuemax={10000}
+      aria-valuetext={points(value) + " / 10,000점"}>
+      <div className="race-charge" style={{ width: `calc(100% * ${value} / 10000)` }}>
+        {value > 0 && <Sprite src={art("Gauge/light")} />}
+      </div>
+    </div>
+  );
+}
+
 function Estimate({ guild }: { guild: GuildRanking }) {
   const [mission, setMission] = useState("");
   const [top, setTop] = useState("");
@@ -38,8 +50,12 @@ function Estimate({ guild }: { guild: GuildRanking }) {
       <article>
         <GuildPicture content="flag" />
         <div><h3>플래그 레이스 <b>{sp(result.flag)}</b></h3>
-          <strong>{points(guild.flag)}</strong>
-          {guild.flag !== null && <progress max="10000" value={guild.flag} aria-label="플래그 1만 점 목표" />}
+          <div className="race-score">
+            <strong>{points(guild.flag)}</strong>
+            {guild.flag !== null && <span>/ 10,000점</span>}
+            <Sprite src={art("Events/flag")} />
+          </div>
+          {result.flagProgress !== null && <FlagGauge value={result.flagProgress} />}
           <small>{result.remaining === null ? "랭킹 미확인" : result.remaining ?
             points(result.remaining) + " 남음 · " + result.finishes + "명 더 완주" : "10,000점 달성"}</small>
         </div>

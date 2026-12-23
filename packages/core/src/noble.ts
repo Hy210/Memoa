@@ -51,5 +51,6 @@ export function noble(guild: GuildRanking, mission: number | null, percentile: n
   const weekly = mission === null ? null : Math.min(10, Math.floor(mission / 20));
   const total = flag === null && culvert === null && weekly === null ? null : (flag ?? 0) + (culvert ?? 0) + (weekly ?? 0);
   const finishes = remaining === null ? null : Math.ceil(remaining / 1000);
-  return { flag, remaining, finishes, culvert, weekly, total };
+  const flagProgress = guild.flag === null ? null : Math.min(guild.flag, 10000);
+  return { flag, flagProgress, remaining, finishes, culvert, weekly, total };
 }
