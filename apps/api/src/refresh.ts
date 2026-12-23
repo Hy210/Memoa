@@ -1,6 +1,6 @@
 import type { FailureCode, RefreshOutcome, RefreshPlan, RefreshResult, RefreshTarget } from "@memoa/contracts";
-import { InvalidResponseError, isFresh, parseEvents, parseHeroes, parseSchedule, recordSales, staleBefore, weekOf, type Hero, type Weekly } from "@memoa/core";
-import { KEEP, targetPatch, targetStatements } from "./dashboard";
+import { RECORD_TTL, InvalidResponseError, isFresh, parseEvents, parseHeroes, parseSchedule, recordSales, staleBefore, weekOf, type Hero, type Weekly } from "@memoa/core";
+import { targetPatch, targetStatements } from "./dashboard";
 import type { Connection, Runtime } from "./env";
 import { callNexon, NexonError, PATHS } from "./nexon";
 import { unseal } from "./vault";
@@ -79,15 +79,21 @@ export async function reserve(db: D1Database, connection: string, target: Refres
        WHERE id = ?1 AND blocked_until <= ?4
          AND (SELECT count(*) FROM calls WHERE connection_id = ?1) < ${DAILY_LIMIT}
          AND (?6 IS NULL OR EXISTS (${mine.replace("?2", "?6")}))
-       ON CONFLICT (connection_id, resource) DO UPDATE SET reservation = excluded.reservation, retry_at = excluded.retry_at
+       ON CONFLICT (connection_id, resource) DO UPDATE SET reservation = excluded.reservation, retry_at = excluded.retry_at,
+         data = CASE WHEN cache.fetched_at <= ?7 THEN NULL ELSE cache.data END,
+         fetched_at = CASE WHEN cache.fetched_at <= ?7 THEN NULL ELSE cache.fetched_at END
        WHERE cache.retry_at <= ?4 AND (cache.fetched_at IS NULL OR cache.fetched_at <= ?5)`,
-    ).bind(connection, resource, token, now, cutoff, hero),
+    ).bind(connection, resource, token, now, cutoff, hero, now - RECORD_TTL),
     db.prepare(
       `INSERT INTO calls (connection_id, at)
        SELECT ?1, max(?4, coalesce((SELECT max(at) FROM calls WHERE connection_id = ?1), 0) + ${SPACING})
        WHERE ${HELD} RETURNING at`,
     ).bind(connection, resource, token, now),
-    db.prepare("DELETE FROM cache WHERE connection_id = ?1 AND resource NOT IN ('roster', ?2) AND fetched_at <= ?3").bind(connection, resource, now - KEEP),
+    // 다른 요청이 사용 중인 예약은 남겨 두고 만료된 기록과 실패 후 방치된 예약을 정리한다.
+    db.prepare(
+      `DELETE FROM cache WHERE connection_id = ?1 AND resource NOT IN ('roster', ?2)
+       AND retry_at <= ?4 AND coalesce(fetched_at, retry_at) <= ?3`,
+    ).bind(connection, resource, now - RECORD_TTL, now),
   ]);
   const at = calls?.results[0]?.at;
   return { resource, token, at: at ?? null, ocid: heroes?.results[0]?.ocid ?? null };
@@ -149,7 +155,7 @@ export async function refresh(db: D1Database, connection: Connection, target: Re
 /** 만료된 항목만 고르고 2분 대기를 시작한다. 여기서는 넥슨을 호출하지 않는다. */
 export async function planAll(db: D1Database, connection: Connection, now: number): Promise<RefreshPlan> {
   const [cache, heroes] = await db.batch<unknown>([
-    db.prepare("SELECT resource, fetched_at FROM cache WHERE connection_id = ?1").bind(connection.id),
+    db.prepare("SELECT resource, fetched_at FROM cache WHERE connection_id = ?1 AND (resource IN ('roster','events') OR resource LIKE 'hero:%')").bind(connection.id),
     db.prepare("SELECT id FROM heroes WHERE connection_id = ?1 AND tracked = 1 AND listed = 1 ORDER BY level DESC, id").bind(connection.id),
   ]);
   const at = new Map((cache!.results as { resource: string; fetched_at: number | null }[]).map((row) => [row.resource, row.fetched_at]));

@@ -1,14 +1,11 @@
 import { accountEpic, formatKst, revenueOf, weekOf, weekState } from "@memoa/core";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { BossBoard } from "./components/BossBoard";
 import { CharacterBanner } from "./components/CharacterBanner";
 import { CharacterManager } from "./components/CharacterManager";
 import { ConnectForm } from "./components/ConnectForm";
 import { DeviceHint, InstallHint } from "./components/Hints";
 import { EpicPanel } from "./components/EpicPanel";
 import { EventPanel } from "./components/EventPanel";
-import { GuildBoard } from "./components/GuildBoard";
-import { IncomeBoard } from "./components/IncomeBoard";
 import { Roster } from "./components/Roster";
 import { TaskTabs } from "./components/TaskTabs";
 import { TopBar } from "./components/TopBar";
@@ -16,6 +13,9 @@ import type { Provider, Snapshot } from "./provider";
 import { go, useRoute } from "./route";
 import { useDashboard } from "./useDashboard";
 
+const GuildBoard = lazy(() => import("./features/guild/GuildBoard"));
+const IncomeBoard = lazy(() => import("./components/IncomeBoard").then(m => ({default:m.IncomeBoard})));
+const BossBoard = lazy(() => import("./components/BossBoard").then(m => ({default:m.BossBoard})));
 const Settings = lazy(() => import("./components/Settings"));
 const SELECTED = "memoa.selected";
 const MINUTE = 60_000;
@@ -24,12 +24,19 @@ const MINUTE = 60_000;
 function useNow(provider: Provider): number {
   const [now, setNow] = useState(() => provider.now());
   useEffect(() => {
-    const tick = () => setNow((shown) => {
+    let timer: number;
+    const tick = () => {
+      window.clearTimeout(timer);
       const next = provider.now();
-      return Math.floor(next / MINUTE) === Math.floor(shown / MINUTE) ? shown : next;
-    });
-    const timer = setInterval(tick, 1000);
-    return () => clearInterval(timer);
+      setNow(next);
+      if (!document.hidden) timer = window.setTimeout(tick, MINUTE - (next % MINUTE));
+    };
+    tick();
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
   }, [provider]);
   return now;
 }
@@ -82,8 +89,8 @@ export function App({ provider, initial, notice, onSignedOut }: Props) {
     if (heroes.length > 0) {
       const shared = { heroes, now, onOpen: open };
       if (route === "board") return <BossBoard {...shared} weeks={weeks} />;
-      if (route === "guild") return <GuildBoard {...shared} weeks={weeks} selected={hero?.id} live={live && source === "nexon"} connected={connected} />;
-      if (route === "income") return <IncomeBoard {...shared} ledger={ledger} selected={hero?.id} onParty={actions.saveParty} />;
+      if (route === "guild") return <GuildBoard {...shared} weeks={weeks} selected={hero?.id} service={source === "nexon" ? provider.live?.guild : undefined} onExpired={onSignedOut} connected={connected} />;
+      if (route === "income") return <IncomeBoard {...shared} ledger={ledger} archive={snapshot.archive} loadWeek={actions.loadWeek} selected={hero?.id} onParty={actions.saveParty} />;
     }
     const weekly = hero && weeks[hero.id];
     return (
@@ -128,7 +135,7 @@ export function App({ provider, initial, notice, onSignedOut }: Props) {
       <p className="notice" role="status">{message}</p>
       {live && <InstallHint />}
       {live && !snapshot.deviceRegistered && <DeviceHint onRegister={actions.registerDevice} />}
-      {page()}
+      <Suspense fallback={<p className="empty" role="status">불러오는 중…</p>}>{page()}</Suspense>
       {showSettings && (
         <Suspense>
           <Settings

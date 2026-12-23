@@ -194,7 +194,7 @@ test("24시간 800회를 넘기지 않고 가장 오래된 호출이 빠지면 �
 test("늦게 온 응답은 다시 예약된 기록을 덮지 않는다", async () => {
   const cookie = await enter();
   const [id = ""] = await track(cookie, "별빛산책");
-  let release = (_: Response) => {};
+  let release!: (response: Response) => void;
   replies["demo-1"] = () => new Promise<Response>((resolve) => { release = resolve; });
   const slow = refresh(cookie, hero(id));
   await expect.poll(() => calls.length).toBe(1);
@@ -363,4 +363,36 @@ test("명단과 선택을 다시 저장해도 달라진 캐릭터만 쓴다", as
   await refresh(cookie, { kind: "roster" });
   await send(cookie, "PUT", "/tracked", { ids: [id] });
   expect(await state()).toEqual(before);
+});
+
+test("30일 경계에서 같은 대상의 재조회가 실패해도 만료 기록을 돌려주지 않는다", async () => {
+  const cookie = await enter();
+  const [id = ""] = await track(cookie, "별빛산책");
+  await refresh(cookie, hero(id));
+  await refresh(cookie, { kind: "events" });
+  now += 30 * 86_400_000;
+  const next = await enter();
+  replies["demo-1"] = replies["notice-event"] = () => new Response(null, { status: 503 });
+  const result = await refresh(next, hero(id));
+  expect(result.outcome.status).toBe("failed");
+  expect(result.patch.weeks).toBeUndefined();
+  expect((await refresh(next, { kind: "events" })).patch.events).toBeUndefined();
+});
+
+test("수익은 최근 네 주차만 먼저 읽고 이전 주차와 파티 인원을 계정별로 불러온다", async () => {
+  const cookie = await enter();
+  const [id = ""] = await track(cookie, "별빛산책");
+  await refresh(cookie, hero(id));
+  const week = "2026-12-17";
+  expect((await send(cookie, "PATCH", "/revenue/party", { week, heroId: id, name: "하드 스우", size: 2 })).status).toBe(200);
+  for (const later of ["2026-12-24", "2026-12-31", "2027-01-07", "2027-01-14"]) {
+    await db.prepare("INSERT INTO income SELECT connection_id, ?, hero_id, fetched_at, sales FROM income WHERE week = ?").bind(later, week).run();
+  }
+  const snapshot = await board(cookie);
+  expect(snapshot.archive).toEqual([week]);
+  expect(Object.keys(snapshot.ledger)).toHaveLength(4);
+  const path = "/revenue/" + week;
+  expect(await (await send(cookie, "GET", path)).json()).toMatchObject({ ledger: { [week]: { [id]: { party: { "하드 스우": 2 } } } } });
+  expect(await (await send(await enter("b"), "GET", path)).json()).toMatchObject({ ledger: {} });
+  expect((await send(cookie, "GET", "/revenue/invalid")).status).toBe(400);
 });

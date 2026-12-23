@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { countRankedGuilds, rankingPageSize, flagReminder, guildScore, noble, rankingDate } from "../src";
+import { rankingStep, rankingHint, rankingPageSize, flagReminder, guildScore, noble, rankingDate } from "../src";
 
 const guild = { name: "아침숲", world: "루나", date: "2026-12-23", flag: 9999, culvert: 60000, rank: 11, rankedGuilds: null };
 test("플래그·미션 상한, 수로 최소 점수와 순위·비율·절대 점수 중 최선", () => {
@@ -22,10 +22,18 @@ test("월드 상위 비율은 표시 전 원래 값으로 SP를 결정한다", (
 
 test("랭킹 마지막 페이지와 200의 배수, 반복되는 응답", async () => {
   for (const total of [1, 200, 201, 600, 2000, 2126]) {
-    const count = await countRankedGuilds(async page => Math.max(0, Math.min(200, total - (page - 1) * 200)));
-    expect(count).toBe(total);
+    for (const hint of [1, 3, 11]) {
+      const sizes = new Map<number, number>();
+      for (let n = 0; n < 14; n++) {
+        const { page } = rankingStep(sizes, hint);
+        if (page === null) break;
+        sizes.set(page, Math.max(0, Math.min(200, total - (page - 1) * 200)));
+      }
+      expect(rankingStep(sizes).total).toBe(total);
+      expect(rankingHint(sizes)).toBe(Math.ceil(total / 200));
+    }
   }
-  expect(await countRankedGuilds(async () => 200)).toBeNull();
+  expect(rankingStep(new Map(Array.from({length:14}, (_,i) => [i + 1,200])))).toEqual({total:null,page:null});
   const row = { date: guild.date, world_name: guild.world, ranking: 1 };
   expect(rankingPageSize({ ranking: [row, row] }, guild.world, guild.date, 1)).toBe(2);
   expect(() => rankingPageSize({ ranking: [row] }, "베라", guild.date, 1)).toThrow();

@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
-import { parseHeroes } from "@memoa/core";
+import { readdirSync, readFileSync } from "node:fs";
+import { parseHeroes, RECORD_TTL } from "@memoa/core";
 import { expect, test } from "vitest";
 import catalog from "../../../packages/core/src/data/crystals.json";
-import { art, bossIcon, contentArt, difficultyArt, eventIcon, jobArt } from "../src/artwork";
+import { art, bossIcon, bossNames, contentArt, difficultyArt, eventIcon, jobArt, worldNames, worldArt } from "../src/artwork";
 import sources from "../src/assets/sources.json";
 import contentRules from "../src/data/contents.json";
 import eventRules from "../src/data/event-icons.json";
@@ -39,7 +39,48 @@ test("직업과 이벤트 규칙이 가리키는 파일이 모두 있다", () =>
 });
 
 test("리소스 출처 목록의 파일이 모두 있다", () => {
-  for (const { file } of sources) art(file.replace(/\.(png|webp)$/, ""));
+  const expected = new Set<string>();
+  for (const { file, path } of sources) {
+    expect(path, file).toBeTruthy();
+    expect(expected.has(file), file).toBe(false);
+    expected.add(file);
+    art(file.replace(/\.(png|webp)$/, ""));
+    // illustrations.py가 같은 원본에서 얼굴을 잘라낸다.
+    if (file.startsWith("Portraits/")) expected.add(file.replace("Portraits/", "Faces/"));
+  }
+  const files = readdirSync(new URL("../src/assets/",import.meta.url), { recursive: true, encoding: "utf8" })
+    .filter(file => /\.(png|webp)$/.test(file)).map(file => file.replaceAll("\\","/"));
+  expect(files.sort()).toEqual([...expected].sort());
+});
+
+test("화면과 매핑에서 사용하지 않는 게임 리소스가 늘지 않는다", () => {
+  // 문자열로 지정한 경로와 동적으로 만드는 경로를 모두 확인한다.
+  const source = Object.values(import.meta.glob<string>("../src/**/*.{ts,tsx,css}", {
+    eager: true, query: "?raw", import: "default",
+  })).join("\n");
+  const used = new Set<string | null>();
+  // 가격표 밖의 월간·일반 보스도 캐릭터 현황에서 사용한다.
+  for (const name of bossNames) used.add(bossIcon(name));
+  for (const world of worldNames) used.add(worldArt(world));
+  for (const job of Object.keys(jobs)) {
+    const { portrait, icon, face } = jobArt(job);
+    for (const url of [portrait, icon, face]) used.add(url);
+  }
+  for (const name of Object.keys(catalog.prices)) {
+    const [difficulty, ...boss] = name.split(" ");
+    used.add(difficultyArt(difficulty!));
+    used.add(bossIcon(boss.join(" ")));
+  }
+  for (const { icon } of eventRules) used.add(art("Events/" + icon));
+  for (const rule of contentRules) used.add(art("Contents/" + rule.art));
+  used.add(eventIcon(""));
+  const unused = sources.filter(({file}) => {
+    const key = file.replace(/\.(png|webp)$/, "");
+    return !used.has(art(key)) && !source.includes('"' + key + '"') && !source.includes("/assets/" + file);
+  });
+  // 예비 이미지 원본은 보존하고 새로 추가된 미사용 파일만 검출한다.
+  const reserved = new Set(["Bosses/boss10.png","Events/desert.png","World/57.png","crystal.png"]);
+  expect(unused.map(entry => entry.file).filter(file => !reserved.has(file))).toEqual([]);
 });
 
 test("이름, 월드, 직업 필터를 함께 적용하고 이름 검색은 직업에 걸리지 않는다", () => {
@@ -98,6 +139,9 @@ test("바뀐 부분만 온 응답은 다른 캐릭터와 지난 주 기록을 �
     now: 10, source: "nexon", connected: true, deviceRegistered: true, heroes: [], tracked: ["a", "b"], events: [], eventsAt: 5,
     weeks: { a: week(1), b: week(2) }, ledger: { "2026-12-10": { a: entry(1) }, "2026-12-17": { a: entry(2), b: entry(3) } },
   };
+  const expired = mergePatch(shown,{ now: RECORD_TTL + 5 });
+  expect(expired).toMatchObject({ eventsAt: null, weeks: {}, ledger: shown.ledger });
+  expect(Object.keys(expired.weeks)).toHaveLength(0);
   const merged = mergePatch(shown, { now: 11, weeks: { a: week(9) }, ledger: { "2026-12-17": { a: entry(9) } } });
   expect(merged).toEqual({
     ...shown, now: 11, weeks: { a: week(9), b: week(2) }, ledger: { "2026-12-10": { a: entry(1) }, "2026-12-17": { a: entry(9), b: entry(3) } },

@@ -63,6 +63,7 @@ export function useDashboard(provider: Provider, initial: Snapshot, notice: stri
       if (live && snapshot.connected && !isFresh("hero", snapshot.weeks[id]?.fetchedAt, provider.now()))
         void fetching(async () => describe(await fetchOne({ kind: "hero", id })));
     },
+    loadWeek: (week: string) => save(() => live!.loadWeek(week)),
     saveTracked: (ids: ReadonlySet<string>) => save(() => provider.saveTracked([...ids])),
     saveParty: (week: string, id: string, name: string, size: number) =>
       save(() => provider.saveParty(week, id, name, size)),

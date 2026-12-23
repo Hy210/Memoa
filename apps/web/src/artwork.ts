@@ -17,6 +17,7 @@ const worldIds: Record<string, number> = {
   레드: 43, 오로라: 44, 에오스: 45, 헬리오스: 46, 예티X핑크빈: 47, 챌린저스2: 48, 챌린저스: 49,
   아케인: 50, 노바: 51, 챌린저스3: 52, 예티X핑크빈2: 53, 챌린저스4: 54, 스페셜: 55, 스페셜2: 56,
 };
+export const worldNames = Object.keys(worldIds);
 export function worldArt(world: string) {
   const id = worldIds[world.replaceAll(" ", "")];
   return typeof id === "number" ? art("World/" + id) : null;
@@ -55,6 +56,8 @@ const BOSSES: Record<string, number> = {
   세렌: 24, 슬라임: 25, 칼로스: 26, 카링: 27, 림보: 28, 발드릭스: 29, 대적자: 30, 카이: 31, 흉성: 32,
   유피테르: 33, 메이린: 34, 벨로나: 35, 힐데: 36,
 };
+
+export const bossNames = Object.keys(BOSSES);
 
 /** 난이도를 뺀 보스 이름의 아이콘. 모르는 보스는 단풍잎 */
 export function bossIcon(boss: string): string {

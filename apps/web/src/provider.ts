@@ -1,3 +1,6 @@
+import type { GuildRanking } from "@memoa/core";
+import type { GuildPopulation } from "@memoa/contracts";
+import { RECORD_TTL } from "@memoa/core";
 import type { ConnectResult, Dashboard, DashboardPatch, ErrorCode, RefreshPlan, RefreshResult, RefreshTarget } from "@memoa/contracts";
 
 export type Snapshot = Dashboard;
@@ -11,6 +14,14 @@ export class ProviderError extends Error {
 }
 
 /** 화면은 데이터 출처를 모른다. 변경 함수는 저장이 끝난 뒤 바뀐 부분만 돌려준다. */
+export interface GuildService {
+  load(id: string): Promise<GuildRanking | null>;
+  population(id: string, date: string): Promise<GuildPopulation>;
+  canPush(): boolean;
+  alertHero(): Promise<string | null>;
+  changeAlert(id: string | null): Promise<void>;
+}
+
 export interface Provider {
   now(): number;
   /** 저장된 기록만 읽는다. */
@@ -19,6 +30,8 @@ export interface Provider {
   saveParty(week: string, id: string, name: string, size: number): Promise<Patch>;
   /** 예시 모드에는 없다. */
   live?: {
+    guild: GuildService;
+    loadWeek(week: string): Promise<Patch>;
     plan(): Promise<RefreshPlan>;
     refresh(target: RefreshTarget): Promise<RefreshResult>;
     connect(key: string, replace: boolean): Promise<ConnectResult>;
@@ -33,5 +46,10 @@ export interface Provider {
 export function mergePatch(shown: Snapshot, patch: Patch): Snapshot {
   const ledger = { ...shown.ledger };
   for (const [week, heroes] of Object.entries(patch.ledger ?? {})) ledger[week] = { ...ledger[week], ...heroes };
-  return { ...shown, ...patch, weeks: { ...shown.weeks, ...patch.weeks }, ledger };
+  const weeks = { ...shown.weeks, ...patch.weeks };
+  const cutoff = patch.now - RECORD_TTL;
+  for (const [id, item] of Object.entries(weeks)) if (item.fetchedAt <= cutoff) delete weeks[id];
+  const result = { ...shown, ...patch, weeks, ledger };
+  if (result.eventsAt !== null && result.eventsAt <= cutoff) return { ...result, events: [], eventsAt: null };
+  return result;
 }

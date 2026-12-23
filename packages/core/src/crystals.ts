@@ -133,7 +133,7 @@ export function revenueTotal(ledger: Ledger, week: string, ids: readonly string[
 }
 
 /** 기록이 있는 주차와 이번 주. 최신순 */
-export function weeksOf(ledger: Ledger, now: number): string[] {
+export function weeksOf(ledger: Ledger, now: number, archive: readonly string[] = []): string[] {
   const current = weekOf(now);
-  return [...new Set([current, ...Object.keys(ledger)])].filter((week) => week <= current).sort().reverse();
+  return [...new Set([current, ...Object.keys(ledger), ...archive])].filter((week) => week <= current).sort().reverse();
 }

@@ -18,6 +18,8 @@ export interface Dashboard {
   /** 이벤트를 조회한 적이 없으면 null */
   eventsAt: number | null;
   ledger: Ledger;
+  /** 첫 응답에서 상세를 생략한 과거 주차 */
+  archive?: string[];
 }
 
 /** 바뀐 부분만 담은 기록. weeks와 ledger는 캐릭터와 주차별로 합치고 나머지는 바꿔 끼운다. */
@@ -127,3 +129,9 @@ export interface ErrorBody {
 /** 모의 서버에서 고를 수 있는 가짜 계정 */
 export const MOCK_ACCOUNTS = ["a", "b"] as const;
 export type MockAccount = (typeof MOCK_ACCOUNTS)[number];
+
+/** 월드 집계는 요청마다 최대 한 페이지를 추가로 확인한다. */
+export interface GuildPopulation {
+  total: number | null;
+  pending: boolean;
+}

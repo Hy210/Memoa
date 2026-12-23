@@ -8,7 +8,7 @@ const DAY = 86_400_000;
 const OPEN_ROWS = 8;
 
 function Title({ notice, children }: { notice: Notice; children: ReactNode }) {
-  return /^https:\/\//.test(notice.url)
+  return notice.url.startsWith("https://")
     ? <a href={notice.url} target="_blank" rel="noreferrer">{children}</a>
     : <>{children}</>;
 }

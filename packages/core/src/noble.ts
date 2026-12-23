@@ -37,19 +37,24 @@ export function rankingPageSize(data: unknown, world: string, date: string, page
   return rows.length;
 }
 
-/** 페이지를 두 배씩 건너뛴 뒤 마지막 페이지를 이진 탐색한다. 공동 순위와 무관하게 행 수로 집계한다. */
-export async function countRankedGuilds(sizeOf: (page: number) => Promise<number>): Promise<number | null> {
+/** 전날 마지막 페이지는 탐색 시작점으로만 쓴다. 오늘의 행 수로만 전체 길드 수를 확정한다. */
+export function rankingStep(sizes: ReadonlyMap<number, number>, hint = 1) {
   let full = 0;
   let empty: number | null = null;
-  for (let attempt = 0; attempt < 14; attempt++) {
-    const page: number = empty === null ? Math.max(1, full * 2) : Math.floor((full + empty) / 2);
-    const count = await sizeOf(page);
-    if (count === PAGE_SIZE) full = page;
-    else if (count === 0) empty = page;
-    else return (page - 1) * PAGE_SIZE + count;
-    if (empty === full + 1) return full ? full * PAGE_SIZE : null;
+  for (const [page, count] of sizes) {
+    if (count === PAGE_SIZE) full = Math.max(full, page);
+    else if (count === 0) empty = Math.min(empty ?? page, page);
+    else return { total: (page - 1) * PAGE_SIZE + count, page: null };
   }
-  return null;
+  if (empty === full + 1 && full) return { total: full * PAGE_SIZE, page: null };
+  if (sizes.size >= 14 || (empty !== null && empty <= full + 1)) return { total: null, page: null };
+  const page = sizes.size === 0 ? hint : empty === null ? full * 2 : Math.floor((full + empty) / 2);
+  return { total: null, page };
+}
+
+export function rankingHint(sizes: ReadonlyMap<number, number>) {
+  const { total } = rankingStep(sizes);
+  return total ? Math.ceil(total / PAGE_SIZE) : 1;
 }
 
 export function flagReminder(now: number, date: string, flag: number | null) {

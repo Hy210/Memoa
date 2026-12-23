@@ -1,19 +1,18 @@
-import type { GuildRanking } from "@memoa/core";
+import type { GuildService } from "../provider";
 import { read, request } from "./request";
 
-export const loadGuild = (id: string) => read<GuildRanking | null>("POST", "/guild", { id });
 const path = "/guild/alert";
 
-export const canPush = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const canPush = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
-export async function alertHero() {
+async function alertHero() {
   const registration = await navigator.serviceWorker.getRegistration("/");
   const sub = await registration?.pushManager.getSubscription();
   if (!sub) return null;
   return (await read<{ id: string | null }>("POST", path, { action: "status", endpoint: sub.endpoint })).id;
 }
 
-export async function changeAlert(id: string | null) {
+async function changeAlert(id: string | null) {
   if (id && await Notification.requestPermission() !== "granted") throw new Error("permission");
   await navigator.serviceWorker.register("/guild-sw.js");
   const registration = await navigator.serviceWorker.ready;
@@ -33,3 +32,9 @@ export async function changeAlert(id: string | null) {
   }
   await request("POST", path, { action: "on", id, endpoint: sub.endpoint });
 }
+
+export const guildService: GuildService = {
+  canPush, alertHero, changeAlert,
+  load: id => read("POST", "/guild", { id }),
+  population: (id,date) => read("POST", "/guild/population", { id,date }),
+};

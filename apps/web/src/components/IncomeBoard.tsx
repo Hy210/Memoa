@@ -34,6 +34,8 @@ function Line({ line, onParty }: { line: SaleLine; onParty(size: number): void }
 interface Props {
   heroes: Hero[];
   ledger: Ledger;
+  archive?: string[];
+  loadWeek(week: string): Promise<boolean>;
   now: number;
   /** 처음에 펼쳐 둘 캐릭터 */
   selected: string | undefined;
@@ -41,20 +43,31 @@ interface Props {
   onParty(week: string, id: string, name: string, size: number): void;
 }
 
-export function IncomeBoard({ heroes, ledger, now, selected, onOpen, onParty }: Props) {
+export function IncomeBoard({ heroes, ledger, archive, loadWeek, now, selected, onOpen, onParty }: Props) {
   // null이면 이번 주를 따라가므로 목요일 0시에 새 주로 넘어간다
   const [picked, setPicked] = useState<string | null>(null);
   const current = weekOf(now);
   const week = picked ?? current;
+  const [loading, setLoading] = useState(false);
+  async function choose(next: string) {
+    if (!ledger[next] && archive?.includes(next)) {
+      setLoading(true);
+      const loaded = await loadWeek(next);
+      setLoading(false);
+      if (!loaded) return;
+    }
+    setPicked(next === current ? null : next);
+  }
   const total = revenueTotal(ledger, week, heroes.map((hero) => hero.id));
   const notes = revenueNotes(total);
   return (
     <main className="board">
       <div className="board-head">
         <h2>결정 수익</h2>
-        <select className="week" aria-label="주차" value={week} onChange={(e) => setPicked(e.target.value === current ? null : e.target.value)}>
-          {weeksOf(ledger, now).map((key) => <option key={key} value={key}>{formatWeek(key)}{key === current && " (이번 주)"}</option>)}
+        <select className="week" aria-label="주차" value={week} disabled={loading} onChange={(e) => void choose(e.target.value)}>
+          {weeksOf(ledger, now, archive).map((key) => <option key={key} value={key}>{formatWeek(key)}{key === current && " (이번 주)"}</option>)}
         </select>
+        {loading && <small role="status">주차 기록을 불러오는 중…</small>}
       </div>
       <section className="income-total" aria-label="예상 수익 합계">
         <Sprite src={art("meso")} />

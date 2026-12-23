@@ -1,12 +1,20 @@
 import {
-  boardTotals, GUILD_CONTENTS, guildOf, guildTotals, weekState,
-  type GuildCount, type GuildKey, type Hero, type Weekly,
+  boardTotals,
+  GUILD_CONTENTS,
+  guildOf,
+  guildTotals,
+  weekState,
+  type GuildCount,
+  type GuildKey,
+  type Hero,
+  type Weekly,
 } from "@memoa/core";
+import type { GuildService } from "../../provider";
 import { useState } from "react";
 import { GuildSummary } from "./GuildSummary";
-import { GuildPicture } from "./GuildCards";
-import { art } from "../artwork";
-import { Face, Sprite, Toggle } from "./marks";
+import { GuildPicture } from "../../components/GuildCards";
+import { art } from "../../artwork";
+import { Face, Sprite, Toggle } from "../../components/marks";
 
 const CARDS: Record<GuildKey, { done: string; rest(count: GuildCount): string }> = {
   flag: { done: "완주", rest: (c) => rest(["미완주", c.pending], ["확인 필요", c.unknown]) },
@@ -15,7 +23,10 @@ const CARDS: Record<GuildKey, { done: string; rest(count: GuildCount): string }>
 };
 
 const rest = (...parts: [string, number][]) =>
-  parts.filter(([, count]) => count > 0).map(([label, count]) => `${label} ${count}명`).join(" · ");
+  parts
+    .filter(([, count]) => count > 0)
+    .map(([label, count]) => `${label} ${count}명`)
+    .join(" · ");
 
 interface RowProps {
   hero: Hero;
@@ -29,12 +40,19 @@ function Row({ hero, weekly, now, onOpen }: RowProps) {
   const stale = weekState(weekly, now) === "stale";
   return (
     <li>
-      <button type="button" className={stale ? "old" : undefined} onClick={() => onOpen(hero.id)} title={`${hero.name} 현황 보기`}>
+      <button
+        type="button"
+        className={stale ? "old" : undefined}
+        onClick={() => onOpen(hero.id)}
+        title={`${hero.name} 현황 보기`}
+      >
         <span className="owner">
           <Face job={hero.job} />
           <span className="who">
             <strong>{hero.name}</strong>
-            <small>{stale && <em>지난 주 기록 · </em>}Lv.{hero.level} {hero.job}</small>
+            <small>
+              {stale && <em>지난 주 기록 · </em>}Lv.{hero.level} {hero.job}
+            </small>
           </span>
         </span>
         {!weekly || weekly.guild.length === 0 ? (
@@ -58,7 +76,8 @@ function Row({ hero, weekly, now, onOpen }: RowProps) {
 
 interface Props {
   selected: string | undefined;
-  live: boolean;
+  service: GuildService | undefined;
+  onExpired(): void;
   connected: boolean;
   heroes: Hero[];
   weeks: Record<string, Weekly>;
@@ -66,7 +85,7 @@ interface Props {
   onOpen(id: string): void;
 }
 
-export function GuildBoard({ selected, live, connected, heroes, weeks, now, onOpen }: Props) {
+export default function GuildBoard({ selected, service, onExpired, connected, heroes, weeks, now, onOpen }: Props) {
   const [mine, setMine] = useState(() => localStorage.getItem("memoa.guildView") !== "guild");
   const [visited, setVisited] = useState(!mine);
   function switchView(personal: boolean) {
@@ -82,7 +101,7 @@ export function GuildBoard({ selected, live, connected, heroes, weeks, now, onOp
   const shown = flagOnly
     ? heroes.filter(({ id }) => {
         const weekly = weeks[id];
-        return weekState(weekly, now) === "stale" || !weekly || guildOf(weekly).flag?.done === false || guildOf(weekly).flag?.done === null;
+        return !weekly || weekState(weekly, now) === "stale" || guildOf(weekly).flag?.done !== true;
       })
     : heroes;
   return (
@@ -92,41 +111,58 @@ export function GuildBoard({ selected, live, connected, heroes, weeks, now, onOp
           <Sprite src={art(mine ? "Guild/character-active" : "Guild/character-inactive")} />내 캐릭터
         </button>
         <button aria-pressed={!mine} onClick={() => switchView(false)}>
-          <Sprite src={art(mine ? "Guild/guild-inactive" : "Guild/guild-active")} />길드 현황
+          <Sprite src={art(mine ? "Guild/guild-inactive" : "Guild/guild-active")} />
+          길드 현황
         </button>
       </div>
       <div hidden={mine}>
-        {visited && <GuildSummary heroes={heroes} selected={selected} live={live} connected={connected} now={now} />}
+        {visited && (
+          <GuildSummary
+            heroes={heroes}
+            selected={selected}
+            visible={!mine}
+            service={service}
+            onExpired={onExpired}
+            connected={connected}
+            now={now}
+          />
+        )}
       </div>
       <div hidden={!mine}>
-      <div className="board-head">
-        <h2>캐릭터별 길드 활동</h2>
-        <p>목요일 0시 기준{outdated > 0 && <small> · 이번 주 기록 없음 {outdated}명</small>}</p>
-        <Toggle label="플래그 남은 캐릭터만" on={flagOnly} onChange={setFlagOnly} />
-      </div>
-      <ul className="guild-cards">
-        {GUILD_CONTENTS.map(({ key, label }) => {
-          const card = CARDS[key];
-          return (
-            <li key={key}>
-              <GuildPicture content={key} />
-              <div>
-                <h3>{label}</h3>
-                <p>{card.done} <b>{totals[key].done}</b>명</p>
-                <small>{card.rest(totals[key])}</small>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      <div className="guild-head" aria-hidden="true">
-        <span>캐릭터</span>
-        {GUILD_CONTENTS.map(({ key, label }) => <span key={key}>{label}</span>)}
-      </div>
-      <ul className="guild-rows">
-        {shown.map((hero) => <Row key={hero.id} hero={hero} weekly={weeks[hero.id]} now={now} onOpen={onOpen} />)}
-      </ul>
-      {shown.length === 0 && <p className="empty">플래그 레이스가 남은 캐릭터가 없습니다.</p>}
+        <div className="board-head">
+          <h2>캐릭터별 길드 활동</h2>
+          <p>목요일 0시 기준{outdated > 0 && <small> · 이번 주 기록 없음 {outdated}명</small>}</p>
+          <Toggle label="플래그 남은 캐릭터만" on={flagOnly} onChange={setFlagOnly} />
+        </div>
+        <ul className="guild-cards">
+          {GUILD_CONTENTS.map(({ key, label }) => {
+            const card = CARDS[key];
+            return (
+              <li key={key}>
+                <GuildPicture content={key} />
+                <div>
+                  <h3>{label}</h3>
+                  <p>
+                    {card.done} <b>{totals[key].done}</b>명
+                  </p>
+                  <small>{card.rest(totals[key])}</small>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="guild-head" aria-hidden="true">
+          <span>캐릭터</span>
+          {GUILD_CONTENTS.map(({ key, label }) => (
+            <span key={key}>{label}</span>
+          ))}
+        </div>
+        <ul className="guild-rows">
+          {shown.map((hero) => (
+            <Row key={hero.id} hero={hero} weekly={weeks[hero.id]} now={now} onOpen={onOpen} />
+          ))}
+        </ul>
+        {shown.length === 0 && <p className="empty">플래그 레이스가 남은 캐릭터가 없습니다.</p>}
       </div>
     </main>
   );

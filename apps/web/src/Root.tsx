@@ -18,9 +18,10 @@ export function Root({ provider }: { provider: Provider }) {
       setState({ view: isSignedOut(error) ? "entry" : "error" });
     }
   }, [provider]);
+  const signOut = useCallback(() => setState({ view: "entry" }), []);
   useEffect(() => void load(), [load]);
 
-  if (state.view === "ready") return <App provider={provider} initial={state.snapshot} notice={state.notice} onSignedOut={() => setState({ view: "entry" })} />;
+  if (state.view === "ready") return <App provider={provider} initial={state.snapshot} notice={state.notice} onSignedOut={signOut} />;
   if (state.view === "entry") return <Suspense><Entry onEnter={load} /></Suspense>;
   if (state.view === "loading") return <p className="empty" role="status">불러오는 중</p>;
   return (

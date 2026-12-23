@@ -34,6 +34,10 @@ Node.js 22.18 이상의 22 버전 또는 24 이상이 필요하다. 22.20.0과 n
 | `npm ci` | 잠금 파일대로 설치 |
 | `npm run dev` | http://localhost:5173 에서 예시 화면 실행 |
 | `npm run dev:server` | http://localhost:8787 에서 화면과 API, 로컬 DB를 함께 실행. 화면을 고치면 다시 실행한다 |
+| `npm run dev:live` | `npm run dev:server`를 켠 뒤 별도 터미널에서 실행한다. http://localhost:5174 에서 로컬 API를 쓰며 프론트 변경을 즉시 반영한다 |
+| `npm run check` | 타입, Oxlint, Prettier, Vitest, 예시 및 서버 빌드, Playwright 화면 검사를 순서대로 실행한다. 처음에는 `npx playwright install chromium --only-shell`을 실행한다 |
+| `npm run test:ui` | 운영 빌드를 로컬 4189 포트에서 열어 합성 응답으로 390·768·1280px를 검사한다 |
+| `npm run measure` | 20캐릭터·52주 합성 데이터로 최초 대시보드와 과거 주차 응답 크기 비교 |
 | `npm run deploy` | 검사한 뒤 Cloudflare에 올린다. 처음이면 DB와 암호화 비밀도 만든다. 먼저 `npx wrangler login`이 필요하다 |
 | `npm run invite` | 배포한 주소에 처음 들어갈 링크를 만들거나 비상용으로 쓴다. 배포 주소는 뒤에 `-- https://…`로 붙인다. 로컬에서는 평소에 필요 없다 |
 | `npm test` | 계산 규칙, C# 결과 비교, 서버 테스트 |
@@ -50,9 +54,13 @@ Node.js 22.18 이상의 22 버전 또는 24 이상이 필요하다. 22.20.0과 n
 | `packages/demo` | 합성 예시 응답. 예시 모드, 가짜 넥슨, 테스트, C# 비교 도구가 함께 쓴다 |
 | `packages/contracts` | 화면과 서버가 주고받는 요청·응답 타입 |
 | `apps/api` | Hono Worker와 D1 마이그레이션. 넥슨 호출 예약과 한도, 저장, 사용자 격리를 맡는다. `src/routes/auth.ts`는 로그인 전, `src/routes/records.ts`는 로그인 뒤의 경로다. `src/mock.ts`가 가짜 넥슨이다 |
-| `apps/web` | React 화면. `src/provider.ts`가 데이터 출처의 경계이고 `src/demo`는 예시 모드, `src/server`는 메모아 서버를 쓴다. 기록을 바꾸는 동작은 모두 `src/useDashboard.ts`에 있다. 스타일은 `src/styles`에 화면별로 나눴다. `src/artwork.ts`가 직업·보스·이벤트와 게임 이미지를 연결한다 |
+| `apps/web` | React 화면. `src/provider.ts`가 데이터 출처의 경계이고 `src/demo`는 예시 모드, `src/server`는 메모아 서버를 쓴다. 공통 조회·저장은 `src/useDashboard.ts`, 길드 화면·조회·알림은 `src/features/guild`에서 관리한다. 스타일은 `src/styles`에 화면별로 나눴다. `src/artwork.ts`가 직업·보스·이벤트와 게임 이미지를 연결한다 |
 | `tools/sprites` | `upscale.py`는 DuskMaple의 작은 도트 PNG를 4배 확대하고, `illustrations.py`는 일러스트와 배경을 WebP로 줄이고 캐릭터 목록에 쓸 직업별 얼굴을 자른다. Python과 Pillow가 필요하다 |
 | `tools/golden` | 같은 응답을 DuskMaple C# 코드로 해석해 `packages/core/test/fixtures/golden.json`을 만든다. 예시 응답을 바꾸면 루트에서 `dotnet run --project tools/golden`을 다시 실행한다. .NET 10 SDK와 옆 폴더의 DuskMaple이 필요하다 |
+
+## 변경 검증
+
+`main`에 푸시하거나 PR을 열면 GitHub Actions가 `npm run check`를 실행한다. 자동 배포는 하지 않는다. Oxlint는 앱 및 코어 코드와 테스트를 검사한다. Prettier 검사는 길드 기능과 브라우저 테스트부터 적용한다. 화면 사진이나 실계정 응답을 테스트에 넣지 않는다.
 
 ## 다음 세션에서 시작하기
 

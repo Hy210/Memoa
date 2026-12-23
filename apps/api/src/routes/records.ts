@@ -2,11 +2,11 @@ import type { ConnectResult, Device, DeviceCode, RefreshResult, RefreshTarget } 
 import type { Context } from "hono";
 import { getCookie } from "hono/cookie";
 import { connect, disconnect, keyOf } from "../connection";
-import { readDashboard, saveParty, saveTracked } from "../dashboard";
+import { readDashboard, readRevenueWeek, saveParty, saveTracked } from "../dashboard";
 import { deviceCode, listDevices, removeDevice } from "../devices";
 import type { Runtime } from "../env";
 import { body, fail, type App, type Env } from "../http";
-import { guildRoutes } from "../push";
+import { guildRoutes } from "./guild";
 import { planAll, refresh } from "../refresh";
 import { closeOthers, COOKIE, sessionOf } from "../session";
 
@@ -84,6 +84,12 @@ export function recordRoutes(app: App, runtime: Runtime) {
     if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string")) return fail(c, "bad_request");
     const patch = await saveTracked(c.env.DB, c.var.connection.id, ids, runtime.now());
     return patch ? c.json(patch) : fail(c, "not_found");
+  });
+
+  app.get("/revenue/:week", async c => {
+    const week = c.req.param("week");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(week)) return fail(c, "bad_request");
+    return c.json(await readRevenueWeek(c.env.DB, c.var.connection.id, week, runtime.now()));
   });
 
   app.patch("/revenue/party", async (c) => {

@@ -1,9 +1,9 @@
 import type { Dashboard, DashboardPatch, PartyChange, RefreshTarget } from "@memoa/contracts";
-import { maxParty, type CharacterWeek, type Hero, type Ledger, type Notice, type Sale, type Weekly } from "@memoa/core";
+import { maxParty, RECORD_TTL, type CharacterWeek, type Hero, type Ledger, type Notice, type Sale, type Weekly } from "@memoa/core";
 import type { Session } from "./env";
 
-/** 넥슨에서 받은 기록은 30일 안에 갱신하거나 지워야 한다 */
-export const KEEP = 30 * 86_400_000;
+const RECENT = 4;
+const recentWeeks = `SELECT DISTINCT week FROM income WHERE connection_id = ?1 ORDER BY week DESC LIMIT ${RECENT}`;
 
 type HeroRow = Hero & { tracked: number };
 interface CacheRow { resource: string; data: string; fetched_at: number }
@@ -15,7 +15,7 @@ const heroesOf = (db: D1Database, connection: string) =>
 
 function roster(rows: readonly HeroRow[]): Pick<Dashboard, "heroes" | "tracked"> {
   return {
-    heroes: rows.map(({ tracked: _, ...hero }) => hero),
+    heroes: rows.map(({ id, name, world, job, level }) => ({ id, name, world, job, level })),
     tracked: rows.filter((row) => row.tracked).map((row) => row.id),
   };
 }
@@ -36,11 +36,12 @@ export async function readDashboard(db: D1Database, { connection, device, mock }
     now, source: null, connected: false, deviceRegistered: mock || device !== null, heroes: [], tracked: [], weeks: {}, events: [], eventsAt: null, ledger: {},
   };
   if (!connection) return result;
-  const [heroes, cache, income, party] = await db.batch<unknown>([
+  const [heroes, cache, income, party, archive] = await db.batch<unknown>([
     heroesOf(db, connection.id),
-    db.prepare("SELECT resource, data, fetched_at FROM cache WHERE connection_id = ?1 AND (resource = 'events' OR resource LIKE 'hero:%') AND data IS NOT NULL AND fetched_at > ?2").bind(connection.id, now - KEEP),
-    db.prepare("SELECT week, hero_id, fetched_at, sales FROM income WHERE connection_id = ?1").bind(connection.id),
-    db.prepare("SELECT week, hero_id, boss, size FROM party WHERE connection_id = ?1").bind(connection.id),
+    db.prepare("SELECT resource, data, fetched_at FROM cache WHERE connection_id = ?1 AND (resource = 'events' OR resource LIKE 'hero:%') AND data IS NOT NULL AND fetched_at > ?2").bind(connection.id, now - RECORD_TTL),
+    db.prepare(`SELECT week, hero_id, fetched_at, sales FROM income WHERE connection_id = ?1 AND week IN (${recentWeeks})`).bind(connection.id),
+    db.prepare(`SELECT week, hero_id, boss, size FROM party WHERE connection_id = ?1 AND week IN (${recentWeeks})`).bind(connection.id),
+    db.prepare(`SELECT DISTINCT week FROM income WHERE connection_id = ?1 ORDER BY week DESC LIMIT -1 OFFSET ${RECENT}`).bind(connection.id),
   ]);
   for (const { resource, data, fetched_at } of cache!.results as CacheRow[]) {
     if (resource === "events") {
@@ -50,11 +51,20 @@ export async function readDashboard(db: D1Database, { connection, device, mock }
   }
   return {
     ...result,
+    archive: (archive!.results as { week: string }[]).map(row => row.week),
     ...roster(heroes!.results as HeroRow[]),
     source: connection.mock ? "mock" : "nexon",
     connected: connection.mock !== null || connection.credential !== null,
     ledger: ledgerOf(income!.results as IncomeRow[], party!.results as PartyRow[]),
   };
+}
+
+export async function readRevenueWeek(db: D1Database, connection: string, week: string, now: number): Promise<DashboardPatch> {
+  const [income, party] = await db.batch<unknown>([
+    db.prepare("SELECT week, hero_id, fetched_at, sales FROM income WHERE connection_id = ?1 AND week = ?2").bind(connection, week),
+    db.prepare("SELECT week, hero_id, boss, size FROM party WHERE connection_id = ?1 AND week = ?2").bind(connection, week),
+  ]);
+  return { now, ledger: ledgerOf(income!.results as IncomeRow[], party!.results as PartyRow[]) };
 }
 
 const ledgerEntry = (db: D1Database, connection: string, week: string, hero: string) => [
@@ -73,7 +83,8 @@ export function targetStatements(db: D1Database, connection: string, target: Ref
 /** targetStatements의 결과를 화면이 합칠 수 있는 모양으로 바꾼다. */
 export function targetPatch(target: RefreshTarget, results: readonly D1Result<unknown>[], now: number): DashboardPatch {
   if (target.kind === "roster") return { now, ...roster(results[0]!.results as HeroRow[]) };
-  const [row] = results[0]!.results as CacheRow[];
+  const [cached] = results[0]!.results as CacheRow[];
+  const row = cached && cached.fetched_at > now - RECORD_TTL ? cached : undefined;
   if (target.kind === "events") return row ? { now, events: JSON.parse(row.data) as Notice[], eventsAt: row.fetched_at } : { now };
   return {
     now,

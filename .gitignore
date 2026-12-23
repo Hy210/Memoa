@@ -28,3 +28,6 @@ revenue.json
 .idea/
 .DS_Store
 .claude/settings.local.json
+
+/test-results/
+/playwright-report/

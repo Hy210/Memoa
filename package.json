@@ -15,15 +15,25 @@
     "preview": "npm run preview -w @memoa/web",
     "test": "vitest run",
     "typecheck": "tsc -p packages/core && tsc -p packages/contracts && tsc -p apps/api && tsc -p apps/web",
+    "dev:live": "npm run dev -w @memoa/web -- --mode server",
+    "measure": "vitest run apps/api/test/performance.test.ts --reporter=verbose",
     "dev:server": "npm run build:server -w @memoa/web && npm run dev -w @memoa/api",
     "invite": "npm run invite -w @memoa/api --silent --",
-    "deploy": "npm run typecheck && npm test && npm run build:server -w @memoa/web && npm run deploy -w @memoa/api"
+    "deploy": "npm run typecheck && npm test && npm run build:server -w @memoa/web && npm run deploy -w @memoa/api",
+    "build:server": "npm run build:server -w @memoa/web",
+    "lint": "oxlint apps/web/src apps/web/test apps/api/src apps/api/test packages/core/src packages/core/test packages/contracts/src tests/browser --deny-warnings",
+    "format:check": "prettier --check \"apps/web/src/features/**/*.ts*\" \"apps/api/src/{guild,routes/guild}.ts\" \"tests/browser/*.mjs\" playwright.config.mjs",
+    "test:ui": "npm run build:server && playwright test",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm test && npm run build && npm run test:ui"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "oxlint": "^1.99.0",
+    "prettier": "^3.10.3",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"

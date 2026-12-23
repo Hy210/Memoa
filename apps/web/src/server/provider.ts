@@ -1,3 +1,4 @@
+import { guildService } from "./guild";
 import type { ConnectResult, RefreshPlan, RefreshResult } from "@memoa/contracts";
 import type { Patch, Provider, Snapshot } from "../provider";
 import { read, request } from "./request";
@@ -15,6 +16,8 @@ export function serverProvider(): Provider {
     saveTracked: async (ids) => sync(await read<Patch>("PUT", "/tracked", { ids })),
     saveParty: async (week, heroId, name, size) => sync(await read<Patch>("PATCH", "/revenue/party", { week, heroId, name, size })),
     live: {
+      guild: guildService,
+      loadWeek: async week => sync(await read<Patch>("GET", "/revenue/" + encodeURIComponent(week))),
       plan: () => read<RefreshPlan>("POST", "/refresh/plan"),
       refresh: async (target) => {
         const result = await read<RefreshResult>("POST", "/refresh", target);
