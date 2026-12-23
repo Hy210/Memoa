@@ -73,7 +73,7 @@ test("이전 수익은 처음 선택할 때만 요청", async ({ page }) => {
   await expect(week).toBeVisible();
   expect(reads).toBe(0);
   await week.selectOption("2026-11-12");
-  await expect(page.locator(".income-total")).toContainText("기록 있는 1명");
+  await expect(page.locator(".income-total")).toContainText("0 메소");
   await week.selectOption("2026-12-17");
   await week.selectOption("2026-11-12");
   expect(reads).toBe(1);

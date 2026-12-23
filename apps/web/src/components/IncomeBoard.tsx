@@ -4,17 +4,16 @@ import {
 } from "@memoa/core";
 import { useState } from "react";
 import { art, bossIcon, difficultyArt } from "../artwork";
-import { meso, revenueNotes } from "../money";
+import { meso } from "../money";
 import { Face, Sprite } from "./marks";
 
 /** 메이플ID나 월드가 나뉠 때만 이름을 붙인다. */
-function quotaText(quota: SaleQuota, all: readonly SaleQuota[]): string {
+function quotaName(quota: SaleQuota, all: readonly SaleQuota[]): string {
   const accounts = [...new Set(all.map((item) => item.account))].sort((a, b) => a - b);
-  const name = [
-    accounts.length > 1 && `메이플ID ${accounts.indexOf(quota.account) + 1}`,
-    all.some((item) => item.group !== "일반") && `${quota.group} 월드`,
-  ].filter(Boolean).join(" ");
-  return `${name && `${name} `}${quota.count}/${SALE_LIMIT}개`;
+  return [
+    accounts.length > 1 && `ID ${accounts.indexOf(quota.account) + 1}`,
+    all.some((item) => item.group !== "일반") && quota.group,
+  ].filter(Boolean).join(" ") || "결정";
 }
 
 function Line({ line, onParty }: { line: SaleLine; onParty(size: number): void }) {
@@ -69,7 +68,12 @@ export function IncomeBoard({ heroes, ledger, archive, loadWeek, now, selected, 
     setPicked(next === current ? null : next);
   }
   const { heroes: settled, total, quotas } = settle(ledger, week, heroes);
-  const notes = revenueNotes(total);
+  const missing = heroes.length - total.recorded;
+  // 합계를 그대로 믿으면 안 될 때만 알린다
+  const notes = [
+    total.recorded > 0 && missing > 0 && `${missing}명 기록 없음`,
+    total.unknown > 0 && `가격 미확인 ${total.unknown}마리 제외`,
+  ].filter(Boolean).join(" · ");
   return (
     <main className="board">
       <div className="board-head">
@@ -82,16 +86,21 @@ export function IncomeBoard({ heroes, ledger, archive, loadWeek, now, selected, 
       <section className="income-total" aria-label="예상 수익 합계">
         <Sprite src={art("meso")} />
         <div>
-          <p>예상 수익 합계 <small>내 캐릭터 {heroes.length}명 중 기록 있는 {total.recorded}명</small></p>
+          <p>예상 수익 합계</p>
           <output>{total.recorded > 0 ? meso(total.total) : "기록 없음"}</output>
-          {quotas.length > 0 && <small className="quota">판매 한도 {quotas.map((quota) => quotaText(quota, quotas)).join(" · ")}</small>}
           {notes && <small className="unknown">{notes}</small>}
         </div>
+        {quotas.length > 0 && (
+          <dl className="quotas" aria-label="결정 판매 한도">
+            {quotas.map((quota) => (
+              <div key={`${quota.account}:${quota.group}`} className={quota.count > SALE_LIMIT ? "full" : undefined}>
+                <dt>{quotaName(quota, quotas)}</dt>
+                <dd><b>{quota.count}</b> / {SALE_LIMIT}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
       </section>
-      <p className="note">
-        완료한 주간 보스로 추정한 금액이며 실제 판매 여부는 반영하지 않습니다. 내 캐릭터의 주간 보스 결정만 세고, 한도를 넘으면 비싼 결정부터 계산합니다.{" "}
-        {week === current ? `${priceDate} 가격표 기준입니다.` : "그 주에 기록한 가격을 그대로 씁니다."}
-      </p>
       <div className="incomes">
         {heroes.map((hero) => {
           const { revenue = null, lines = [] } = settled[hero.id] ?? {};
@@ -117,6 +126,11 @@ export function IncomeBoard({ heroes, ledger, archive, loadWeek, now, selected, 
           );
         })}
       </div>
+      <details className="basis">
+        <summary>계산 기준</summary>
+        <p>완료한 주간 보스로 추정하며 실제 판매 여부는 알 수 없습니다. 결정이 메이플ID당 {SALE_LIMIT}개를 넘으면 비싼 것부터 더합니다.</p>
+        <p>{week === current ? `${priceDate} 가격표를 씁니다.` : "그 주에 기록한 가격을 씁니다."}</p>
+      </details>
     </main>
   );
 }

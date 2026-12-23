@@ -41,8 +41,12 @@
   .guild-rows .avatar { inset: 0 auto auto 0; height: 56px; }
   .board-head .week { flex: 1; min-width: 0; }
   .income-total { padding: 14px; }
-  .income-total output { font-size: 1.375rem; }
-  .income-total p small { display: block; margin: 0; }
+  .income-total output { font-size: 1.25rem; }
+  .income-total { flex-wrap: wrap; gap: 6px 10px; }
+  .income-total p { font-size: .8125rem; }
+  .quotas { font-size: .75rem; }
+  .quotas div { gap: 6px; }
+  .quotas b { font-size: .9375rem; }
   .incomes details { padding: 0 12px; }
   .sales li { grid-template-columns: 32px minmax(0, 1fr) 68px 112px; gap: 8px; padding-right: 10px; }
   .sale-name { flex-direction: column; align-items: flex-start; gap: 0; font-size: .875rem; }
