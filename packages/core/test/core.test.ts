@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   accountEpic, activeEvents, boardTotals, countdown, eventTitle, formatDay, formatWeek, groupEvents, guildOf, guildTotals, InvalidResponseError, isSunday, maxParty, parseEvents, parseHeroes,
-  parseSchedule, pendingOf, priceOf, progressOf, recordSales, revenueOf, revenueTotal, salesOf, setParty, weekOf, weeksOf, weekState, withCommas,
+  parseSchedule, pendingOf, priceOf, progressOf, recordSales, revenueOf, SALE_LIMIT, salesOf, settle, setParty, weekOf, weeksOf, weekState, withCommas,
   type Done, type TaskItem, type Weekly,
 } from "../src/index";
 import fixtures from "./fixtures/schedules.json";
@@ -119,6 +119,7 @@ describe("주차 전환", () => {
 });
 
 describe("결정 수익", () => {
+  const hero = (id: string, world: string, account = 0) => ({ id, name: id, world, job: "팬텀", level: 260, account });
   const WEEK = weekOf(RESET);
   const clear = (...names: string[]) => names.map((n) => task(n, true));
   const save = (names: string[], time = RESET, ledger = {}, price = priceOf) =>
@@ -136,8 +137,44 @@ describe("결정 수익", () => {
   });
   test("32비트를 넘는 가격, 미확인과 0원, 참고가를 구분한다", () => {
     const ledger = save(["익스트림 발드릭스", "노멀 모르는보스", "노멀 시즌 보스 힐데"]);
-    expect(revenueOf(ledger, WEEK, "a")).toEqual({ total: 9_600_000_000, unknown: 1, reference: 1 });
+    expect(revenueOf(ledger, WEEK, "a")).toEqual({ total: 9_600_000_000, unknown: 1, reference: 1, over: 0 });
     expect([priceOf("노멀 모르는보스"), priceOf("노멀 시즌 보스 힐데")]).toEqual([null, 0]);
+  });
+  test("새 주는 가장 최근 기록의 인원을 이어받고 과거 주차는 그대로다", () => {
+    const week = 7 * 86_400_000;
+    const first = setParty(save(["하드 스우"]), WEEK, "a", "하드 스우", 2);
+    // 한 주를 쉬고, 그 주에 보스를 잡지 않았어도 이어진다
+    const second = save([], RESET + 2 * week, first);
+    let third = save(["하드 스우"], RESET + 3 * week, second);
+    const last = weekOf(RESET + 3 * week);
+    expect(salesOf(third, last, "a")[0]?.party).toBe(2);
+    third = save(["하드 스우"], RESET + 3 * week + 1, setParty(third, last, "a", "하드 스우", 1));
+    expect(salesOf(third, last, "a")[0]?.party).toBe(1);
+    expect(third[WEEK]).toBe(first[WEEK]);
+    const other = recordSales(first, "b", { fetchedAt: RESET + week, bosses: clear("하드 스우") }, RESET + week);
+    expect(salesOf(other, weekOf(RESET + week), "b")[0]?.party).toBe(1);
+  });
+  test("판매 한도를 넘으면 분배 후 금액이 큰 결정부터 세고 메이플ID와 챌린저스는 따로 센다", () => {
+    const sale = (name: string, price: number | null) => ({ name, price });
+    const entry = (sales: { name: string; price: number | null }[], party = {}) => ({ fetchedAt: RESET, sales, party });
+    const cheap = Array.from({ length: SALE_LIMIT - 1 }, (_, i) => sale(`하드 보스${i}`, 100));
+    const heroes = [hero("a", "루나"), hero("b", "스카니아"), hero("c", "챌린저스2"), hero("d", "루나", 1)];
+    const records = {
+      a: entry(cheap),
+      b: entry([sale("하드 파티", 120), sale("하드 단독", 110), sale("노멀 모름", null), sale("노멀 시즌 보스 힐데", 0)], { "하드 파티": 2 }),
+      c: entry([sale("하드 파티", 10)]),
+      d: entry([sale("하드 파티", 10)]),
+    };
+    const result = settle({ [WEEK]: records }, WEEK, heroes);
+    // 120을 2인이 나눈 60이 가장 싸므로 빠진다
+    expect(result.heroes.b?.lines.map((line) => line.over)).toEqual([true, false, false, false]);
+    expect(result.heroes.b?.revenue).toEqual({ total: 110, unknown: 1, reference: 0, over: 1 });
+    expect(result.total).toEqual({ total: 8900 + 110 + 20, unknown: 1, reference: 0, over: 1, recorded: 4 });
+    expect(result.quotas).toEqual([
+      { account: 0, group: "일반", count: 91 }, { account: 0, group: "챌린저스", count: 1 }, { account: 1, group: "일반", count: 1 },
+    ]);
+    // 메이플ID 단위로 바뀌기 전 주차에는 적용하지 않는다
+    expect(settle({ "2026-11-12": records }, "2026-11-12", heroes)).toMatchObject({ total: { over: 0 }, quotas: [] });
   });
   test("가격이 바뀌어도 과거 주차와 더 최신인 기록은 그대로다", () => {
     const before = save(["하드 스우"]);
@@ -157,7 +194,7 @@ describe("결정 수익", () => {
     expect(salesOf(ledger, WEEK, "a").map((s) => [s.difficulty, s.boss, s.party, s.maxParty, s.reference, s.share])).toEqual([
       ["하드", "스우", 1, 2, false, 48_900_000], ["익스트림", "림보", 3, 3, true, 2_500_000_000], ["노멀", "모르는보스", 1, 6, false, null],
     ]);
-    expect(revenueTotal(ledger, WEEK, ["a", "b", "c"])).toEqual({ total: 2_573_350_000, unknown: 1, reference: 1, recorded: 2 });
+    expect(settle(ledger, WEEK, ["a", "b", "c"].map((id) => hero(id, "루나"))).total).toEqual({ total: 2_573_350_000, unknown: 1, reference: 1, over: 0, recorded: 2 });
     expect(salesOf(ledger, WEEK, "c")).toEqual([]);
   });
   test("주차 목록은 이번 주를 포함해 최신순이고 해를 넘긴 기간도 표시한다", () => {

@@ -1,4 +1,4 @@
-import { accountEpic, formatKst, revenueOf, weekOf, weekState } from "@memoa/core";
+import { accountEpic, formatKst, settle, weekOf, weekState } from "@memoa/core";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { CharacterBanner } from "./components/CharacterBanner";
 import { CharacterManager } from "./components/CharacterManager";
@@ -99,7 +99,7 @@ export function App({ provider, initial, notice, onSignedOut }: Props) {
         <main>
           {hero ? (
             <>
-              <CharacterBanner hero={hero} weekly={weekly} state={weekState(weekly, now)} revenue={revenueOf(ledger, weekOf(now), hero.id)} />
+              <CharacterBanner hero={hero} weekly={weekly} state={weekState(weekly, now)} revenue={settle(ledger, weekOf(now), heroes).heroes[hero.id]?.revenue ?? null} />
               <TaskTabs weekly={weekly} live={live} />
             </>
           ) : (

@@ -73,6 +73,9 @@
 .sales { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr)); gap: 6px; }
 .sales li { display: grid; grid-template-columns: 32px minmax(0, 1fr) 72px 128px; align-items: center; gap: 10px; min-height: 56px; padding: 5px 12px 5px 8px; border-radius: 8px; background: var(--raised); }
 .sale-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sales .over .share { color: var(--sub); text-decoration: line-through; }
+.sales .over .share small { display: inline-block; width: 100%; color: var(--warm); }
+.income-total .quota { display: block; word-break: keep-all; color: var(--soft); }
 .share { text-align: right; font-size: .9375rem; }
 .share small { display: block; color: var(--sub); font-size: .75rem; }
 .incomes .small { margin-top: 10px; min-height: 44px; }

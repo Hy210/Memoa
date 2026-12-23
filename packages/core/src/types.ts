@@ -32,6 +32,8 @@ export interface Hero {
   world: string;
   job: string;
   level: number;
+  /** 넥슨 명단에서 메이플ID의 순서. 같은 값이면 같은 메이플ID다 */
+  account: number;
 }
 
 export interface Notice {

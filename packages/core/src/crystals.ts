@@ -1,6 +1,6 @@
 import catalog from "./data/crystals.json" with { type: "json" };
 import { weekOf } from "./time";
-import type { TaskItem, Weekly } from "./types";
+import type { Hero, TaskItem, Weekly } from "./types";
 
 const prices = new Map<string, number>(Object.entries(catalog.prices));
 
@@ -41,6 +41,12 @@ function put(ledger: Ledger, week: string, id: string, entry: CharacterWeek): Le
   return { ...ledger, [week]: { ...ledger[week], [id]: entry } };
 }
 
+/** 새 주의 기본 인원. 그 캐릭터의 가장 최근 지난 기록에서 이어받고 과거 주차는 바꾸지 않는다. */
+function inheritedParty(ledger: Ledger, week: string, id: string): Record<string, number> {
+  const last = Object.keys(ledger).filter((key) => key < week && ledger[key]?.[id]).sort().at(-1);
+  return { ...(last && ledger[last]?.[id]?.party) };
+}
+
 /** 이번 주 조회 결과로 해당 캐릭터의 기록을 교체한다. 지난 주차와 더 오래된 응답은 반영하지 않는다. */
 export function recordSales(
   ledger: Ledger,
@@ -56,7 +62,7 @@ export function recordSales(
   return put(ledger, week, id, {
     fetchedAt: weekly.fetchedAt,
     sales: [...names].map((name) => ({ name, price: price(name) })),
-    party: prior?.party ?? {},
+    party: prior?.party ?? inheritedParty(ledger, week, id),
   });
 }
 
@@ -74,6 +80,8 @@ export interface Revenue {
   unknown: number;
   /** 합계에 포함된 참고가 보스 수 */
   reference: number;
+  /** 판매 한도를 넘어 합계에서 뺀 보스 수 */
+  over: number;
 }
 
 export interface SaleLine extends Sale {
@@ -84,6 +92,8 @@ export interface SaleLine extends Sale {
   reference: boolean;
   /** 파티 인원으로 나눈 금액. 가격을 모르면 null */
   share: number | null;
+  /** 판매 한도를 넘어 합계에서 뺐는지 */
+  over: boolean;
 }
 
 /** 한 캐릭터가 그 주에 완료한 보스별 내역 */
@@ -99,37 +109,73 @@ export function salesOf(ledger: Ledger, week: string, id: string): SaleLine[] {
       maxParty: maxParty(name),
       reference: isReferencePrice(name),
       share: price === null ? null : Math.floor(price / party),
+      over: false,
     };
   });
 }
 
-/** 기록이 없으면 0이 아니라 null */
-export function revenueOf(ledger: Ledger, week: string, id: string): Revenue | null {
-  if (!ledger[week]?.[id]) return null;
-  const result: Revenue = { total: 0, unknown: 0, reference: 0 };
-  for (const { share, reference } of salesOf(ledger, week, id)) {
-    if (share === null) {
-      result.unknown++;
-      continue;
+function sum(lines: readonly SaleLine[]): Revenue {
+  const result: Revenue = { total: 0, unknown: 0, reference: 0, over: 0 };
+  for (const { share, reference, over } of lines) {
+    if (share === null) result.unknown++;
+    else if (over) result.over++;
+    else {
+      result.total += share;
+      if (reference) result.reference++;
     }
-    result.total += share;
-    if (reference) result.reference++;
   }
   return result;
 }
 
-/** 여러 캐릭터의 합계. recorded는 그 주 기록이 있는 캐릭터 수 */
-export function revenueTotal(ledger: Ledger, week: string, ids: readonly string[]): Revenue & { recorded: number } {
-  const result = { total: 0, unknown: 0, reference: 0, recorded: 0 };
-  for (const id of ids) {
-    const revenue = revenueOf(ledger, week, id);
-    if (!revenue) continue;
-    result.total += revenue.total;
-    result.unknown += revenue.unknown;
-    result.reference += revenue.reference;
-    result.recorded++;
+/** 판매 한도를 적용하기 전 한 캐릭터의 합계. 기록이 없으면 0이 아니라 null */
+export const revenueOf = (ledger: Ledger, week: string, id: string): Revenue | null =>
+  ledger[week]?.[id] ? sum(salesOf(ledger, week, id)) : null;
+
+/** 메이플ID당 일주일에 팔 수 있는 결정 수. 2026-11-19부터 월드 단위에서 바뀌었다. https://maplestory.nexon.com/news/update/816 */
+export const SALE_LIMIT = 90;
+const LIMIT_SINCE = "2026-11-19";
+
+/** 챌린저스와 스페셜 월드는 일반 월드와 따로 센다. */
+const worldGroup = (world: string) => ["챌린저스", "스페셜"].find((name) => world.startsWith(name)) ?? "일반";
+
+export interface SaleQuota {
+  account: number;
+  group: string;
+  /** 판매할 수 있는 결정 수. 한도를 넘을 수 있다 */
+  count: number;
+}
+
+export interface Settlement {
+  /** 기록이 있는 캐릭터만 들어 있다 */
+  heroes: Readonly<Record<string, { lines: SaleLine[]; revenue: Revenue }>>;
+  total: Revenue & { recorded: number };
+  quotas: SaleQuota[];
+}
+
+/** 여러 캐릭터의 한 주 수익. 한도를 넘으면 분배 후 금액이 큰 결정부터 센다. 가격을 모르거나 0원인 결정은 한도에 넣지 않는다. */
+export function settle(ledger: Ledger, week: string, heroes: readonly Hero[]): Settlement {
+  const recorded = heroes.filter((hero) => ledger[week]?.[hero.id]).map((hero) => ({ hero, lines: salesOf(ledger, week, hero.id) }));
+  const pools = new Map<string, SaleQuota & { lines: SaleLine[] }>();
+  if (week >= LIMIT_SINCE) {
+    for (const { hero, lines } of recorded) {
+      const priced = lines.filter((line) => line.share);
+      if (priced.length === 0) continue;
+      const group = worldGroup(hero.world);
+      const key = `${hero.account}:${group}`;
+      const pool = pools.get(key) ?? { account: hero.account, group, count: 0, lines: [] };
+      pool.lines.push(...priced);
+      pools.set(key, pool);
+    }
   }
-  return result;
+  const quotas = [...pools.values()].map(({ account, group, lines }) => {
+    for (const line of lines.toSorted((a, b) => b.share! - a.share!).slice(SALE_LIMIT)) line.over = true;
+    return { account, group, count: lines.length };
+  });
+  return {
+    heroes: Object.fromEntries(recorded.map(({ hero, lines }) => [hero.id, { lines, revenue: sum(lines) }])),
+    total: { ...sum(recorded.flatMap(({ lines }) => lines)), recorded: recorded.length },
+    quotas,
+  };
 }
 
 /** 기록이 있는 주차와 이번 주. 최신순 */

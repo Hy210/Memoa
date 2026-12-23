@@ -136,9 +136,9 @@ export function parseSchedule(node: unknown): Schedule {
 /** identify는 원본 ocid를 외부에 노출하지 않을 내부 ID로 바꾼다. */
 export function parseHeroes(node: unknown, identify: (ocid: string) => string): Hero[] {
   return rows(node, "account_list")
-    .flatMap((account) => rows(account, "character_list"))
-    .filter((row) => text(row, "ocid") !== "")
-    .map((row) => {
+    .flatMap((list, account) => rows(list, "character_list").map((row) => ({ row, account })))
+    .filter(({ row }) => text(row, "ocid") !== "")
+    .map(({ row, account }) => {
       const level = integer(row, "character_level");
       if (level === null) throw new InvalidResponseError("character_level이 없습니다");
       return {
@@ -147,6 +147,7 @@ export function parseHeroes(node: unknown, identify: (ocid: string) => string): 
         world: text(row, "world_name"),
         job: text(row, "character_class"),
         level,
+        account,
       };
     })
     .sort((a, b) => b.level - a.level);

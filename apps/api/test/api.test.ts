@@ -246,6 +246,35 @@ test("추적 선택과 파티 인원은 다른 기기에서도 같고 재조회 
   expect((await send(pc, "PATCH", "/revenue/party", { ...change, name: "하드 없는보스" })).status).toBe(404);
 });
 
+test("새 주의 첫 조회는 지난 파티 인원을 이어받고 이후 수정과 지난 주를 지킨다", async () => {
+  const cookie = await enter();
+  const [id = ""] = await track(cookie, "별빛산책");
+  await refresh(cookie, hero(id));
+  const change = { week: "2026-12-17", heroId: id, name: "하드 스우", size: 2 };
+  await send(cookie, "PATCH", "/revenue/party", change);
+  now += 7 * 24 * 60 * MINUTE;
+  const next = { "하드 스우": 2 };
+  expect((await refresh(cookie, hero(id))).patch.ledger?.["2026-12-24"]?.[id]?.party).toEqual(next);
+  await send(cookie, "PATCH", "/revenue/party", { ...change, week: "2026-12-24", size: 1 });
+  now += 6 * MINUTE;
+  await refresh(cookie, hero(id));
+  const { ledger } = await board(cookie);
+  expect([ledger["2026-12-24"]?.[id]?.party, ledger["2026-12-17"]?.[id]?.party]).toEqual([{ "하드 스우": 1 }, next]);
+});
+
+test("메이플ID는 명단 순서만 저장하고 식별자는 보내지 않는다", async () => {
+  const cookie = await enter();
+  now += 61 * MINUTE;
+  const character = (ocid: string, name: string) => ({ ocid, character_name: name, world_name: "루나", character_class: "팬텀", character_level: 260 });
+  replies["list"] = () => Response.json({ account_list: [
+    { account_id: "secret-1", character_list: [character("demo-1", "가")] },
+    { account_id: "secret-2", character_list: [character("demo-2", "나")] },
+  ] });
+  const { patch } = await refresh(cookie, { kind: "roster" });
+  expect(patch.heroes!.map((h) => [h.name, h.account]).sort()).toEqual([["가", 0], ["나", 1]]);
+  expect(JSON.stringify(patch)).not.toContain("secret");
+});
+
 test("다른 사용자의 캐릭터를 읽거나 바꿀 수 없다", async () => {
   const [a, b] = [await enter("a"), await enter("b")];
   const [id = ""] = await track(a, "별빛산책");

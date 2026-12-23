@@ -11,11 +11,11 @@ interface IncomeRow { week: string; hero_id: string; fetched_at: number; sales: 
 interface PartyRow { week: string; hero_id: string; boss: string; size: number }
 
 const heroesOf = (db: D1Database, connection: string) =>
-  db.prepare("SELECT id, name, world, job, level, tracked FROM heroes WHERE connection_id = ?1 AND listed = 1 ORDER BY level DESC, id").bind(connection);
+  db.prepare("SELECT id, name, world, job, level, account, tracked FROM heroes WHERE connection_id = ?1 AND listed = 1 ORDER BY level DESC, id").bind(connection);
 
 function roster(rows: readonly HeroRow[]): Pick<Dashboard, "heroes" | "tracked"> {
   return {
-    heroes: rows.map(({ id, name, world, job, level }) => ({ id, name, world, job, level })),
+    heroes: rows.map(({ id, name, world, job, level, account }) => ({ id, name, world, job, level, account })),
     tracked: rows.filter((row) => row.tracked).map((row) => row.id),
   };
 }

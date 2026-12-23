@@ -33,12 +33,12 @@ export function rosterStatements(db: D1Database, held: Held, heroes: readonly He
   const list = JSON.stringify(heroes);
   return [
     db.prepare(
-      `INSERT INTO heroes (connection_id, id, ocid, name, world, job, level, listed_at)
-       SELECT ?1, lower(hex(randomblob(16))), value ->> 'id', value ->> 'name', value ->> 'world', value ->> 'job', value ->> 'level', ?5
+      `INSERT INTO heroes (connection_id, id, ocid, name, world, job, level, account, listed_at)
+       SELECT ?1, lower(hex(randomblob(16))), value ->> 'id', value ->> 'name', value ->> 'world', value ->> 'job', value ->> 'level', value ->> 'account', ?5
        FROM json_each(?4) WHERE ${HELD}
        ON CONFLICT (connection_id, ocid) DO UPDATE SET
-         name = excluded.name, world = excluded.world, job = excluded.job, level = excluded.level, listed_at = excluded.listed_at, listed = 1
-       WHERE listed = 0 OR (name, world, job, level) IS NOT (excluded.name, excluded.world, excluded.job, excluded.level)`,
+         name = excluded.name, world = excluded.world, job = excluded.job, level = excluded.level, account = excluded.account, listed_at = excluded.listed_at, listed = 1
+       WHERE listed = 0 OR (name, world, job, level, account) IS NOT (excluded.name, excluded.world, excluded.job, excluded.level, excluded.account)`,
     ).bind(...held, list, at),
     db.prepare(
       `UPDATE heroes SET listed = 0
@@ -52,6 +52,16 @@ function heroStatements(db: D1Database, held: Held, hero: string, weekly: Weekly
   const week = weekOf(weekly.fetchedAt);
   const sales = recordSales({}, hero, weekly, weekly.fetchedAt)[week]?.[hero]?.sales ?? [];
   return [
+    // 새 주의 첫 기록이면 가장 최근 지난 기록의 파티 인원을 복사한다. core의 inheritedParty와 같은 규칙이다
+    db.prepare(
+      `INSERT INTO party (connection_id, week, hero_id, boss, size)
+       SELECT connection_id, ?4, hero_id, boss, size FROM party
+       WHERE connection_id = ?1 AND hero_id = ?5
+         AND week = (SELECT max(week) FROM income WHERE connection_id = ?1 AND hero_id = ?5 AND week < ?4)
+         AND NOT EXISTS (SELECT 1 FROM income WHERE connection_id = ?1 AND week = ?4 AND hero_id = ?5)
+         AND ${HELD}
+       ON CONFLICT DO NOTHING`,
+    ).bind(...held, week, hero),
     db.prepare(
       `INSERT INTO income (connection_id, week, hero_id, fetched_at, sales)
        SELECT ?1, ?4, ?5, ?6, ?7 WHERE ${HELD}
