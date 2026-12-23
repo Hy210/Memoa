@@ -72,6 +72,8 @@
   0%, 52% { background-position: 150% 0, center; }
   90%, 100% { background-position: -50% 0, center; }
 }
+.water-rank { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 8px 0 5px; font-size: .875rem; }
+.water-rank b { padding: 3px 8px; color: #8be5ff; background: #20384b; border-radius: 6px; font-size: .8125rem; }
 .guild-values label, .guild-picker { font-size: .875rem; }
 .guild-values label { display: flex; align-items: center; color: var(--sub); gap: 6px; margin-top: 6px; }
 .guild-values input[type=number] { min-height: 36px; padding: 4px 8px; width: 84px; }

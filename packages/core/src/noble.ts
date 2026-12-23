@@ -7,6 +7,7 @@ export interface GuildRanking {
   flag: number | null;
   culvert: number | null;
   rank: number | null;
+  rankedGuilds: number | null;
 }
 
 export function rankingDate(now: number) {
@@ -23,6 +24,32 @@ export function guildScore(data: unknown, name: string, world: string, date: str
   if (typeof row.date !== "string" || row.date.slice(0, 10) !== date ||
       !Number.isSafeInteger(row.guild_point) || row.guild_point < 0) throw new Error("score");
   return { score: row.guild_point as number, rank: Number.isSafeInteger(row.ranking) && row.ranking > 0 ? row.ranking as number : null };
+}
+
+const PAGE_SIZE = 200;
+
+/** 랭킹 원문에서 기준일과 월드만 검증하고 행 수만 남긴다. */
+export function rankingPageSize(data: unknown, world: string, date: string, page: number) {
+  const rows = (data as { ranking?: unknown } | null)?.ranking;
+  if (!Array.isArray(rows) || rows.length > PAGE_SIZE || (page === 1 && !rows.length) ||
+      rows.some(row => row?.world_name !== world || typeof row.date !== "string" || row.date.slice(0, 10) !== date ||
+        !Number.isSafeInteger(row.ranking) || row.ranking <= 0)) throw new Error("ranking page");
+  return rows.length;
+}
+
+/** 페이지를 두 배씩 건너뛴 뒤 마지막 페이지를 이진 탐색한다. 공동 순위와 무관하게 행 수로 집계한다. */
+export async function countRankedGuilds(sizeOf: (page: number) => Promise<number>): Promise<number | null> {
+  let full = 0;
+  let empty: number | null = null;
+  for (let attempt = 0; attempt < 14; attempt++) {
+    const page: number = empty === null ? Math.max(1, full * 2) : Math.floor((full + empty) / 2);
+    const count = await sizeOf(page);
+    if (count === PAGE_SIZE) full = page;
+    else if (count === 0) empty = page;
+    else return (page - 1) * PAGE_SIZE + count;
+    if (empty === full + 1) return full ? full * PAGE_SIZE : null;
+  }
+  return null;
 }
 
 export function flagReminder(now: number, date: string, flag: number | null) {
@@ -44,7 +71,9 @@ function waterSP(score: number, rank: number | null, percent: number) {
 }
 
 /** 미확인 항목은 합산에서 제외한다. 백분위가 없으면 점수와 순위로 알 수 있는 하한이다. */
-export function noble(guild: GuildRanking, mission: number | null, percentile: number | null) {
+export function noble(guild: GuildRanking, mission: number | null) {
+  const { rank, rankedGuilds } = guild;
+  const percentile = rank && rankedGuilds && rank > 0 && rank <= rankedGuilds ? rank * 100 / rankedGuilds : null;
   const flag = guild.flag === null ? null : Math.min(10, Math.floor(guild.flag / 1000));
   const remaining = guild.flag === null ? null : Math.max(0, 10000 - guild.flag);
   const culvert = guild.culvert === null ? null : waterSP(guild.culvert, guild.rank, percentile ?? 100);
@@ -52,5 +81,5 @@ export function noble(guild: GuildRanking, mission: number | null, percentile: n
   const total = flag === null && culvert === null && weekly === null ? null : (flag ?? 0) + (culvert ?? 0) + (weekly ?? 0);
   const finishes = remaining === null ? null : Math.ceil(remaining / 1000);
   const flagProgress = guild.flag === null ? null : Math.min(guild.flag, 10000);
-  return { flag, flagProgress, remaining, finishes, culvert, weekly, total };
+  return { percentile, flag, flagProgress, remaining, finishes, culvert, weekly, total };
 }

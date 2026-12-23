@@ -32,8 +32,7 @@ function FlagGauge({ value }: { value: number }) {
 
 function Estimate({ guild }: { guild: GuildRanking }) {
   const [mission, setMission] = useState("");
-  const [top, setTop] = useState("");
-  const result = noble(guild, /^\d+$/.test(mission) ? Number(mission) : null, +top > 0 && +top <= 100 ? +top : null);
+  const result = noble(guild, /^\d+$/.test(mission) ? Number(mission) : null);
   const world = worldArt(guild.world);
   return <>
     <header className="guild-banner">
@@ -64,8 +63,11 @@ function Estimate({ guild }: { guild: GuildRanking }) {
         <GuildPicture content="culvert" />
         <div><h3>지하 수로 <b>{sp(result.culvert)}</b></h3>
           <strong>{points(guild.culvert)}</strong>
-          <small>{guild.rank ? "월드 " + guild.rank.toLocaleString("ko-KR") + "위" : "순위 미확인"}</small>
-          <label>상위 <input type="number" min="0.01" max="100" step="any" inputMode="decimal" placeholder="선택" value={top} onChange={e => setTop(e.target.value)} /> %</label>
+          <div className="water-rank">
+            {guild.rank ? "월드 " + guild.rank.toLocaleString("ko-KR") + "위" : "순위 미확인"}
+            {result.percentile !== null && <b>상위 {result.percentile.toFixed(2)}%</b>}
+          </div>
+          <small>{result.percentile !== null ? `랭킹 등록 ${guild.rankedGuilds?.toLocaleString("ko-KR")}개 길드 기준` : "상위 비율 미확인 · 점수와 순위만 반영"}</small>
         </div>
       </article>
       <article>
@@ -79,7 +81,7 @@ function Estimate({ guild }: { guild: GuildRanking }) {
         </div>
       </article>
     </div>
-    <small className="guild-caption">{guild.date} 일별 랭킹 기준 · 미확인 점수는 제외합니다. 상위 비율과 미션 합계는 직접 입력하며 저장되지 않아요.</small>
+    <small className="guild-caption">{guild.date} 일별 랭킹 기준 · 미확인 점수는 제외합니다. 상위 비율은 월드별 랭킹 기준 추정치입니다. 미션 입력값은 저장되지 않아요.</small>
   </>;
 }
 
@@ -101,11 +103,12 @@ function Scores({ hero, date, live }: { hero: Hero; date: string | null; live: b
     return () => { current = false; clearTimeout(timer); };
   }, [hero.id, live, date, attempt]);
   if (!date) return <p>목요일 정산 후 첫 랭킹은 금요일 오전 9시 30분부터 조회할 수 있어요.</p>;
-  const shown = live ? guild : { name: "아침숲", world: hero.world, date, flag: 8000, culvert: 54320, rank: 138 };
+  const shown = live ? guild : { name: "아침숲", world: hero.world, date, flag: 8000, culvert: 54320, rank: 138, rankedGuilds: 2100 };
   return <>
     {live && <button className="small guild-reload" disabled={busy} title="조회 결과는 15분 간 유지됩니다" onClick={() => setAttempt(n => n + 1)}>
       {busy ? "조회 중…" : "새로고침"}
     </button>}
+    {busy && !shown && <p role="status">길드 점수와 월드 수로 랭킹을 확인하고 있어요…</p>}
     {error && <p role="alert">랭킹을 불러오지 못했어요. 잠시 뒤 다시 조회해 주세요.</p>}
     {shown === null && <p>가입한 길드가 없어요. 다른 캐릭터를 선택해 주세요.</p>}
     {shown && <Estimate key={shown.world + shown.name} guild={shown} />}

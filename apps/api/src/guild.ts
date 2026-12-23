@@ -1,4 +1,4 @@
-import { guildScore, rankingDate, type GuildRanking } from "@memoa/core";
+import { countRankedGuilds, guildScore, rankingDate, rankingPageSize, type GuildRanking } from "@memoa/core";
 import type { Bindings, Connection, Runtime } from "./env";
 import { callNexon, NexonError } from "./nexon";
 import { reserve, done } from "./refresh";
@@ -15,9 +15,9 @@ export async function guildRanking(env: Bindings, runtime: Runtime, connection: 
   if (!key) throw new Error("credential");
   const credential = key;
 
-  async function load<T>(resource: string, path: (ocid: string) => string, parse: (data: unknown) => T): Promise<T> {
+  async function load<T>(resource: string, path: (ocid: string) => string, parse: (data: unknown) => T, ttl = 900000): Promise<T> {
     const now = runtime.now();
-    const cutoff = now - 900000;
+    const cutoff = now - ttl;
     const slot = await reserve(db, connection.id, { kind: "hero", id }, now, resource, cutoff);
     if (!slot.ocid) throw new Error("hero");
     if (slot.at === null) {
@@ -49,7 +49,23 @@ export async function guildRanking(env: Bindings, runtime: Runtime, connection: 
     const params = new URLSearchParams({ date, world_name: world, guild_name: name, ranking_type: String(type) });
     return load("guild:" + params, () => "ranking/guild?" + params, data => guildScore(data, name, world, date));
   };
+  async function population(day: string) {
+    const prefix = `water:${day}:${encodeURIComponent(world)}:`;
+    // 같은 연결의 다른 캐릭터도 그날 이미 확인한 페이지 수를 재사용한다.
+    const cache = await db.prepare("SELECT resource, data FROM cache WHERE connection_id = ? AND resource GLOB ? AND data IS NOT NULL")
+      .bind(connection.id, prefix + "*").all<{ resource: string; data: string }>();
+    const sizes = new Map(cache.results.map(row => [row.resource, Number(row.data)]));
+    return countRankedGuilds(async page => {
+      const resource = prefix + page;
+      const params = new URLSearchParams({ date: day, world_name: world, ranking_type: "2", page: String(page) });
+      return sizes.get(resource) ?? load(resource, () => "ranking/guild?" + params,
+        data => rankingPageSize(data, world, day, page), 86400000);
+    });
+  }
+
   const flag = await score(1);
   const water = flagOnly ? null : await score(2).catch(() => null);
-  return { name, world, date, flag: flag?.score ?? null, culvert: water?.score ?? null, rank: water?.rank ?? null };
+  const count = water?.rank ? await population(date).catch(() => null) : null;
+  const rankedGuilds = count && water?.rank && count >= water.rank ? count : null;
+  return { name, world, date, rankedGuilds, flag: flag?.score ?? null, culvert: water?.score ?? null, rank: water?.rank ?? null };
 }
