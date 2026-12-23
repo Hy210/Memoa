@@ -13,8 +13,9 @@ const REASON: Record<FailureCode, string> = {
   unavailable: "넥슨에 연결하지 못했습니다",
 };
 
+/** 성공하면 빈 문구다. 바뀐 화면과 조회 시각으로 충분하다. */
 export function describe(outcome: RefreshOutcome): string {
-  if (outcome.status === "updated") return "새로 조회했습니다.";
+  if (outcome.status === "updated") return "";
   if (outcome.status === "cached") return "최근에 조회한 기록입니다.";
   const retry = outcome.retryAt === null ? "" : ` ${formatKstSeconds(outcome.retryAt)} 이후 다시 조회할 수 있습니다.`;
   return `${REASON[outcome.code]}.${retry}`;
@@ -37,5 +38,5 @@ export async function refreshAll(
     if (outcome.stop) return `${describe(outcome)} 남은 항목은 조회하지 않았습니다.`;
     missed++;
   }
-  return missed > 0 ? `${missed}개 항목을 조회하지 못했습니다. 마지막 조회 시각을 확인하세요.` : "모두 새로 조회했습니다.";
+  return missed > 0 ? `${missed}개 항목을 조회하지 못했습니다. 마지막 조회 시각을 확인하세요.` : "";
 }

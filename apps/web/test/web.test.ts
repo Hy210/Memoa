@@ -122,7 +122,7 @@ test("일괄 조회는 개별 실패를 건너뛰고 전체 실패에서 멈춘�
   };
   expect(await run("abcde")).toEqual(["abcd", expect.stringContaining("남은 항목은 조회하지 않았습니다")]);
   expect(await run("abc")).toEqual(["abc", expect.stringContaining("1개 항목")]);
-  expect(await run("ac")).toEqual(["ac", "모두 새로 조회했습니다."]);
+  expect(await run("ac")).toEqual(["ac", ""]);
 });
 
 test("에픽 던전과 주간 콘텐츠 이름에 맞는 배너 그림을 쓴다", () => {
