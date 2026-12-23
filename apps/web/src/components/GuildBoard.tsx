@@ -89,10 +89,10 @@ export function GuildBoard({ selected, live, connected, heroes, weeks, now, onOp
     <main className="board">
       <div className="guild-nav" role="group" aria-label="길드 보기">
         <button aria-pressed={mine} onClick={() => switchView(true)}>
-          <Sprite src={art("Events/character")} />내 캐릭터
+          <Sprite src={art(mine ? "Guild/character-active" : "Guild/character-inactive")} />내 캐릭터
         </button>
         <button aria-pressed={!mine} onClick={() => switchView(false)}>
-          <Sprite src={art("Events/guild")} />길드 현황
+          <Sprite src={art(mine ? "Guild/guild-inactive" : "Guild/guild-active")} />길드 현황
         </button>
       </div>
       <div hidden={mine}>

@@ -16,18 +16,26 @@ TARGET = Path("apps/web/src/assets")
 KEEP = {"arcs", "winter", "snow", "meka", "sos", "shop"}
 SPRITES = ["Bosses/*.png", "Events/*.png", "Jobs/*.png", "Scheduler/*.png", "Gauge/light.png", "meso.png"]
 
-# MapleAssets sheet 출력 폴더에서 월드 선택 아이콘을 추가한다.
+# MapleAssets sheet 출력 폴더에서 월드 선택과 길드 탭 아이콘을 추가한다.
+GUILD_TABS = {
+    f"UI/UITotalMenu.img/quickMenu/menu/{number}/{state}/0": f"Guild/{name}-{variant}.png"
+    for number, name in [(0, "character"), (26, "guild")]
+    for state, variant in [("mouseOver", "active"), ("pressed", "inactive")]
+}
 if len(sys.argv) == 2:
     folder = Path(sys.argv[1])
     sources = TARGET / "sources.json"
     items = json.loads(sources.read_text(encoding="utf-8"))
-    (TARGET / "World").mkdir(exist_ok=True)
     for entry in json.loads((folder / "manifest.json").read_text(encoding="utf-8-sig")):
         node = entry["path"]
         number = node.removeprefix("UI/Login.img/CharSelect/selectedWorld/icon/")
-        if not number.isdecimal() or int(number) > 57:
+        if number.isdecimal() and int(number) <= 57:
+            file = f"World/{number}.png"
+        elif node in GUILD_TABS:
+            file = GUILD_TABS[node]
+        else:
             continue
-        file = f"World/{number}.png"
+        (TARGET / file).parent.mkdir(exist_ok=True)
         image = Image.open(folder / entry["file"]).convert("RGBA")
         image.resize((image.width * SCALE, image.height * SCALE), Image.Resampling.NEAREST).save(TARGET / file, optimize=True)
         if not any(item["file"] == file for item in items):

@@ -712,5 +712,21 @@
   {
     "file": "World/57.png",
     "path": "UI/Login.img/CharSelect/selectedWorld/icon/57"
+  },
+  {
+    "file": "Guild/character-inactive.png",
+    "path": "UI/UITotalMenu.img/quickMenu/menu/0/pressed/0"
+  },
+  {
+    "file": "Guild/character-active.png",
+    "path": "UI/UITotalMenu.img/quickMenu/menu/0/mouseOver/0"
+  },
+  {
+    "file": "Guild/guild-inactive.png",
+    "path": "UI/UITotalMenu.img/quickMenu/menu/26/pressed/0"
+  },
+  {
+    "file": "Guild/guild-active.png",
+    "path": "UI/UITotalMenu.img/quickMenu/menu/26/mouseOver/0"
   }
 ]
