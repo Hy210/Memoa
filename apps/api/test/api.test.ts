@@ -2,7 +2,7 @@ import type { Dashboard, DashboardPatch, RefreshPlan, RefreshResult, RefreshTarg
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { createApp } from "../src/app";
 import { mockTransport } from "../src/mock";
-import { DAILY_LIMIT } from "../src/refresh";
+import { DAILY_LIMIT } from "../src/calls";
 import { openDatabase } from "./setup";
 
 const MINUTE = 60_000;

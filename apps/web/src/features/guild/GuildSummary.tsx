@@ -37,7 +37,7 @@ function Scores({
         </button>
       )}
       {busy && !shown && <p role="status">길드 점수와 월드 수로 랭킹을 확인하고 있어요…</p>}
-      {error && <p role="alert">랭킹을 불러오지 못했어요. 잠시 뒤 다시 조회해 주세요.</p>}
+      {error && <p role="alert">{error}</p>}
       {shown === null && <p>가입한 길드가 없어요. 다른 캐릭터를 선택해 주세요.</p>}
       {shown && <GuildScoreCards calculating={busy && !!shown.rank} key={shown.world + shown.name} guild={shown} />}
     </>

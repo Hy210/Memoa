@@ -122,8 +122,15 @@ export type ErrorCode =
   /** 패스키 응답을 확인하지 못했거나 등록되지 않은 기기다 */
   | "passkey"
   | "forbidden" | "not_found" | "bad_request" | "unavailable" | "internal";
+/** 넥슨에서 조회하지 못한 이유 */
+export interface NexonFailure {
+  code: FailureCode;
+  retryAt: number | null;
+}
+
 export interface ErrorBody {
   code: ErrorCode;
+  nexon?: NexonFailure;
 }
 
 /** 모의 서버에서 고를 수 있는 가짜 계정 */

@@ -205,3 +205,15 @@ test("지난 주에 접속 전이던 기록을 등록 없음으로 보여 주지
   await expect(page.locator("body")).not.toContainText("등록한 주간 보스가 없습니다");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test("길드 조회에 실패하면 이유와 다시 조회할 시각을 보여 준다", async ({ page }) => {
+  const nexon = { code: "rate_limited", retryAt: Date.parse("2026-12-23T10:15:00+09:00") };
+  await page.route("**/api/guild", (route) => route.fulfill({ status: 503, json: { code: "unavailable", nexon } }));
+  await page.goto("/#/guild");
+  await page.getByRole("button", { name: "길드 현황" }).click();
+  await expect(page.getByRole("alert")).toHaveText(
+    "랭킹을 불러오지 못했어요. 넥슨이 요청을 잠시 막았습니다. 12.23 10:15:00 이후 다시 조회할 수 있습니다.",
+  );
+  await page.screenshot({ path: test.info().outputPath("guild.png"), fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

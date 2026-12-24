@@ -1,4 +1,4 @@
-import type { FailureCode, RefreshOutcome, RefreshTarget } from "@memoa/contracts";
+import type { FailureCode, NexonFailure, RefreshOutcome, RefreshTarget } from "@memoa/contracts";
 import { formatKstSeconds } from "@memoa/core";
 
 const REASON: Record<FailureCode, string> = {
@@ -13,12 +13,16 @@ const REASON: Record<FailureCode, string> = {
   unavailable: "넥슨에 연결하지 못했습니다",
 };
 
+export function describeFailure({ code, retryAt }: NexonFailure): string {
+  const retry = retryAt === null ? "" : ` ${formatKstSeconds(retryAt)} 이후 다시 조회할 수 있습니다.`;
+  return `${REASON[code]}.${retry}`;
+}
+
 /** 성공하면 빈 문구다. 바뀐 화면과 조회 시각으로 충분하다. */
 export function describe(outcome: RefreshOutcome): string {
   if (outcome.status === "updated") return "";
   if (outcome.status === "cached") return "최근에 조회한 기록입니다.";
-  const retry = outcome.retryAt === null ? "" : ` ${formatKstSeconds(outcome.retryAt)} 이후 다시 조회할 수 있습니다.`;
-  return `${REASON[outcome.code]}.${retry}`;
+  return describeFailure(outcome);
 }
 
 /**

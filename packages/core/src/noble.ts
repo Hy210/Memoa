@@ -1,3 +1,4 @@
+import { InvalidResponseError } from "./parse";
 import { kstDayStart, weekOf } from "./time";
 
 export interface GuildRanking {
@@ -18,11 +19,11 @@ export function rankingDate(now: number) {
 
 export function guildScore(data: unknown, name: string, world: string, date: string) {
   const rows = (data as { ranking?: unknown } | null)?.ranking;
-  if (!Array.isArray(rows)) throw new Error("ranking");
+  if (!Array.isArray(rows)) throw new InvalidResponseError("ranking");
   const row = rows.find(r => r?.guild_name === name && r.world_name === world);
   if (!row) return null;
   if (typeof row.date !== "string" || row.date.slice(0, 10) !== date ||
-      !Number.isSafeInteger(row.guild_point) || row.guild_point < 0) throw new Error("score");
+      !Number.isSafeInteger(row.guild_point) || row.guild_point < 0) throw new InvalidResponseError("score");
   return { score: row.guild_point as number, rank: Number.isSafeInteger(row.ranking) && row.ranking > 0 ? row.ranking as number : null };
 }
 
@@ -33,7 +34,7 @@ export function rankingPageSize(data: unknown, world: string, date: string, page
   const rows = (data as { ranking?: unknown } | null)?.ranking;
   if (!Array.isArray(rows) || rows.length > PAGE_SIZE || (page === 1 && !rows.length) ||
       rows.some(row => row?.world_name !== world || typeof row.date !== "string" || row.date.slice(0, 10) !== date ||
-        !Number.isSafeInteger(row.ranking) || row.ranking <= 0)) throw new Error("ranking page");
+        !Number.isSafeInteger(row.ranking) || row.ranking <= 0)) throw new InvalidResponseError("ranking page");
   return rows.length;
 }
 

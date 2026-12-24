@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { GuildRanking } from "@memoa/core";
 import type { GuildService } from "../../provider";
-import { isSignedOut } from "../../server/errors";
+import { explain, isSignedOut } from "../../server/errors";
 
 export function useGuildRanking(
   service: GuildService | undefined,
@@ -11,7 +11,7 @@ export function useGuildRanking(
 ) {
   const [guild, setGuild] = useState<GuildRanking | null>();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const finished = useRef(-1);
   useEffect(() => {
@@ -19,7 +19,7 @@ export function useGuildRanking(
     let current = true;
     async function query(api: GuildService) {
       setBusy(true);
-      setError(false);
+      setError("");
       let scoresLoaded = false;
       try {
         const data = await api.load(id);
@@ -44,7 +44,8 @@ export function useGuildRanking(
       } catch (e) {
         if (!current) return;
         if (isSignedOut(e)) onExpired();
-        else if (!scoresLoaded) setError(true);
+        else
+          setError((scoresLoaded ? "월드 상위 비율을 계산하지 못했어요. " : "랭킹을 불러오지 못했어요. ") + explain(e));
       } finally {
         if (current) setBusy(false);
       }

@@ -145,8 +145,20 @@ test("길드 조회와 알림 등록, 중복 방지, 해제", async () => {
     expect(calls - before).toBe(1);
     now += 7 * 86400000;
     failRanking = true;
-    expect(await population()).toMatchObject({ code: "unavailable" });
+    expect(await population()).toMatchObject({ code: "unavailable", nexon: { code: "unavailable" } });
     expect(await (await post("")).json()).toMatchObject({ rankedGuilds: null, culvert: 60000, rank: 123 });
+
+    // 조회하지 못한 이유를 알려 주고, 호출이 막힌 동안에는 집계를 기다리게 하지 않는다
+    now += 6 * 86400000;
+    const until = now + 60000;
+    await db.prepare("UPDATE connections SET blocked_until = ?").bind(until).run();
+    const blocked = { code: "unavailable", nexon: { code: "rate_limited", retryAt: until } };
+    const count = calls;
+    expect(await (await post("")).json()).toEqual(blocked);
+    expect(await population()).toEqual(blocked);
+    expect(calls).toBe(count);
+    await db.prepare("UPDATE connections SET blocked_until = 0, credential = 'broken'").run();
+    expect(await (await post("")).json()).toEqual({ code: "unavailable", nexon: { code: "credential", retryAt: null } });
   } finally {
     await store.close();
   }

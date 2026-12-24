@@ -1,9 +1,17 @@
+import type { NexonFailure } from "@memoa/contracts";
+import { InvalidResponseError } from "@memoa/core";
 import type { Runtime } from "../env";
 import { guildPopulation, guildRanking } from "../guild";
 import { body, fail, type App } from "../http";
 import { sha256 } from "../code";
+import { NexonError } from "../nexon";
 import { keys, pushEndpoint } from "../push";
 import { seal } from "../vault";
+
+function failureOf(error: unknown): NexonFailure | undefined {
+  if (error instanceof NexonError) return { code: error.code, retryAt: error.retryAt };
+  return error instanceof InvalidResponseError ? { code: "invalid_response", retryAt: null } : undefined;
+}
 
 export function guildRoutes(app: App, runtime: Runtime) {
   app.post("/guild/population", async (c) => {
@@ -11,8 +19,8 @@ export function guildRoutes(app: App, runtime: Runtime) {
     if (typeof id !== "string" || typeof date !== "string") return fail(c, "bad_request");
     try {
       return c.json(await guildPopulation(c.env, runtime, c.var.connection, id, date));
-    } catch {
-      return fail(c, "unavailable");
+    } catch (error) {
+      return fail(c, "unavailable", failureOf(error));
     }
   });
 
@@ -21,8 +29,8 @@ export function guildRoutes(app: App, runtime: Runtime) {
     if (typeof id !== "string") return fail(c, "bad_request");
     try {
       return c.json(await guildRanking(c.env, runtime, c.var.connection, id));
-    } catch {
-      return fail(c, "unavailable");
+    } catch (error) {
+      return fail(c, "unavailable", failureOf(error));
     }
   });
 

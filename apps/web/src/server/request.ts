@@ -16,7 +16,7 @@ export async function request(method: string, path: string, body?: unknown): Pro
   }
   if (response.ok) return response;
   const error = (await response.json().catch(() => null)) as ErrorBody | null;
-  throw new ProviderError(error?.code ?? "internal");
+  throw new ProviderError(error?.code ?? "internal", error?.nexon);
 }
 
 export const read = async <T>(...args: Parameters<typeof request>): Promise<T> => (await request(...args)).json() as Promise<T>;

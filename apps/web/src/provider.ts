@@ -1,14 +1,14 @@
 import type { GuildRanking } from "@memoa/core";
 import type { GuildPopulation } from "@memoa/contracts";
 import { RECORD_TTL } from "@memoa/core";
-import type { ConnectResult, Dashboard, DashboardPatch, ErrorCode, RefreshPlan, RefreshResult, RefreshTarget } from "@memoa/contracts";
+import type { ConnectResult, Dashboard, DashboardPatch, ErrorCode, NexonFailure, RefreshPlan, RefreshResult, RefreshTarget } from "@memoa/contracts";
 
 export type Snapshot = Dashboard;
 export type Patch = DashboardPatch;
 
 export class ProviderError extends Error {
   override name = "ProviderError";
-  constructor(readonly code: ErrorCode | "offline" | "cancelled") {
+  constructor(readonly code: ErrorCode | "offline" | "cancelled", readonly nexon?: NexonFailure) {
     super(code);
   }
 }

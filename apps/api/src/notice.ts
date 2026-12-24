@@ -1,9 +1,8 @@
 import type { NoticeImage } from "@memoa/contracts";
 import { InvalidResponseError, isSunday, noticeImage, type Notice } from "@memoa/core";
+import { credentialOf, done, fetchNexon, reserve } from "./calls";
 import type { Bindings, Connection, Runtime } from "./env";
-import { callNexon, NexonError, PATHS } from "./nexon";
-import { done, reserve } from "./refresh";
-import { unseal } from "./vault";
+import { NexonError, PATHS } from "./nexon";
 
 /** 공지가 올라온 뒤 그림이 고쳐지기도 해서 하루에 몇 번은 다시 확인한다 */
 const TTL = 6 * 60 * 60_000;
@@ -23,19 +22,17 @@ export async function sundayImage(env: Bindings, runtime: Runtime, connection: C
   const previous = saved && (JSON.parse(saved.data) as NoticeImage);
   if (saved && saved.fetched_at > now - TTL) return previous;
 
-  const key = connection.mock ?? (connection.credential && (await unseal(env.KEY_SECRET, connection.id, connection.credential)));
+  const key = await credentialOf(connection, env.KEY_SECRET);
   if (!key) return previous;
-  const slot = await reserve(db, connection.id, { kind: "events" }, now, resource, now - TTL);
+  const slot = await reserve(db, connection.id, { resource, cutoff: now - TTL, hero: null }, now);
   if (slot.at === null) return previous;
-  if (slot.at > now) await runtime.sleep(slot.at - now);
   try {
-    const image = noticeImage(await callNexon(connection.mock ? runtime.mock : runtime.transport, key, PATHS.notice(id), runtime.now));
-    await done(db, [connection.id, resource, slot.token], JSON.stringify({ image }), runtime.now()).run();
+    const { node, at } = await fetchNexon(db, runtime, connection, key, PATHS.notice(id), slot.at);
+    const image = noticeImage(node);
+    await done(db, [connection.id, resource, slot.token], JSON.stringify({ image }), at).run();
     return { image };
   } catch (error) {
     if (!(error instanceof NexonError || error instanceof InvalidResponseError)) throw error;
-    if (error instanceof NexonError && error.code === "rate_limited")
-      await db.prepare("UPDATE connections SET blocked_until = max(blocked_until, ?) WHERE id = ?").bind(error.retryAt, connection.id).run();
     return previous;
   }
 }

@@ -1,4 +1,4 @@
-import type { ErrorBody, ErrorCode } from "@memoa/contracts";
+import type { ErrorBody, ErrorCode, NexonFailure } from "@memoa/contracts";
 import type { Context } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
 import { Hono } from "hono/quick";
@@ -14,7 +14,7 @@ const STATUS = {
   bad_request: 400, invalid_code: 400, passkey: 400, unauthorized: 401, forbidden: 403, not_found: 404, too_many: 429, internal: 500, unavailable: 503,
 } as const satisfies Record<ErrorCode, number>;
 
-export const fail = (c: Context, code: ErrorCode) => c.json<ErrorBody>({ code }, STATUS[code]);
+export const fail = (c: Context, code: ErrorCode, nexon?: NexonFailure) => c.json<ErrorBody>({ code, ...(nexon && { nexon }) }, STATUS[code]);
 
 /** 본문은 가장 큰 패스키 응답도 몇 KB다. */
 export const BODY_LIMIT = 64 * 1024;
