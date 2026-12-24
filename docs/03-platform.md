@@ -71,6 +71,7 @@
 | GET /api/revenue/:week | 해당 연결의 한 주 수익과 파티 인원 | 없음 |
 | POST /api/guild | 선택한 캐릭터의 소속과 플래그·수로 점수 | 캐시가 없으면 최대 3회 |
 | POST /api/guild/population | 월드 수로 집계 진행 또는 완료 결과 | 요청당 최대 1페이지 |
+| POST /api/sunday | 썬데이 메이플 공지의 그림 주소. 저장된 이벤트 목록에 있는 썬데이 공지만 받고 6시간 저장 | 만료됐을 때 최대 한 번 |
 | POST /api/guild/alert | 기기별 웹 푸시 구독 관리 | 없음 |
 | PUT /api/tracked | 선택 일괄 저장 | 없음 |
 | PATCH /api/revenue/party | 주차·캐릭터·보스별 인원 변경 | 없음 |

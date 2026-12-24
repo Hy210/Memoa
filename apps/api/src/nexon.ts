@@ -8,6 +8,7 @@ const DEFAULT_BLOCK = 15 * 60_000;
 export const PATHS = {
   roster: "character/list",
   events: "notice-event",
+  notice: (id: number) => `notice-event/detail?notice_id=${id}`,
   schedule: (ocid: string) => `scheduler/character-state?ocid=${encodeURIComponent(ocid)}`,
 };
 

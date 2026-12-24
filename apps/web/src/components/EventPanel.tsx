@@ -1,7 +1,8 @@
 import { activeEvents, countdown, eventTitle, formatDay, formatKst, groupEvents, isSunday, type EventGroup, type Notice } from "@memoa/core";
-import type { CSSProperties, ReactNode } from "react";
-import { art, eventIcon } from "../artwork";
+import type { ReactNode } from "react";
+import { eventIcon } from "../artwork";
 import { Sprite } from "./marks";
+import { SundayBanner, type SundayProps } from "./SundayBanner";
 
 const DAY = 86_400_000;
 /** 이만큼 펼치고 나머지 묶음은 접어 둔다 */
@@ -42,28 +43,21 @@ function Group({ group, now, open }: { group: EventGroup; now: number; open: boo
   );
 }
 
-interface Props {
+interface Props extends Pick<SundayProps, "loadSunday" | "onExpired"> {
   events: Notice[];
   now: number;
   /** 서버에서 다시 조회할 수 있을 때만 있다 */
   live?: { busy: boolean; checkedAt: number | null; onRefresh(): void } | undefined;
 }
 
-export function EventPanel({ events, now, live }: Props) {
+export function EventPanel({ events, now, live, loadSunday, onExpired }: Props) {
   const sunday = activeEvents(events, now).find(isSunday);
   const groups = groupEvents(events.filter((notice) => !isSunday(notice)), now);
   const count = groups.reduce((sum, group) => sum + group.items.length, 0);
   let shown = 0;
   return (
     <aside className="events" aria-label="이벤트">
-      {sunday && (
-        <section className="sunday" style={{ "--art": `url(${art("sunset")})` } as CSSProperties}>
-          <img src={art("flags")} alt="" />
-          <small>SUNDAY MAPLE</small>
-          <h2><Title notice={sunday}>{sunday.title}</Title></h2>
-          <p>{now < sunday.start ? "예고" : "진행 중"} · {countdown(sunday, now)}</p>
-        </section>
-      )}
+      {sunday && <SundayBanner key={sunday.id} notice={sunday} now={now} loadSunday={loadSunday} onExpired={onExpired} />}
       <div className="heading">
         <h2>이벤트 <b>{count}</b></h2>
         {live && (

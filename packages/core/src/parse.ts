@@ -165,3 +165,14 @@ export function parseEvents(node: unknown): Notice[] {
     })
     .sort((a, b) => a.end - b.end);
 }
+
+/** 공지 본문에서 첫 그림의 주소. 넥슨이 아닌 곳의 그림은 쓰지 않는다. 그림이 없으면 null */
+export function noticeImage(node: unknown): string | null {
+  const contents = isRow(node) ? node["contents"] : undefined;
+  if (typeof contents !== "string") throw new InvalidResponseError("공지 본문이 없습니다");
+  for (const [, quoted = ""] of contents.matchAll(/<img\b[^>]*?\ssrc\s*=\s*["']([^"']+)["']/gi)) {
+    const url = quoted.trim().replaceAll("&amp;", "&");
+    if (/^https:\/\/([a-z0-9-]+\.)+nexon\.com\//i.test(url)) return url;
+  }
+  return null;
+}

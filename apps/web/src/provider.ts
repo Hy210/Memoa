@@ -31,6 +31,8 @@ export interface Provider {
   /** 예시 모드에는 없다. */
   live?: {
     guild: GuildService;
+    /** 썬데이 메이플 공지의 그림 주소. 공지에 그림이 없으면 null */
+    sundayImage(id: number): Promise<string | null>;
     loadWeek(week: string): Promise<Patch>;
     plan(): Promise<RefreshPlan>;
     refresh(target: RefreshTarget): Promise<RefreshResult>;

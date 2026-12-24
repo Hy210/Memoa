@@ -21,7 +21,22 @@
 .tags { display: flex; gap: 5px; margin-bottom: 2px; font-size: .6875rem; line-height: 1.5; }
 .tags i { padding: 0 8px; border-radius: 99px; background: #3b4663; color: var(--soft); font-style: normal; }
 .tags b { padding: 0 6px; border-radius: 99px; background: #e0484f; color: #fff; }
-.sunday { position: relative; overflow: hidden; margin-bottom: 16px; padding: 30px 20px 20px; border-radius: 12px; background: linear-gradient(90deg, #3a1f38cc, #3a1f3840), var(--art) 50% 20% / cover; }
-.sunday img { position: absolute; top: -3px; right: -15px; width: 168px; }
-.sunday small { color: #ffd0a8; font-weight: 700; }
-.sunday p { color: #ffe3c9; font-size: .9375rem; }
+/* 썬데이 메이플. 바닥 색은 게임 그림에서 이어진다 */
+.sunday { overflow: hidden; margin-bottom: 16px; border-radius: 12px; background: #31698e; color: #fff; }
+.sunday.special { background: #ffd257; color: #46256b; }
+.sunday > img { display: block; width: 100%; min-height: 172px; max-height: 280px; object-fit: cover; object-position: 50% 100%; }
+.sunday > div { display: flex; align-items: center; gap: 12px; padding: 10px 14px 12px; }
+.sunday > div p { flex: 1; font-size: .875rem; line-height: 1.4; }
+.sunday > div p strong { display: block; font-size: 1rem; }
+.sunday > div :is(button, a) { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #fff; color: #1f4d6b; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.sunday.special > div :is(button, a) { background: #6b39a8; color: #fff; }
+.sunday-notice { width: min(894px, 100vw - 32px); height: min(960px, 100dvh - 32px); }
+.sunday-notice[open] { display: flex; flex-direction: column; }
+.sunday-notice header h2 { flex: 1; }
+.sunday-notice header a { color: var(--mint); font-size: .875rem; }
+.sunday-notice .sheet { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; border-top: 1px solid var(--line); }
+.sunday-notice .sheet button { display: block; width: 100%; min-height: 0; margin: 0 auto; padding: 0; border: 0; border-radius: 0; background: none; cursor: zoom-in; }
+.sunday-notice .sheet .zoomed { width: max-content; cursor: zoom-out; }
+.sunday-notice .sheet img { display: block; width: 100%; height: auto; margin: 0 auto; }
+.sunday-notice .sheet .zoomed img { width: auto; max-width: none; }
+.sunday-notice .sheet p { padding: 48px 20px; color: var(--sub); text-align: center; }

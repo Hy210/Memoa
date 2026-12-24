@@ -252,10 +252,6 @@
     "path": "UI/UIEventList.img/icon/255"
   },
   {
-    "file": "flags.webp",
-    "path": "Map/Back/Lacheln.img/back/22"
-  },
-  {
     "file": "Gauge/active.png",
     "path": "UI/StatusBar3.img/mainBar/status/gauge/pp/layer:1"
   },
@@ -540,8 +536,12 @@
     "path": "Map/Back/Lacheln.img/back/8"
   },
   {
-    "file": "sunset.webp",
-    "path": "Map/Back/sunsetCity.img/back/0"
+    "file": "specialSunday.webp",
+    "path": "UI/LoginBack.img/WorldSelect/specialSundayMaple/0/0"
+  },
+  {
+    "file": "sunday.webp",
+    "path": "UI/LoginBack.img/WorldSelect/sundayMaple/0/0"
   },
   {
     "file": "town.webp",

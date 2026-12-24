@@ -9,8 +9,8 @@ from PIL import Image
 
 SOURCE = Path("../DuskMaple/src/DuskMaple.App/Assets")
 TARGET = Path("apps/web/src/assets")
-SCENES = ["stars", "town", "cloud", "sunset", "moon", "flags", "leaf"]
-LARGE = {"town", "sunset"}
+SCENES = ["stars", "town", "cloud", "moon", "leaf"]
+LARGE = {"town"}
 
 # 일러스트를 168x140으로 줄여 놓고 잰 얼굴 중심. 새 직업을 넣을 때 추가한다.
 FACES = {

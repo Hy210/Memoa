@@ -130,6 +130,11 @@ export interface ErrorBody {
 export const MOCK_ACCOUNTS = ["a", "b"] as const;
 export type MockAccount = (typeof MOCK_ACCOUNTS)[number];
 
+/** 썬데이 메이플 공지의 혜택 그림. 공지에 그림이 없으면 null */
+export interface NoticeImage {
+  image: string | null;
+}
+
 /** 월드 집계는 요청마다 최대 한 페이지를 추가로 확인한다. */
 export interface GuildPopulation {
   total: number | null;

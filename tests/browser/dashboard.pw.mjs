@@ -124,3 +124,40 @@ test("길드 현황을 닫으면 후속 페이지를 조회하지 않는다", as
   await page.waitForTimeout(600);
   expect(calls).toBe(1);
 });
+
+test("썬데이 공지 그림을 혜택부터 보여 주고 누르면 원본 크기로 키운다", async ({ page }) => {
+  const event = {
+    id: 7,
+    title: "스페셜 썬데이 메이플",
+    url: "https://maplestory.nexon.com/News/Event/7",
+    start: now + 86400000,
+    end: now + 2 * 86400000,
+  };
+  await page.route("**/api/dashboard", (route) =>
+    route.fulfill({ json: { ...dashboard, events: [event], eventsAt: now } }),
+  );
+  await page.route("**/api/sunday", (route) => route.fulfill({ json: { image: "https://lwi.nexon.com/test.svg" } }));
+  await page.route("https://lwi.nexon.com/test.svg", (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="876" height="3359"><rect width="876" height="3359" fill="#246"/></svg>',
+    }),
+  );
+  await page.goto("/");
+  await expect(page.locator(".sunday.special")).toContainText("후 시작");
+  const open = page.getByRole("button", { name: "혜택 보기" });
+  await open.click();
+  const sheet = page.locator(".sheet");
+  await expect(sheet.locator("img")).toBeVisible();
+  await expect.poll(() => sheet.evaluate((e) => Math.round((e.scrollTop / e.clientWidth) * 100))).toBe(72);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await sheet.getByRole("button").click();
+  await expect.poll(() => sheet.locator("img").evaluate((e) => e.clientWidth)).toBe(876);
+  await page.getByRole("button", { name: "닫기" }).click();
+  await expect(open).toBeFocused();
+  await page.unroute("**/api/sunday");
+  await page.route("**/api/sunday", (route) => route.fulfill({ status: 503, json: { code: "unavailable" } }));
+  await open.click();
+  await expect(page.getByRole("status")).toContainText("공식 공지에서 확인");
+  await expect(page.getByRole("link", { name: "공식 공지" })).toBeVisible();
+});

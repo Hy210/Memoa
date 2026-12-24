@@ -1,4 +1,4 @@
-import type { ConnectResult, Device, DeviceCode, RefreshResult, RefreshTarget } from "@memoa/contracts";
+import type { ConnectResult, Device, DeviceCode, NoticeImage, RefreshResult, RefreshTarget } from "@memoa/contracts";
 import type { Context } from "hono";
 import { getCookie } from "hono/cookie";
 import { connect, disconnect, keyOf } from "../connection";
@@ -7,6 +7,7 @@ import { deviceCode, listDevices, removeDevice } from "../devices";
 import type { Runtime } from "../env";
 import { body, fail, type App, type Env } from "../http";
 import { guildRoutes } from "./guild";
+import { sundayImage } from "../notice";
 import { planAll, refresh } from "../refresh";
 import { closeOthers, COOKIE, sessionOf } from "../session";
 
@@ -97,6 +98,13 @@ export function recordRoutes(app: App, runtime: Runtime) {
     if (typeof week !== "string" || typeof heroId !== "string" || typeof name !== "string" || !Number.isInteger(size)) return fail(c, "bad_request");
     const saved = await saveParty(c.env.DB, c.var.connection.id, { week, heroId, name, size: size as number }, runtime.now());
     return typeof saved === "string" ? fail(c, saved) : c.json(saved);
+  });
+
+  app.post("/sunday", async (c) => {
+    const { id } = await body(c);
+    if (!Number.isInteger(id)) return fail(c, "bad_request");
+    const found = await sundayImage(c.env, runtime, c.var.connection, id as number);
+    return found ? c.json<NoticeImage>(found) : fail(c, "unavailable");
   });
 
   app.post("/refresh/plan", async (c) => c.json(await planAll(c.env.DB, c.var.connection, runtime.now())));

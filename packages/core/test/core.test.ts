@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  accountEpic, activeEvents, boardTotals, countdown, eventTitle, formatDay, formatWeek, groupEvents, guildOf, guildTotals, InvalidResponseError, isSunday, maxParty, parseEvents, parseHeroes,
+  accountEpic, activeEvents, boardTotals, countdown, eventTitle, formatDay, formatWeek, groupEvents, guildOf, guildTotals, InvalidResponseError, isSunday, maxParty, noticeImage, parseEvents, parseHeroes,
   parseSchedule, pendingOf, priceOf, progressOf, recordSales, revenueOf, SALE_LIMIT, salesOf, settle, setParty, weekOf, weeksOf, weekState, withCommas,
   type Done, type TaskItem, type Weekly,
 } from "../src/index";
@@ -248,4 +248,13 @@ test("필수 배열이나 값이 없으면 빈 결과가 아니라 오류다", (
 
 test("쉼표 표기는 toLocaleString과 같다", () => {
   for (const value of [0, 7, 999, 1000, 48_210, 123_456, 1_000_000, 9_600_000_000, -1234, -999]) expect(withCommas(value)).toBe(value.toLocaleString("en-US"));
+});
+
+test("공지 본문에서 넥슨 주소의 첫 그림만 고른다", () => {
+  const image = (contents: string) => noticeImage({ contents });
+  expect(image('<p>안내</p><img alt="" src="https://lwi.nexon.com/a.png?x=1&amp;y=2" style=""><img src="https://lwi.nexon.com/b.png">'))
+    .toBe("https://lwi.nexon.com/a.png?x=1&y=2");
+  expect(image('<img src="https://nexon.com.example.com/a.png"><img src="http://lwi.nexon.com/a.png"><img src="/a.png">')).toBeNull();
+  expect(image("글자만 있는 공지")).toBeNull();
+  expect(() => noticeImage({})).toThrow(InvalidResponseError);
 });

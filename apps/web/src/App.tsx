@@ -114,6 +114,8 @@ export function App({ provider, initial, notice, onSignedOut }: Props) {
           events={events}
           now={now}
           live={live ? { busy: busy || !connected, checkedAt: snapshot.eventsAt, onRefresh: actions.refreshEvents } : undefined}
+          loadSunday={provider.live?.sundayImage}
+          onExpired={onSignedOut}
         />
       </div>
     );
