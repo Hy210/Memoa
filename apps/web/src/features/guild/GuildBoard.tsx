@@ -3,6 +3,7 @@ import {
   GUILD_CONTENTS,
   guildOf,
   guildTotals,
+  isAway,
   weekState,
   type GuildCount,
   type GuildKey,
@@ -56,7 +57,15 @@ function Row({ hero, weekly, now, onOpen }: RowProps) {
           </span>
         </span>
         {!weekly || weekly.guild.length === 0 ? (
-          <span className="message">{weekly ? "길드 활동 기록이 없습니다." : "조회한 기록이 없습니다."}</span>
+          <span className="message">
+            {!weekly
+              ? "조회한 기록이 없습니다."
+              : !isAway(weekly)
+                ? "길드 활동 기록이 없습니다."
+                : stale
+                  ? "접속 전에 조회했습니다."
+                  : "이번 주 접속 전입니다."}
+          </span>
         ) : (
           GUILD_CONTENTS.map(({ key, label }) => {
             const item = items[key];
@@ -96,7 +105,7 @@ export default function GuildBoard({ selected, service, onExpired, connected, he
   const [flagOnly, setFlagOnly] = useState(false);
   const records = heroes.map((hero) => weeks[hero.id]);
   const totals = guildTotals(records, now);
-  const { outdated } = boardTotals(records, now);
+  const { outdated, away } = boardTotals(records, now);
   // 완주가 확인된 캐릭터만 뺀다. 미조회와 지난 주 기록은 아직 뛰었는지 모르므로 남긴다.
   const shown = flagOnly
     ? heroes.filter(({ id }) => {
@@ -131,7 +140,11 @@ export default function GuildBoard({ selected, service, onExpired, connected, he
       <div hidden={!mine}>
         <div className="board-head">
           <h2>캐릭터별 길드 활동</h2>
-          <p>목요일 0시 기준{outdated > 0 && <small> · 이번 주 기록 없음 {outdated}명</small>}</p>
+          <p>
+            목요일 0시 기준
+            {away > 0 && <small> · 접속 전 {away}명</small>}
+            {outdated > 0 && <small> · 이번 주 기록 없음 {outdated}명</small>}
+          </p>
           <Toggle label="플래그 남은 캐릭터만" on={flagOnly} onChange={setFlagOnly} />
         </div>
         <ul className="guild-cards">

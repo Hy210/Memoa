@@ -1,6 +1,7 @@
-import { pendingOf, progressOf, type BossItem, type TaskItem, type Weekly } from "@memoa/core";
+import { isAway, pendingOf, progressOf, type BossItem, type PastBoss, type TaskItem, type Weekly } from "@memoa/core";
 import { useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { art, bossIcon, difficultyArt } from "../artwork";
+import { pastTitle } from "../past";
 import { ContentRow } from "./ContentRow";
 import { GuildCards } from "./GuildCards";
 import { Check, Sprite, Toggle } from "./marks";
@@ -13,7 +14,7 @@ const TABS = [
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
-function BossRow({ item }: { item: BossItem }) {
+function BossRow({ item }: { item: PastBoss & Partial<BossItem> }) {
   const difficulty = difficultyArt(item.difficulty);
   return (
     <>
@@ -22,12 +23,18 @@ function BossRow({ item }: { item: BossItem }) {
         ? <Sprite className="difficulty" src={difficulty} alt={item.difficulty} />
         : item.difficulty && <span className="difficulty">{item.difficulty}</span>}
       <span className="name">{item.boss}</span>
-      <span className={item.done === null ? "status unknown" : "sr-only"}>{item.status}</span>
+      {item.status && <span className={item.done === null ? "status unknown" : "sr-only"}>{item.status}</span>}
     </>
   );
 }
 
-export function TaskTabs({ weekly, live }: { weekly: Weekly | undefined; live: boolean }) {
+interface Props {
+  weekly: Weekly | undefined;
+  now: number;
+  live: boolean;
+}
+
+export function TaskTabs({ weekly, now, live }: Props) {
   const [active, setActive] = useState<TabKey>("bosses");
   const [pendingOnly, setPendingOnly] = useState(false);
   const buttons = useRef<Partial<Record<TabKey, HTMLButtonElement | null>>>({});
@@ -48,6 +55,10 @@ export function TaskTabs({ weekly, live }: { weekly: Weekly | undefined; live: b
   const tab = TABS.find((t) => t.key === active)!;
   const all: (TaskItem | BossItem)[] = weekly[active];
   const left = pendingOf(all).length;
+  // 월간 보스는 접속하지 않아도 온다
+  const away = isAway(weekly);
+  const waiting = (key: TabKey) => away && key !== "monthly";
+  const past = away && active === "bosses" ? weekly.past : undefined;
   const items = pendingOnly ? pendingOf(all) : all;
   return (
     <section className="tasks" aria-label="남은 숙제">
@@ -70,17 +81,21 @@ export function TaskTabs({ weekly, live }: { weekly: Weekly | undefined; live: b
             >
               <Sprite src={icon()} />
               <span className="label">{label}</span>
-              <span className="tally">{total > 0 ? <><b>{cleared}</b> / {total}</> : "없음"}</span>
+              <span className="tally">{total > 0 ? <><b>{cleared}</b> / {total}</> : waiting(key) ? "접속 전" : "없음"}</span>
             </button>
           );
         })}
       </div>
       <div className="toolbar">
-        <span>{all.length === 0 ? "" : left === 0 ? "모두 완료했습니다" : <><b>{left}개</b> 남았습니다</>}</span>
-        <Toggle label="남은 항목만" on={pendingOnly} onChange={setPendingOnly} />
+        <span>{past ? <>{pastTitle(past, now)} <b>{past.bosses.length}</b></> : all.length === 0 ? "" : left === 0 ? "모두 완료했습니다" : <><b>{left}개</b> 남았습니다</>}</span>
+        {!waiting(active) && <Toggle label="남은 항목만" on={pendingOnly} onChange={setPendingOnly} />}
       </div>
       <div role="tabpanel" id="task-panel" aria-labelledby={`tab-${active}`} tabIndex={0}>
-        {items.length > 0 && active === "guild" ? (
+        {past ? (
+          <ul className="rows past">
+            {past.bosses.map((item, i) => <li key={`${item.name}-${i}`}><BossRow item={item} /></li>)}
+          </ul>
+        ) : items.length > 0 && active === "guild" ? (
           <GuildCards weekly={weekly} pendingOnly={pendingOnly} />
         ) : items.length > 0 ? (
           <ul className="rows">
@@ -89,7 +104,7 @@ export function TaskTabs({ weekly, live }: { weekly: Weekly | undefined; live: b
             ) : <ContentRow key={`${item.name}-${i}`} item={item} />)}
           </ul>
         ) : (
-          <p className="empty">{all.length > 0 ? "모두 완료했습니다." : tab.none}</p>
+          <p className="empty">{all.length > 0 ? "모두 완료했습니다." : waiting(active) ? "접속 전에 조회해 목록이 없습니다." : tab.none}</p>
         )}
       </div>
     </section>

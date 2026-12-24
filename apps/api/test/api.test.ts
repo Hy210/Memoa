@@ -68,6 +68,33 @@ const nexonError = (status: number, code: number) =>
   Response.json({ error: { name: `OPENAPI${String(code).padStart(5, "0")}`, message: "" } }, { status });
 const hero = (id: string): RefreshTarget => ({ kind: "hero", id });
 
+test("초기화 후 접속 전이면 지난주 보스 이름만 남기고 수익은 0으로 둔다", async () => {
+  const cookie = await enter();
+  const [id = ""] = await track(cookie, "별빛산책");
+  const last = (await refresh(cookie, hero(id))).patch;
+  const names = last.weeks![id]!.bosses.map(({ name }) => name);
+  const cleared = last.ledger!["2026-12-17"]![id]!.sales.map(({ name }) => name);
+  expect(cleared.length).toBeGreaterThan(0);
+  replies["demo-1"] = () => Response.json({ boss_contents: [], weekly_contents: [] });
+
+  now = Date.parse("2026-12-24T12:00:00+09:00");
+  const { patch } = await refresh(cookie, hero(id));
+  expect(patch.weeks![id]).toMatchObject({ bosses: [], past: { week: "2026-12-17" } });
+  expect(patch.weeks![id]!.past!.bosses.map(({ name }) => name)).toEqual(names);
+  expect(patch.ledger!["2026-12-24"]![id]!.sales).toEqual([]);
+
+  // 목록이 이미 덮어써졌으면 지난주 수익 기록의 이름을 쓴다
+  await db.prepare("UPDATE cache SET data = json_remove(data, '$.past') WHERE resource = ?").bind(`hero:${id}`).run();
+  now += 6 * MINUTE;
+  expect((await refresh(cookie, hero(id))).patch.weeks![id]!.past!.bosses.map(({ name }) => name)).toEqual(cleared);
+
+  delete replies["demo-1"];
+  now += 6 * MINUTE;
+  const back = (await refresh(cookie, hero(id))).patch.weeks![id]!;
+  expect(back.past).toBeUndefined();
+  expect(back.bosses.map(({ name }) => name)).toEqual(names);
+});
+
 test("재방문은 저장본만 읽고 기한이 지난 뒤 명시적으로 요청할 때만 한 번 호출한다", async () => {
   const cookie = await enter();
   const [id = ""] = await track(cookie, "별빛산책");

@@ -21,9 +21,20 @@ export interface Schedule {
   epic: TaskItem[];
 }
 
+/** 이번 주 결과로 읽히지 않게 완료 여부는 남기지 않는다. */
+export type PastBoss = Pick<BossItem, "name" | "boss" | "difficulty">;
+
+/** 지난 주차에 등록했던 보스 */
+export interface PastBosses {
+  week: string;
+  bosses: PastBoss[];
+}
+
 /** 한 캐릭터를 fetchedAt(UTC 밀리초)에 조회한 결과 */
 export interface Weekly extends Schedule {
   fetchedAt: number;
+  /** 이번 주 접속 전이라 목록이 비어 있을 때만 있다 */
+  past?: PastBosses;
 }
 
 export interface Hero {

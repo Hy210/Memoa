@@ -100,7 +100,7 @@ export function App({ provider, initial, notice, onSignedOut }: Props) {
           {hero ? (
             <>
               <CharacterBanner hero={hero} weekly={weekly} state={weekState(weekly, now)} revenue={settle(ledger, weekOf(now), heroes).heroes[hero.id]?.revenue ?? null} />
-              <TaskTabs weekly={weekly} live={live} />
+              <TaskTabs weekly={weekly} now={now} live={live} />
             </>
           ) : (
             <div className="empty">

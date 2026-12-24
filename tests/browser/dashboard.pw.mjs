@@ -161,3 +161,47 @@ test("썬데이 공지 그림을 혜택부터 보여 주고 누르면 원본 크
   await expect(page.getByRole("status")).toContainText("공식 공지에서 확인");
   await expect(page.getByRole("link", { name: "공식 공지" })).toBeVisible();
 });
+
+test("접속 전 캐릭터는 지난주 보스를 완료 표시 없이 보여 준다", async ({ page }) => {
+  const boss = (difficulty, name) => ({ name: `${difficulty} ${name}`, boss: name, difficulty });
+  const bosses = ["루시드", "윌", "더스크", "듄켈", "진 힐라", "스우", "데미안", "가디언 엔젤 슬라임"].map((name) =>
+    boss("하드", name),
+  );
+  const away = { bosses: [], monthly: [], guild: [], quests: [], epic: [], fetchedAt: now };
+  await page.route("**/api/dashboard", (route) =>
+    route.fulfill({ json: { ...dashboard, weeks: { h: { ...away, past: { week: "2026-12-10", bosses } } } } }),
+  );
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  await page.goto("/");
+  await expect(page.locator(".banner")).toContainText("이번 주 접속 전입니다");
+  await expect(page.locator(".toolbar")).toContainText("지난주에 등록한 보스 8");
+  await expect(page.locator(".rows.past li")).toHaveCount(8);
+  await expect(page.locator(".tasks .check")).toHaveCount(0);
+  expect(await fits()).toBe(true);
+  await page.screenshot({ path: test.info().outputPath("home.png"), fullPage: true });
+  await page.getByRole("link", { name: "보스 통합" }).click();
+  await expect(page.locator(".board-head")).toContainText("접속 전 1명");
+  await page.getByText("남은 보스만").click();
+  await expect(page.locator(".past .lane li")).toHaveCount(8);
+  await expect(page.locator(".strip .check")).toHaveCount(0);
+  expect(await fits()).toBe(true);
+  await page.screenshot({ path: test.info().outputPath("board.png"), fullPage: true });
+  await page.goto("/#/guild");
+  await expect(page.locator(".guild-rows")).toContainText("이번 주 접속 전입니다.");
+});
+
+test("지난 주에 접속 전이던 기록을 등록 없음으로 보여 주지 않는다", async ({ page }) => {
+  const past = { week: "2026-12-03", bosses: [{ name: "하드 윌", boss: "윌", difficulty: "하드" }] };
+  const old = { bosses: [], monthly: [], guild: [], quests: [], epic: [], fetchedAt: now - 7 * 86400000, past };
+  await page.route("**/api/dashboard", (route) => route.fulfill({ json: { ...dashboard, weeks: { h: old } } }));
+  await page.goto("/");
+  await expect(page.locator(".banner")).toContainText("지난 주 접속 전 기록입니다");
+  await expect(page.locator(".toolbar")).toContainText("2026.12.03 ~ 12.09에 등록한 보스 1");
+  await expect(page.locator("body")).not.toContainText("등록한 주간 보스가 없습니다");
+  await page.screenshot({ path: test.info().outputPath("old.png"), fullPage: true });
+  await page.getByRole("link", { name: "보스 통합" }).click();
+  await expect(page.locator(".strip")).toContainText("접속 전에 조회해 목록이 없습니다.");
+  await expect(page.locator(".board-head")).toContainText("이번 주 기록 없음 1명");
+  await expect(page.locator("body")).not.toContainText("등록한 주간 보스가 없습니다");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

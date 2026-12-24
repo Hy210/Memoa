@@ -1,5 +1,5 @@
 import type { FailureCode, RefreshOutcome, RefreshPlan, RefreshResult, RefreshTarget } from "@memoa/contracts";
-import { RECORD_TTL, InvalidResponseError, isFresh, parseEvents, parseHeroes, parseSchedule, recordSales, staleBefore, weekOf, type Hero, type Weekly } from "@memoa/core";
+import { RECORD_TTL, InvalidResponseError, isAway, isFresh, keepPast, parseEvents, parseHeroes, parseSchedule, recordSales, splitName, staleBefore, weekOf, type Hero, type PastBosses, type Sale, type Weekly } from "@memoa/core";
 import { targetPatch, targetStatements } from "./dashboard";
 import type { Connection, Runtime } from "./env";
 import { callNexon, NexonError, PATHS } from "./nexon";
@@ -70,6 +70,20 @@ function heroStatements(db: D1Database, held: Held, hero: string, weekly: Weekly
     ).bind(...held, week, hero, weekly.fetchedAt, JSON.stringify(sales)),
     done(db, held, JSON.stringify(weekly), weekly.fetchedAt),
   ];
+}
+
+/** 접속 전에 온 빈 목록에 보탤 이전 기록. 이전 조회가 없으면 마지막 수익 기록의 보스 이름을 쓴다. */
+async function withPast(db: D1Database, [connection, resource]: Held, hero: string, weekly: Weekly): Promise<Weekly> {
+  if (!isAway(weekly)) return weekly;
+  const [cached, income] = await db.batch<unknown>([
+    db.prepare("SELECT data FROM cache WHERE connection_id = ?1 AND resource = ?2 AND data IS NOT NULL").bind(connection, resource),
+    db.prepare("SELECT week, sales FROM income WHERE connection_id = ?1 AND hero_id = ?2 AND week < ?3 AND sales <> '[]' ORDER BY week DESC LIMIT 1")
+      .bind(connection, hero, weekOf(weekly.fetchedAt)),
+  ]);
+  const [prior] = cached!.results as { data: string }[];
+  const [last] = income!.results as { week: string; sales: string }[];
+  const fallback: PastBosses | undefined = last && { week: last.week, bosses: (JSON.parse(last.sales) as Sale[]).map(({ name }) => ({ name, ...splitName(name) })) };
+  return keepPast(weekly, prior && (JSON.parse(prior.data) as Weekly), fallback);
 }
 
 /**
@@ -150,7 +164,7 @@ export async function refresh(db: D1Database, connection: Connection, target: Re
     else if (target.kind === "events") writes = [done(db, held, JSON.stringify(parseEvents(node)), at)];
     // 초기화 시각에 걸친 응답은 어느 주의 기록인지 알 수 없어 버린다
     else if (weekOf(at) !== weekOf(runtime.now())) return giveUp(failed("waiting", asked + RETRY));
-    else writes = heroStatements(db, held, target.id, { ...parseSchedule(node), fetchedAt: at });
+    else writes = heroStatements(db, held, target.id, await withPast(db, held, target.id, { ...parseSchedule(node), fetchedAt: at }));
   } catch (error) {
     if (error instanceof InvalidResponseError) return giveUp(failed("invalid_response", asked + RETRY));
     if (!(error instanceof NexonError)) throw error;

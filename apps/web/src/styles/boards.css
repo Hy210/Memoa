@@ -13,6 +13,9 @@
 .strip-head:hover strong { color: var(--warm); }
 .strip .warn { margin: 0 0 8px; }
 .stale .lanes { opacity: .55; }
+.strip.away .avatar, .past .tile img, .past .difficulty { opacity: .55; }
+.past { min-width: 0; color: var(--sub); }
+.past > small { display: block; margin-bottom: 6px; }
 .note { padding: 4px 0; font-size: .875rem; }
 .lanes { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
 .lane { display: flex; flex-wrap: wrap; gap: 5px; }

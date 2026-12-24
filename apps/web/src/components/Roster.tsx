@@ -6,6 +6,7 @@ function Badge({ weekly, now }: { weekly: Weekly | undefined; now: number }) {
   const state = weekState(weekly, now);
   if (!weekly || state === "unfetched") return <span className="badge muted">미조회</span>;
   if (state === "stale") return <span className="badge muted">지난 주</span>;
+  if (state === "away") return <span className="badge muted">접속 전</span>;
   if (state === "empty") return <span className="badge muted">등록 없음</span>;
   const { cleared, total } = progressOf(weekly.bosses);
   return (

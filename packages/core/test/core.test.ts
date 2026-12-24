@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  accountEpic, activeEvents, boardTotals, countdown, eventTitle, formatDay, formatWeek, groupEvents, guildOf, guildTotals, InvalidResponseError, isSunday, maxParty, noticeImage, parseEvents, parseHeroes,
+  accountEpic, activeEvents, boardTotals, countdown, eventTitle, formatDay, formatWeek, groupEvents, guildOf, guildTotals, InvalidResponseError, isSunday, keepPast, maxParty, noticeImage, parseEvents, parseHeroes,
   parseSchedule, pendingOf, priceOf, progressOf, recordSales, revenueOf, SALE_LIMIT, salesOf, settle, setParty, weekOf, weeksOf, weekState, withCommas,
   type Done, type TaskItem, type Weekly,
 } from "../src/index";
@@ -28,8 +28,27 @@ describe("진행률", () => {
     expect(full.quests.some((q) => q.name.includes("몬스터파"))).toBe(false);
   });
 
+  test("접속 전의 빈 응답은 지난주 등록 목록만 남기고 완료로 세지 않는다", () => {
+    const last = weekly(RESET - 1, { bosses: bosses(2, 2), guild: [task("[길드] 지하 수로", true)] });
+    const blank = weekly(RESET, { epic: [task("악몽선경", false)] });
+    const kept = keepPast(blank, last);
+    expect(kept.past).toEqual({ week: "2026-12-17", bosses: [0, 1].map((i) => ({ name: `하드 보스${i}`, boss: `보스${i}`, difficulty: "하드" })) });
+    expect(weekState(kept, RESET)).toBe("away");
+    expect(boardTotals([kept, weekly(RESET, { bosses: bosses(1, 3) })], RESET)).toEqual({ cleared: 1, total: 3, outdated: 0, away: 1 });
+    expect(revenueOf(recordSales({}, "a", kept, RESET), weekOf(RESET), "a")?.total).toBe(0);
+    // 다시 비어 와도 목록이 이어지고, 접속하면 지난주 목록을 버린다
+    expect(keepPast({ ...blank, fetchedAt: RESET + 1 }, kept).past).toEqual(kept.past);
+    const played = weekly(RESET + 2, { bosses: bosses(1, 3) });
+    expect(keepPast(played, kept)).toBe(played);
+    // 같은 주에 받은 목록은 빈 응답으로 지우지 않는다
+    expect(keepPast({ ...blank, fetchedAt: RESET + 3 }, played)).toMatchObject({ bosses: played.bosses, fetchedAt: RESET + 3, epic: blank.epic });
+    const fallback = { week: "2026-12-17", bosses: [{ name: "하드 윌", boss: "윌", difficulty: "하드" }] };
+    expect(keepPast(blank, blank, fallback).past).toEqual(fallback);
+    expect(keepPast(blank, undefined)).toBe(blank);
+  });
+
   test("미조회, 0개, 7/8, 8/8, 0/13을 구분한다", () => {
-    const state = (c: number, t: number) => weekState(weekly(RESET, { bosses: bosses(c, t) }), RESET);
+    const state = (c: number, t: number) => weekState(weekly(RESET, { bosses: bosses(c, t), guild: [task("[길드] 지하 수로", null)] }), RESET);
     expect(weekState(undefined, RESET)).toBe("unfetched");
     expect([state(0, 0), state(7, 8), state(8, 8), state(0, 13)]).toEqual(["empty", "partial", "complete", "partial"]);
     expect(progressOf(bosses(0, 13)).total).toBe(13);
@@ -47,7 +66,7 @@ test("보스 통합 합계는 이번 주 기록만 더하고 미조회와 지난
     weekly(RESET, { bosses: bosses(4, 12) }), weekly(RESET, { bosses: bosses(8, 8) }), weekly(RESET),
     weekly(RESET - 1, { bosses: bosses(6, 6) }), undefined,
   ];
-  expect(boardTotals(records, RESET)).toEqual({ cleared: 12, total: 20, outdated: 2 });
+  expect(boardTotals(records, RESET)).toEqual({ cleared: 12, total: 20, outdated: 2, away: 1 });
 });
 
 test("검은 마법사는 미완료, 확인 필요, 완료를 구분하고 응답에 없으면 만들지 않는다", () => {

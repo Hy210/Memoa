@@ -96,16 +96,20 @@ export interface SaleLine extends Sale {
   over: boolean;
 }
 
+/** 저장한 "하드 루시드"를 난이도와 보스로 나눈다. */
+export function splitName(name: string): { boss: string; difficulty: string } {
+  const space = name.indexOf(" ");
+  return { boss: name.slice(space + 1), difficulty: name.slice(0, Math.max(space, 0)) };
+}
+
 /** 한 캐릭터가 그 주에 완료한 보스별 내역 */
 export function salesOf(ledger: Ledger, week: string, id: string): SaleLine[] {
   const entry = ledger[week]?.[id];
   return (entry?.sales ?? []).map(({ name, price }) => {
-    const space = name.indexOf(" ");
     const party = entry?.party[name] ?? 1;
     return {
       name, price, party,
-      boss: name.slice(space + 1),
-      difficulty: name.slice(0, Math.max(space, 0)),
+      ...splitName(name),
       maxParty: maxParty(name),
       reference: isReferencePrice(name),
       share: price === null ? null : Math.floor(price / party),

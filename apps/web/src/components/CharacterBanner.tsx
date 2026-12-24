@@ -1,7 +1,8 @@
-import { formatKst, progressOf, type Hero, type Progress, type Revenue, type Weekly, type WeekState } from "@memoa/core";
+import { formatKst, isAway, progressOf, type Hero, type Progress, type Revenue, type Weekly, type WeekState } from "@memoa/core";
 import type { CSSProperties } from "react";
 import { art, jobArt } from "../artwork";
 import { meso, revenueNotes } from "../money";
+import { awayNote } from "../past";
 import { Sprite } from "./marks";
 
 function Gauge({ progress }: { progress: Progress }) {
@@ -58,6 +59,7 @@ export function CharacterBanner({ hero, weekly, state, revenue }: Props) {
       <h2>{hero.name}</h2>
       <p className="count">
         {!progress ? "아직 조회하지 않은 캐릭터입니다"
+          : isAway(weekly) ? (state === "stale" ? "지난 주 접속 전 기록입니다" : "이번 주 접속 전입니다")
           : progress.total === 0 ? "등록한 주간 보스가 없습니다"
           : <>{state === "stale" && "지난 주 "}주간 보스 <b>{progress.cleared} / {progress.total}</b></>}
         {progress && progress.unknown > 0 && <em>확인 필요 {progress.unknown}</em>}
@@ -65,6 +67,7 @@ export function CharacterBanner({ hero, weekly, state, revenue }: Props) {
       </p>
       {progress && progress.total > 0 && state !== "stale" && <Gauge progress={progress} />}
       {state === "stale" && <p className="warn">초기화 전 기록입니다. 이번 주 진행 상황이 아닙니다.</p>}
+      {state === "away" && <p className="warn">{awayNote(state)}</p>}
       <Income state={state} revenue={revenue} />
     </section>
   );
