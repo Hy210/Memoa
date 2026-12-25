@@ -7,6 +7,9 @@ import {
   crossCheck,
   writePlan,
   customItem,
+  cubes,
+  cubeOf,
+  takeCube,
   parts,
   phrase,
   presets,
@@ -283,11 +286,76 @@ test("제안하는 목표는 장비에서 나올 수 있고, 질문으로 옮겨
   expect(statsOf(plan("거공 드메").item, false)).not.toContain("크");
   // 주스탯을 알면 그 스탯과 공격력 또는 마력만 제안한다.
   expect(presets(plan("에테어깨 럭30").item, false, "럭").map((x) => x.label)).toEqual([
-    "LUK 30%",
     "LUK 33%",
     "LUK 36%",
     "LUK 39%",
   ]);
   expect(presets(plan("미트라 공30").item, false, "인").every((x) => x.goals[0]!.stat === "마")).toBe(true);
   expect(plan("컴언컨 럭30").item.name).toBe("컴플리트 언더컨트롤");
+});
+
+test("블랙과 화이트 에디셔널은 메소와 확률이 같고 골드는 레전드리 줄이 드물다", () => {
+  const p = plan("미트라 공30");
+  const meso = estimate(p)!;
+  const black = estimate({ ...p, cube: "black", budget: 500e8 })!;
+  expect(black.p).toBe(meso.p);
+  // 큐브는 개수로만 센다.
+  expect(black.mean).toBeCloseTo(meso.attempts, 6);
+  expect(black.within).toBeUndefined();
+  // 골드는 둘째 줄부터 레전드리가 드물다. 유니크 줄로 채우는 30%는 비슷하고 36%는 훨씬 어렵다.
+  const top = plan("미트라 공36");
+  expect(estimate({ ...top, cube: "gold" })!.p).toBeLessThan(estimate(top)!.p / 100);
+  const addi = plan("미트라 에디 공21");
+  expect(estimate({ ...addi, cube: "white" })!.p).toBe(estimate(addi)!.p);
+  // 윗잠용과 에디용은 바꿔 쓸 수 없다.
+  expect(estimate({ ...addi, cube: "black" })).toBeNull();
+});
+test("실버는 유니크, 브론즈 에디셔널은 에픽까지만 나온다", () => {
+  const silver = (q: string) => estimate({ ...plan(q), cube: "silver" });
+  expect(silver("고근 럭30")).toBeNull();
+  expect(silver("고근 럭21")!.p).toBeGreaterThan(0);
+  expect(silver("거공 드메")).toBeNull();
+  // 유니크 첫 줄 9%, 나머지 6% 또는 9%를 공식 표에서 바로 곱한 값
+  const rows = ratesOf(plan("고근 럭21").item, false, "silver")!;
+  const three = (rows[0]!["럭9"]! * rows[1]!["럭9"]! * rows[2]!["럭9"]!) / 1e6;
+  expect(estimate({ ...plan("고근 럭27"), cube: "silver" })!.p).toBeCloseTo(three, 11);
+  expect(estimate({ ...plan("고근 에디 럭20"), cube: "bronze" })).toBeNull();
+  expect(estimate({ ...plan("고근 에디 럭8"), cube: "bronze" })!.p).toBeGreaterThan(0);
+});
+test("대적자 큐브는 제네시스와 데스티니 무기에만 쓴다", () => {
+  expect(estimate({ ...plan("제네 보보공"), cube: "adversary" })!.p).toBe(estimate(plan("제네 보보공"))!.p);
+  expect(estimate({ ...plan("미트라 공30"), cube: "adversary" })).toBeNull();
+  expect(estimate({ ...plan("데스티니 에디 공21"), cube: "adversaryAddi" })).not.toBeNull();
+});
+test("큐브마다 나올 수 있는 목표만 제안하고 질문으로 옮길 수 있다", () => {
+  for (const cube of cubes)
+    for (const item of items) {
+      if (cube.liberated && !/^(제네시스|데스티니) 무기$/.test(item.name)) continue;
+      const list = presets(item, cube.additional, "럭", cube.id);
+      expect(list.length, cube.name + item.name).toBeGreaterThan(0);
+      for (const { goals } of list) {
+        const p = { item, additional: cube.additional, goals: [goals], budget: undefined, cube: cube.id };
+        const taken = takeCube(phrase(p));
+        expect(taken.cube, phrase(p)).toBe(cube);
+        expect({ ...plan(taken.text), cube: cube.id }).toEqual(p);
+      }
+    }
+});
+test.each([
+  ["미트라 블큐로 공30 몇개 듬?", "black", "미트라의 분노|false"],
+  ["골드큐브로 고근 럭30 얼마", "gold", "고통의 근원|false"],
+  ["화이트 에디셔널 큐브 고근 럭20", "white", "고통의 근원|true"],
+  ["제네 대적자 에디셔널 큐브 공21", "adversaryAddi", "제네시스 무기|true"],
+  ["에디셔널 브론즈 큐브로 거공 럭8", "bronze", "거대한 공포|true"],
+])("큐브 질문 %s", (q, id, expected) => {
+  const { text, cube } = takeCube(q);
+  expect(cube).toBe(cubeOf(id as never));
+  const p = plan(text);
+  expect(p.item.name + "|" + p.additional).toBe(expected);
+});
+test("큐브만 말하면 직전 조건에 쓰고, 다루지 않는 큐브는 거절한다", () => {
+  expect(takeCube("그건 됐고")).toEqual({ text: "그건 됐고" });
+  expect(takeCube("골드 큐브로는?")).toEqual({ text: "", cube: cubeOf("gold") });
+  expect(interpret(takeCube("레드큐브로 미트라 공30").text)).toMatchObject({ final: true });
+  expect(interpret(takeCube("블랙큐브랑 골드큐브 뭐가 나아").text)).toMatchObject({ final: true });
 });

@@ -1,4 +1,4 @@
-"""Convert reviewed Korean legendary search rows to compact numeric distributions."""
+"""Convert reviewed Korean potential search rows to compact numeric distributions."""
 import json
 import re
 import sys
@@ -14,7 +14,9 @@ def option(name):
     if name.startswith('<쓸만한'): return 'skill'
     if name.startswith('피격 후 무적'): return 'invincible'
     if name.startswith('피격 시'):
-        if '무시' in name: return 'ignore'
+        # 최대 두 줄 제한은 비율로 무시하는 옵션에만 있다.
+        if re.search(r'데미지의 \d+% 무시', name): return 'ignore'
+        if name.endswith('의 데미지 무시'): return 'other'
         if '무적' in name: return 'chance'
         raise ValueError(name)
     match = re.fullmatch(r'(.+) [+-](\d+)(%|초)', name)
@@ -32,8 +34,10 @@ def distribution(row):
     if abs(sum(result.values()) - 100) > 0.002: raise ValueError(row)
     return result
 
+# 확률표 종류와 결과 등급. black·addi는 메소와 블랙·화이트 에디셔널 큐브가 함께 쓴다.
+GRADES = {'black': 4, 'addi': 4, 'gold': 4, 'silver': 3, 'bronze': 2}
 def load(kind, part, level):
-    path = SOURCE/f'{kind}-4-{part}-{level}.json'
+    path = SOURCE/f'{kind}-{GRADES[kind]}-{part}-{level}.json'
     if not path.exists(): return None
     rows = json.loads(path.read_text('utf8'))
     if len(rows) != 3: raise ValueError(path.name)
@@ -45,14 +49,15 @@ items = [tuple(map(int, x['table'].split('-'))) for x in json.loads((ROOT/'items
 keys = {(part, level) for part in range(1, 21) for level in (200, 250)} | {(p, bracket(l)) for p, l in items}
 tables, index = [], {}
 for part, level in sorted(keys):
-    for kind in ['black', 'addi']:
+    for kind in GRADES:
         rows = load(kind, part, level)
         if rows is None: continue  # 공식 페이지에 표가 없는 구간
         if rows not in tables: tables.append(rows)
         index[f'{kind}-{part}-{level}'] = tables.index(rows)
 # 받아 둔 다른 레벨의 표가 모두 자기 구간의 표와 같은지 확인한다.
-for path in SOURCE.glob('*-4-*-*.json'):
-    kind, _, part, level = path.stem.split('-')
+for path in SOURCE.glob('*-*-*-*.json'):
+    kind, grade, part, level = path.stem.split('-')
+    if GRADES.get(kind) != int(grade): continue
     key = f'{kind}-{part}-{bracket(int(level))}'
     if int(level) >= 120 or (int(part), int(level)) in items:
         if load(kind, part, level) != tables[index[key]]: raise ValueError(path.name)

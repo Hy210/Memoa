@@ -181,6 +181,88 @@
   margin-top: 6px;
   font-size: 0.76rem;
 }
+/* 윗잠과 에디에 쓸 재설정 방법. 메뉴가 잘리지 않게 가로로 넘기는 버튼 줄 밖에 둔다. */
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tools .suggestions {
+  flex: 1;
+  min-width: 0;
+}
+.cube-picker {
+  position: relative;
+  flex: none;
+}
+.cube-picker button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 3px 12px 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  text-align: left;
+  font-size: 0.85rem;
+  line-height: 1.25;
+}
+.cube-picker button:hover,
+.cube-picker button[aria-expanded="true"] {
+  border-color: var(--warm);
+}
+.cube-picker small {
+  display: block;
+  color: var(--sub);
+  font-size: 0.72rem;
+}
+.cube-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+}
+.cube-menu {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: calc(100% + 6px);
+  display: grid;
+  gap: 4px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 6px;
+  border: 1px solid var(--field);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 8px 24px #0008;
+}
+.cube-menu button {
+  border-color: transparent;
+}
+.cube-menu button:hover {
+  background: var(--raised);
+}
+.cube-menu button[aria-pressed="true"] {
+  border-color: var(--mint);
+  color: var(--mint);
+}
+.manual .cube-picker > button {
+  width: 100%;
+  background: var(--bg);
+}
+.manual .cube-menu {
+  top: calc(100% + 6px);
+  bottom: auto;
+  left: 0;
+}
+.cube-used {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 /* 장비 골라서 계산: 왼쪽에서 장비, 오른쪽에서 목표를 고른다. */
 .manual {
   width: min(960px, 100vw - 32px);
@@ -466,6 +548,26 @@
   }
   .composer .suggestions button {
     flex: none;
+  }
+  .tools {
+    gap: 5px;
+  }
+  .tools > .cube-picker > button {
+    flex-direction: column;
+    gap: 0;
+    width: 52px;
+    padding: 2px;
+    border-color: transparent;
+    background: none;
+    font-size: 0;
+    text-align: center;
+  }
+  /* 두 메뉴 모두 화면 오른쪽 끝에 맞춘다. */
+  .tools > .cube-picker {
+    position: static;
+  }
+  .tools {
+    position: relative;
   }
 }
 @media (max-height: 570px) and (max-width: 719px) {

@@ -1084,5 +1084,33 @@
   {
     "file": "Equip/1005984.png",
     "path": "Character/Cap/01005984.img/info/iconRaw"
+  },
+  {
+    "file": "Cubes/black.png",
+    "path": "Item/Cash/0506.img/05062010/info/iconRaw"
+  },
+  {
+    "file": "Cubes/white.png",
+    "path": "Item/Cash/0506.img/05062503/info/iconRaw"
+  },
+  {
+    "file": "Cubes/adversary.png",
+    "path": "Item/Consume/0271.img/02711037/info/iconRaw"
+  },
+  {
+    "file": "Cubes/adversaryAddi.png",
+    "path": "Item/Consume/0273.img/02730037/info/iconRaw"
+  },
+  {
+    "file": "Cubes/gold.png",
+    "path": "Item/Consume/0271.img/02711035/info/iconRaw"
+  },
+  {
+    "file": "Cubes/silver.png",
+    "path": "Item/Consume/0271.img/02711034/info/iconRaw"
+  },
+  {
+    "file": "Cubes/bronze.png",
+    "path": "Item/Consume/0273.img/02730036/info/iconRaw"
   }
 ]

@@ -1,4 +1,5 @@
 import rates from "./rates.json";
+import { cubeOf, fits, type CubeId } from "./cubes";
 import { level, partOf, type Equipment } from "./equipment";
 export interface Goal {
   stat: string;
@@ -11,13 +12,19 @@ export interface Plan {
   additional: boolean;
   goals: Goal[][];
   budget?: number;
+  /** 없으면 메소 재설정 */
+  cube?: CubeId;
 }
 const index: Record<string, number | undefined> = rates.index;
 const tables = rates.tables as unknown as Record<string, number>[][];
 /** 공식 확률표는 120~200과 201 이상으로 나뉜다. 표가 없는 구간은 undefined */
-export function ratesOf(item: Equipment, additional: boolean) {
+export function ratesOf(item: Equipment, additional: boolean, cube?: CubeId) {
   const l = level(item);
-  const key = [additional ? "addi" : "black", partOf(item), l < 120 ? 100 : l <= 200 ? 200 : 250].join("-");
+  const key = [
+    cubeOf(cube)?.table ?? (additional ? "addi" : "black"),
+    partOf(item),
+    l < 120 ? 100 : l <= 200 ? 200 : 250,
+  ].join("-");
   return tables[index[key] ?? -1];
 }
 const caps: Record<string, number> = { skill: 1, invincible: 1, ignore: 2, chance: 2 };
@@ -62,9 +69,12 @@ export function describe(goals: Goal[][]) {
     .join(" 또는 ");
 }
 // 앞줄에서 제한을 채운 옵션을 빼고 남은 공개 확률을 다시 정규화한다.
+/** 큐브로 계산하면 비용 자리의 값은 모두 큐브 개수다. 큐브 값은 알 수 없어 예산은 쓰지 않는다. */
 export function estimate(plan: Plan) {
-  const { item, additional, goals, budget } = plan;
-  const rows = ratesOf(item, additional);
+  const { item, additional, goals, cube } = plan;
+  const budget = cube ? undefined : plan.budget;
+  if (!fits(item, cube) || (cube && cubeOf(cube)!.additional !== additional)) return null;
+  const rows = ratesOf(item, additional, cube);
   if (!rows || !goals.length || goals.some((group) => !group.length)) throw new Error("확률표 또는 목표 누락");
   const tests = goals.flat();
   const sums = tests.map(() => 0);
@@ -111,7 +121,7 @@ export function estimate(plan: Plan) {
   }
   const p = walk(0);
   if (!p || possible.includes(false)) return null;
-  const cost = price(item, additional);
+  const cost = cube ? 1 : price(item, additional);
   const log = Math.log1p(-p);
   const quantile = (q: number) => cost * (p === 1 ? 1 : Math.ceil(Math.log1p(-q) / log));
   const rolls = budget === undefined ? undefined : Math.floor(budget / cost);

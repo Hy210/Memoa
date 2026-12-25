@@ -1,4 +1,5 @@
-import { hasMainAttack, level, partOf, type Equipment } from "./equipment";
+import { cubeOf, type CubeId } from "./cubes";
+import { hasMainAttack, partOf, type Equipment } from "./equipment";
 import { estimate, ratesOf, statNames, type Goal, type Plan } from "./potential";
 
 export interface Preset {
@@ -9,9 +10,11 @@ const order = ["공", "마", "보", "방", "공보", "마보", "쿨", "크", "�
 /** 수치 대신 줄 수로만 세는 옵션 */
 export const linesOnly = (stat: string) => ["크", "드", "메", "공보", "마보"].includes(stat);
 
-/** 이 장비의 레전드리 잠재에서 나올 수 있는 옵션 */
-export function statsOf(item: Equipment, additional: boolean): string[] {
-  const found = new Set((ratesOf(item, additional) ?? []).flatMap(Object.keys).map((key) => key.replace(/\d+$/, "")));
+/** 이 장비의 잠재에서 나올 수 있는 옵션 */
+export function statsOf(item: Equipment, additional: boolean, cube?: CubeId): string[] {
+  const found = new Set(
+    (ratesOf(item, additional, cube) ?? []).flatMap(Object.keys).map((key) => key.replace(/\d+$/, "")),
+  );
   if (hasMainAttack(item)) for (const stat of ["공보", "마보"]) found.add(stat);
   return order.filter((stat) => found.has(stat));
 }
@@ -19,21 +22,35 @@ export function statsOf(item: Equipment, additional: boolean): string[] {
 const percent = (stat: string, value: number): Goal => ({ stat, value, lines: false, exact: false });
 const lines = (stat: string, value: number): Goal => ({ stat, value, lines: true, exact: false });
 const main = ["힘", "덱", "인", "럭"];
+/** 같은 옵션 세 줄로 나오는 합계와, 두 줄만 떴을 때의 가장 낮은 합계 */
+function sumsOf(item: Equipment, additional: boolean, stat: string, cube?: CubeId) {
+  const [a = [], b = [], c = []] = (ratesOf(item, additional, cube) ?? []).map((row) =>
+    Object.keys(row)
+      .filter((key) => key.replace(/\d+$/, "") === stat)
+      .map((key) => Number(key.slice(stat.length))),
+  );
+  const three = new Set(a.flatMap((x) => b.flatMap((y) => c.map((z) => x + y + z))));
+  return { two: a.length && b.length ? Math.min(...a) + Math.min(...b) : 0, three: [...three].sort((x, y) => x - y) };
+}
 /**
  * 장비에 맞는 자주 쓰는 목표. 나올 수 없는 조합은 뺀다.
  * 주스탯을 알면 그 스탯만 여러 수치로, 모르면 네 스탯을 모두 보여 준다. INT면 마력, 그 밖에는 공격력이다.
  */
-export function presets(item: Equipment, additional: boolean, stat?: string): Preset[] {
+export function presets(item: Equipment, additional: boolean, stat?: string, cube?: CubeId): Preset[] {
   const part = partOf(item);
-  const high = level(item) > 200;
+  if (cube && cubeOf(cube)!.additional !== additional) return [];
   const stats = stat ? [stat] : main;
   const powers = stat ? [stat === "인" ? "마" : "공"] : ["공", "마"];
   const list: Preset[] = [];
   const add = (label: string, ...goals: Goal[]) => list.push({ label, goals });
-  const attack = (values: number[]) => {
-    for (const power of powers) for (const v of values) add(power + v + "%", percent(power, v));
+  const attack = (pair: boolean, count: number) => {
+    for (const power of powers) {
+      const { two, three } = sumsOf(item, additional, power, cube);
+      for (const v of [...(pair && two ? [two] : []), ...three.slice(0, count)])
+        add(power + v + "%", percent(power, v));
+    }
   };
-  if (part === 2) attack(additional ? [21, 30, 33] : stat ? [30, 33, 36] : [30, 33]);
+  if (part === 2) attack(additional, stat && !additional ? 3 : 2);
   else if (hasMainAttack(item)) {
     if (!additional)
       for (const power of powers) {
@@ -41,7 +58,7 @@ export function presets(item: Equipment, additional: boolean, stat?: string): Pr
         add("보보" + power, lines("보", 2), lines(power, 1));
         if (stat) add("보" + power + power, lines("보", 1), lines(power, 2));
       }
-    attack(additional ? [21, 30, 33] : [21, 30]);
+    attack(true, additional ? 2 : 1);
   } else {
     if (part === 11) {
       if (!additional) {
@@ -56,30 +73,27 @@ export function presets(item: Equipment, additional: boolean, stat?: string): Pr
       add("쌍드", lines("드", 2));
       add("쌍메", lines("메", 2));
     }
-    // 올스탯은 한 줄이 낮아 합계도 따로 둔다.
-    const values =
-      stat === "올"
-        ? additional
-          ? [14, 16, 17, 19]
-          : [21, 24, 27]
-        : additional
-          ? high
-            ? [21, 23, 25]
-            : [18, 20, 22]
-          : high
-            ? [30, 33, 36, 39]
-            : [27, 30, 33, 36];
-    const shown = stat ? values : values.slice(1, 3);
-    for (const v of shown) for (const s of stats) add((statNames[s] ?? s) + " " + v + "%", percent(s, v));
+    const sums = stats.map((s) => ({ s, three: sumsOf(item, additional, s, cube).three }));
+    for (let i = 0; i < (stat ? 4 : 2); i++)
+      for (const { s, three } of sums) {
+        const v = three[i];
+        if (v) add((statNames[s] ?? s) + " " + v + "%", percent(s, v));
+      }
   }
-  return list.filter(({ goals }) => estimate({ item, additional, goals: [goals] }));
+  return list.filter(({ goals }) => estimate({ item, additional, goals: [goals], cube }));
 }
 
 /** 직접 고른 조건을 다시 고쳐 물을 수 있는 짧은 질문으로 적는다. */
-export function phrase({ item, additional, goals }: Plan): string {
+export function phrase({ item, additional, goals, cube }: Plan): string {
   const word = ({ stat, value, lines, exact }: Goal) =>
     stat === "공보" || stat === "마보"
       ? stat[0] + " 방무 빼고 " + value + "줄"
       : (exact ? "딱 " : "") + stat + value + (lines ? "줄" : stat === "쿨" ? "초" : "%");
-  return [item.name, additional ? "에디" : "윗잠", goals.map((g) => g.map(word).join(" ")).join(" 또는 ")].join(" ");
+  const by = cubeOf(cube);
+  return [
+    ...(by ? [by.name + "로"] : []),
+    item.name,
+    additional ? "에디" : "윗잠",
+    goals.map((g) => g.map(word).join(" ")).join(" 또는 "),
+  ].join(" ");
 }

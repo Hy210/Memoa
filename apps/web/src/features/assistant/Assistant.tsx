@@ -3,12 +3,16 @@ import {
   crossCheck,
   describe,
   estimate,
+  fits,
+  gradeOf,
   interpret,
   isCustom,
   level,
   phrase,
+  takeCube,
   unsupported,
   writePlan,
+  type CubeId,
   type Plan,
   type Relation,
   type Reply,
@@ -19,6 +23,7 @@ import { isSignedOut } from "../../server/errors";
 import { Face, Sprite } from "../../components/marks";
 import { art, gearOf, itemArt } from "../../artwork";
 import { fmt, money } from "./format";
+import { cubeArt, cubeName, CubePicker, type Chosen } from "./CubePicker";
 import { ManualDialog } from "./ManualDialog";
 import "./assistant.css";
 
@@ -54,6 +59,8 @@ const planLabel = (plan: Plan) =>
     .filter(Boolean)
     .join(" · ");
 const solve = (plans: Plan[]): Answer[] => plans.map((plan) => ({ plan, result: estimate(plan) }));
+/** 이어지는 질문의 기준으로 삼을 답. 큐브 등급 때문에 안 되는 목표는 낮춰 물을 수 있게 남긴다. */
+const keeps = ({ plan, result }: Answer) => !!result || !!plan.cube;
 
 function Card({ answer, line }: { answer: Answer; line?: number }) {
   const { plan, result: r } = answer;
@@ -66,7 +73,8 @@ function Card({ answer, line }: { answer: Answer; line?: number }) {
         <div>
           <small>
             {plan.item.name}
-            {!isCustom(plan.item) && ` · ${level(plan.item)}제`} · {plan.additional ? "에디" : "윗잠"} 레전드리
+            {!isCustom(plan.item) && ` · ${level(plan.item)}제`} · {plan.additional ? "에디" : "윗잠"}{" "}
+            {gradeOf(plan.cube)}
           </small>
           <h3>{describe(plan.goals)}</h3>
         </div>
@@ -77,7 +85,14 @@ function Card({ answer, line }: { answer: Answer; line?: number }) {
       {r ? (
         <>
           <div className="potential-key">
-            {plan.budget !== undefined && r.within !== undefined ? (
+            {plan.cube ? (
+              <>
+                <span className="cube-used">
+                  <Sprite src={cubeArt(plan.cube)} /> {cubeName(plan.cube)} 평균
+                </span>
+                <strong>{fmt(r.mean)}개</strong>
+              </>
+            ) : plan.budget !== undefined && r.within !== undefined ? (
               <>
                 <span>{money(plan.budget)} 이내 성공 확률</span>
                 <strong>{percent(r.within)}</strong>
@@ -98,20 +113,35 @@ function Card({ answer, line }: { answer: Answer; line?: number }) {
                 <dd>{money(r.mean)}</dd>
               </>
             )}
-            <dt>평균 시도</dt>
-            <dd>{fmt(r.attempts)}회</dd>
+            {!plan.cube && (
+              <>
+                <dt>평균 시도</dt>
+                <dd>{fmt(r.attempts)}회</dd>
+              </>
+            )}
             <dt>1회 성공 확률</dt>
             <dd>{percent(r.p)}</dd>
-            <dt>1회 비용</dt>
-            <dd>{money(r.cost)}</dd>
-            <dt>50% 달성 비용</dt>
-            <dd>{money(r.median)}</dd>
-            <dt>90% 달성 비용</dt>
-            <dd>{money(r.p90)}</dd>
+            {!plan.cube && (
+              <>
+                <dt>1회 비용</dt>
+                <dd>{money(r.cost)}</dd>
+              </>
+            )}
+            <dt>50% 달성 {plan.cube ? "개수" : "비용"}</dt>
+            <dd>{plan.cube ? fmt(r.median) + "개" : money(r.median)}</dd>
+            <dt>90% 달성 {plan.cube ? "개수" : "비용"}</dt>
+            <dd>{plan.cube ? fmt(r.p90) + "개" : money(r.p90)}</dd>
           </dl>
+          {plan.cube && plan.budget !== undefined && <small>큐브는 개수로 계산해서 예산은 반영하지 않았어요.</small>}
         </>
       ) : (
-        <p>이 장비와 등급에서 나올 수 없는 조건이 있어요. 목표를 확인해 주세요.</p>
+        <p>
+          {!fits(plan.item, plan.cube)
+            ? "대적자 큐브는 제네시스·데스티니 무기에만 쓸 수 있어요."
+            : plan.cube && gradeOf(plan.cube) !== "레전드리"
+              ? `${cubeName(plan.cube)}는 ${gradeOf(plan.cube)}까지만 나와서 이 목표는 뜰 수 없어요. 목표를 낮춰 주세요.`
+              : "이 장비에서 나올 수 없는 조건이 있어요. 목표를 확인해 주세요."}
+        </p>
       )}
     </article>
   );
@@ -155,6 +185,7 @@ function Feedback({ feedback, onExpired }: Pick<Props, "feedback" | "onExpired">
 export default function Assistant({ hero, suggest, readQuestion, feedback, onExpired }: Props) {
   const gear = hero ? gearOf(hero.job) : null;
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [chosen, setChosen] = useState<Chosen>({});
   const [last, setLast] = useState<Plan>();
   const [input, setInput] = useState("");
   const [manual, setManual] = useState(false);
@@ -171,18 +202,39 @@ export default function Assistant({ hero, suggest, readQuestion, feedback, onExp
     const el = list.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [turns]);
+  function pickCube(additional: boolean, cube?: CubeId) {
+    const next = { ...chosen, [additional ? "additional" : "main"]: cube };
+    setChosen(next);
+    return next;
+  }
   function send(raw: string, relation?: Relation, before: Plan | undefined | null = last) {
     const question = raw.trim();
     if (!question) return;
     const seq = ++id.current;
     setInput("");
     setManual(false);
-    const reply = interpret(question, before ?? undefined, relation);
+    const taken = takeCube(question);
+    const next = taken.cube ? pickCube(taken.cube.additional, taken.cube.id) : chosen;
+    // 질문에 적은 큐브가 윗잠과 에디 중 어느 쪽인지도 정한다.
+    const apply = (plans: Plan[]) =>
+      solve(
+        plans.map((plan) => {
+          const additional = taken.cube?.additional ?? plan.additional;
+          return { ...plan, additional, cube: additional ? next.additional : next.main };
+        }),
+      );
+    if (taken.cube && !taken.text && before) {
+      const answers = apply([before]);
+      if (keeps(answers[0]!)) setLast(answers[0]!.plan);
+      setTurns((old) => [...old.slice(-39), { id: seq, question, answers, status: "직전 조건에 큐브만 바꿈" }]);
+      return;
+    }
+    const reply = interpret(taken.text, before ?? undefined, relation);
     const turn: Turn = { id: seq, question, before: before ?? undefined };
     if (reply.kind === "plans") {
       turn.status = relation ? "선택한 조건으로 계산" : "규칙으로 해석";
-      turn.answers = solve(reply.plans);
-      if (turn.answers.length === 1 && turn.answers[0]?.result) setLast(turn.answers[0].plan);
+      turn.answers = apply(reply.plans);
+      if (turn.answers.length === 1 && keeps(turn.answers[0]!)) setLast(turn.answers[0]!.plan);
     } else if (reply.kind === "ask") {
       if (readQuestion && !reply.final && question.length <= 160) {
         turn.thinking = true;
@@ -197,18 +249,19 @@ export default function Assistant({ hero, suggest, readQuestion, feedback, onExp
           );
           // 그사이 다른 질문을 했으면 이어지는 계산의 기준을 바꾸지 않는다.
           const answer = change.answers?.length === 1 ? change.answers[0] : undefined;
-          if (answer && id.current === seq) setLast(answer.plan);
+          if (answer && keeps(answer) && id.current === seq) setLast(answer.plan);
         };
         // AI 답이 없어도 코드가 찾은 조건이 있으면 확인을 받아 계산한다.
         const settle = (answer: unknown, failed?: string) => {
-          const checked = crossCheck(question, answer, before ?? undefined);
+          const checked = crossCheck(taken.text, answer, before ?? undefined);
           if (checked.kind === "plans")
-            finish({ answers: solve(checked.plans), status: "AI와 규칙의 해석이 일치해요." });
-          else if (checked.kind === "pick") finish({ picks: checked.options, status: failed });
+            finish({ answers: apply(checked.plans), status: "AI와 규칙의 해석이 일치해요." });
+          else if (checked.kind === "pick")
+            finish({ picks: checked.options.map((plans) => apply(plans).map((x) => x.plan)), status: failed });
           else finish({ ask: checked.kind === "outside" ? unsupported : reply, status: failed });
         };
         const timer = window.setTimeout(() => settle(null, "AI 응답이 늦어 규칙으로만 읽었어요."), 8000);
-        void readQuestion(question, before ? writePlan(before) : null).then(
+        void readQuestion(taken.text, before ? writePlan(before) : null).then(
           ({ answer }) => settle(answer),
           (e) => {
             if (id.current === seq && isSignedOut(e)) onExpired();
@@ -246,13 +299,14 @@ export default function Assistant({ hero, suggest, readQuestion, feedback, onExp
     }
     setTurns((old) => [...old.slice(-39), turn]);
   }
+  const current = last && (last.additional ? chosen.additional : chosen.main);
   function calculate(plan: Plan) {
     const seq = ++id.current;
     setManual(false);
     setLast(plan);
     setTurns((old) => [
       ...old.slice(-39),
-      { id: seq, question: phrase(plan), answers: solve([plan]), status: "직접 설정으로 계산" },
+      { id: seq, question: phrase(plan), answers: solve([plan]), status: "고른 장비로 계산" },
     ]);
   }
   function pick(turn: Turn, plans: Plan[]) {
@@ -291,7 +345,7 @@ export default function Assistant({ hero, suggest, readQuestion, feedback, onExp
             <p>
               장비와 목표를 적으면 레전드리 3줄 기준으로
               <br />
-              메소 재설정 비용을 계산해요.
+              메소와 큐브 비용을 계산해요.
             </p>
             <div>
               {suggest && (
@@ -373,14 +427,25 @@ export default function Assistant({ hero, suggest, readQuestion, feedback, onExp
         ))}
       </div>
       <div className="composer">
-        <div className="suggestions">
-          <button onClick={() => setManual(true)}>장비 골라서 계산</button>
-          {last &&
-            ["500억 안에?", last.additional ? "윗잠으로" : "에디로", "예산 초기화"].map((x) => (
-              <button key={x} onClick={() => send(x)}>
-                {x}
-              </button>
-            ))}
+        <div className="tools">
+          <div className="suggestions">
+            <button onClick={() => setManual(true)}>장비 골라서 계산</button>
+            {last && last.cube !== current && (
+              <button onClick={() => calculate({ ...last, cube: current })}>{cubeName(current)}로 다시 계산</button>
+            )}
+            {last &&
+              [
+                ...(current ? [] : ["500억 안에?"]),
+                last.additional ? "윗잠으로" : "에디로",
+                ...(last.budget && !current ? ["예산 초기화"] : []),
+              ].map((x) => (
+                <button key={x} onClick={() => send(x)}>
+                  {x}
+                </button>
+              ))}
+          </div>
+          <CubePicker additional={false} value={chosen.main} onChange={(id) => pickCube(false, id)} />
+          <CubePicker additional value={chosen.additional} onChange={(id) => pickCube(true, id)} />
         </div>
         <form
           className="ask-form"
@@ -406,7 +471,16 @@ export default function Assistant({ hero, suggest, readQuestion, feedback, onExp
         <small>주스탯 %는 올스탯 포함 · 질문을 누르면 수정할 수 있어요.</small>
         {readQuestion && <small>규칙으로 읽지 못한 질문은 Cloudflare AI로 보내 해석해요.</small>}
       </div>
-      {manual && <ManualDialog last={last} gear={gear} onSubmit={calculate} onClose={() => setManual(false)} />}
+      {manual && (
+        <ManualDialog
+          last={last}
+          gear={gear}
+          chosen={chosen}
+          onCube={pickCube}
+          onSubmit={calculate}
+          onClose={() => setManual(false)}
+        />
+      )}
     </main>
   );
 }

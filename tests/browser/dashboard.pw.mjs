@@ -264,7 +264,7 @@ test("도우미는 AI와 규칙이 같으면 계산하고 다르면 고르게 �
   await send("에디로");
   await expect(latest.locator("article")).toContainText("마력 33%");
   await send("이거 끼면 보스 잡힘?");
-  await expect(latest).toContainText("메소 재설정만 계산해요");
+  await expect(latest).toContainText("잠재능력 목표만 계산해요");
   await send("고근 스타포스 얼마");
   expect(sent).toHaveLength(3);
   // AI가 멈춰도 규칙이 찾은 조건으로 이어 갈 수 있다.
@@ -327,6 +327,64 @@ test("도우미는 대표 캐릭터에 맞는 장비를 보여 주고 목록에 
   await expect(card).toContainText("쿨감 2초 이상 + LUK 12% 이상");
   await expect(card.locator("img")).toHaveAttribute("srcset", /slot6/);
   await expect(card).not.toContainText("재추첨");
+});
+
+test("도우미는 윗잠과 에디의 큐브를 따로 고르고 개수로 계산", async ({ page }) => {
+  await page.goto("/#/assistant");
+  const main = page.getByRole("button", { name: /^윗잠 재설정 방법/ });
+  const additional = page.getByRole("button", { name: /^에디 재설정 방법/ });
+  await expect(main).toHaveAccessibleName("윗잠 재설정 방법: 메소");
+  const latest = page.locator(".exchange").last();
+  const input = page.getByLabel("잠재능력 질문");
+  const send = async (q) => {
+    await input.fill(q);
+    await input.press("Enter");
+  };
+  await send("미트라 공36");
+  await expect(latest).toContainText("메소");
+  await main.click();
+  const menu = page.getByRole("group", { name: "윗잠 재설정 방법" });
+  await expect(menu.getByRole("button")).toHaveCount(5);
+  await expect(menu).not.toContainText("에디셔널");
+  const box = await menu.boundingBox();
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize().width);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  await menu.getByRole("button", { name: /^골드 큐브/ }).click();
+  await expect(menu).toHaveCount(0);
+  await page.getByRole("button", { name: "골드 큐브로 다시 계산" }).click();
+  await expect(latest).toContainText(/골드 큐브 평균[\d,.]+개/);
+  await expect(latest).not.toContainText("1회 비용");
+  // 에디는 따로 고른 방법을 쓴다.
+  await expect(additional).toHaveAccessibleName("에디 재설정 방법: 메소");
+  await send("미트라 에디 공21");
+  await expect(latest).toContainText("평균 비용");
+  // 질문에 적은 큐브는 선택에도 반영한다.
+  await send("실버큐브로 고근 럭30");
+  await expect(latest).toContainText("유니크까지만 나와서");
+  await expect(main).toHaveAccessibleName("윗잠 재설정 방법: 실버 큐브");
+  await send("고근 럭21");
+  await expect(latest).toContainText("윗잠 유니크");
+  await send("블랙큐브로는?");
+  await expect(latest).toContainText("직전 조건에 큐브만 바꿈");
+  await expect(latest).toContainText("블랙 큐브 평균");
+  // 장비 고르기 창도 같은 선택을 쓴다.
+  await page.getByRole("button", { name: "장비 골라서 계산" }).click();
+  const form = page.getByRole("dialog");
+  await expect(form.locator("output")).toContainText("블랙 큐브 평균");
+  await form.getByRole("button", { name: /^윗잠 재설정 방법/ }).click();
+  await page.keyboard.press("Escape");
+  await expect(form).toBeVisible();
+  await expect(form.getByRole("group", { name: "윗잠 재설정 방법" })).toHaveCount(0);
+  await form.getByRole("button", { name: /^윗잠 재설정 방법/ }).click();
+  await form.getByRole("button", { name: /^메소/ }).click();
+  await expect(form.locator("output")).toContainText("메소");
+  await form.getByRole("button", { name: "에디셔널", exact: true }).click();
+  await form.getByRole("button", { name: /^에디 재설정 방법/ }).click();
+  await form.getByRole("button", { name: /^브론즈/ }).click();
+  await expect(form.locator("output")).toContainText("브론즈 에디셔널 큐브 평균");
+  await expect(form.getByRole("group", { name: "많이 찾는 목표" })).toContainText("LUK 8%");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test("도우미 대화, 수동 설정, AI 없이도 조건 선택", async ({ page }) => {

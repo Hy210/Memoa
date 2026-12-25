@@ -7,7 +7,7 @@ import sources from "../src/assets/sources.json";
 import contentRules from "../src/data/contents.json";
 import eventRules from "../src/data/event-icons.json";
 import jobs from "../src/data/jobs.json";
-import { customItem, items, parts } from "@memoa/core/assistant";
+import { cubes, customItem, items, parts } from "@memoa/core/assistant";
 import demo from "@memoa/demo";
 import type { RefreshOutcome } from "@memoa/contracts";
 import { mergePatch, type Snapshot } from "../src/provider";
@@ -80,6 +80,7 @@ test("화면과 매핑에서 사용하지 않는 게임 리소스가 늘지 않�
       used.add(itemArt(item, line));
     }
   }
+  for (const { id } of cubes) used.add(art("Cubes/" + id));
   for (const { id } of parts) used.add(itemArt(customItem(id, 160)!));
   used.add(eventIcon(""));
   const unused = sources.filter(({file}) => {

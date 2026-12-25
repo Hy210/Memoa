@@ -3,6 +3,8 @@ import {
   customItem,
   customLevels,
   estimate,
+  fits,
+  gradeOf,
   isCustom,
   items,
   level,
@@ -13,6 +15,7 @@ import {
   ratesOf,
   statNames,
   statsOf,
+  type CubeId,
   type Equipment,
   type Goal,
   type Plan,
@@ -20,7 +23,8 @@ import {
 import { itemArt, slotArt, type Gear } from "../../artwork";
 import { Sprite } from "../../components/marks";
 import { useModal } from "../../dialog";
-import { money } from "./format";
+import { cubeName, CubePicker, type Chosen } from "./CubePicker";
+import { fmt, money } from "./format";
 
 const of =
   (...ids: number[]) =>
@@ -56,13 +60,17 @@ interface Props {
   last?: Plan;
   /** 대표 캐릭터의 직업군과 주스탯. 없으면 전사 그림과 모든 스탯을 보여 준다 */
   gear: Gear | null;
+  chosen: Chosen;
+  onCube(additional: boolean, id?: CubeId): void;
   onSubmit(plan: Plan): void;
   onClose(): void;
 }
 
-export function ManualDialog({ last, gear, onSubmit, onClose }: Props) {
+export function ManualDialog({ last, gear, chosen, onCube, onSubmit, onClose }: Props) {
   const dialog = useModal();
-  const firstRows = (item: Equipment, side: boolean) => (presets(item, side, gear?.stat)[0]?.goals ?? []).map(toRow);
+  const firstRows = (item: Equipment, side: boolean, by: CubeId | undefined) =>
+    (presets(item, side, gear?.stat, by)[0]?.goals ?? []).map(toRow);
+  const cubeFor = (side: boolean) => (side ? chosen.additional : chosen.main);
   const start = last?.item ?? items[0]!;
   const [additional, setAdditional] = useState(last?.additional ?? false);
   const [picked, setPicked] = useState(start);
@@ -70,38 +78,42 @@ export function ManualDialog({ last, gear, onSubmit, onClose }: Props) {
   const [part, setPart] = useState(isCustom(start) ? partOf(start) : 6);
   const [lv, setLv] = useState(isCustom(start) ? String(level(start)) : "160");
   const [rows, setRows] = useState<Row[]>(() =>
-    last?.goals.length === 1 ? last.goals[0]!.map(toRow) : firstRows(start, additional),
+    last?.goals.length === 1 ? last.goals[0]!.map(toRow) : firstRows(start, additional, cubeFor(additional)),
   );
   // 좁은 화면에서는 장비와 목표를 한 단계씩 보여 준다.
   const [step, setStep] = useState<"item" | "goal">(last ? "goal" : "item");
 
   const item = custom ? customItem(part, Number(lv)) : picked;
-  const known = item && ratesOf(item, additional) ? item : null;
-  const stats = known ? statsOf(known, additional) : [];
+  const cube = cubeFor(additional);
+  const known = item && fits(item, cube) && ratesOf(item, additional, cube) ? item : null;
+  const stats = known ? statsOf(known, additional, cube) : [];
   const goals = rows.map(toGoal);
-  const plan: Plan | null = known && { item: known, additional, goals: [goals] };
+  const plan: Plan | null = known && { item: known, additional, goals: [goals], cube };
   const filled = goals.length > 0 && goals.every((g) => Number.isInteger(g.value) && g.value > 0);
   const result = plan && filled ? estimate(plan) : null;
   const problem = !item
     ? `레벨은 ${customLevels.min}~${customLevels.max} 사이로 적어 주세요.`
-    : !known
-      ? "이 부위는 201레벨 이상의 공식 확률표가 없어요."
-      : !filled
-        ? "옵션과 수치를 적어 주세요."
-        : "세 줄로 나올 수 없는 조합이에요.";
+    : !fits(item, cube)
+      ? "대적자 큐브는 제네시스·데스티니 무기에만 쓸 수 있어요."
+      : !known
+        ? "이 부위는 201레벨 이상의 공식 확률표가 없어요."
+        : !filled
+          ? "옵션과 수치를 적어 주세요."
+          : `${gradeOf(cube)} 세 줄로 나올 수 없는 조합이에요.`;
 
   /** 바꾼 장비에서도 나올 수 있으면 목표를 그대로 둔다. */
-  function change(next: Equipment | null, side = additional) {
-    if (!next || !ratesOf(next, side)) return;
-    if (!filled || !estimate({ item: next, additional: side, goals: [goals] })) setRows(firstRows(next, side));
+  function change(next: Equipment | null, side: boolean, by: CubeId | undefined) {
+    if (!next || !fits(next, by) || !ratesOf(next, side, by)) return;
+    if (!filled || !estimate({ item: next, additional: side, goals: [goals], cube: by }))
+      setRows(firstRows(next, side, by));
   }
   function choose(next: Equipment | null) {
     setCustom(!next);
     if (next) setPicked(next);
     // 다른 부위로 옮기면 그 장비에서 많이 찾는 목표부터 보여 준다.
     const target = next ?? customItem(part, Number(lv));
-    if (target && item && partOf(target) !== partOf(item)) setRows(firstRows(target, additional));
-    else change(target);
+    if (target && item && partOf(target) !== partOf(item)) setRows(firstRows(target, additional, cubeFor(additional)));
+    else change(target, additional, cube);
     setStep("goal");
   }
   const edit = (i: number, row: Partial<Row>) => setRows(rows.map((old, j) => (j === i ? { ...old, ...row } : old)));
@@ -186,7 +198,7 @@ export function ManualDialog({ last, gear, onSubmit, onClose }: Props) {
                   onChange={(e) => {
                     const next = customItem(Number(e.target.value), Number(lv));
                     setPart(Number(e.target.value));
-                    if (next) setRows(firstRows(next, additional));
+                    if (next) setRows(firstRows(next, additional, cubeFor(additional)));
                   }}
                 >
                   {parts.map((p) => (
@@ -203,7 +215,7 @@ export function ManualDialog({ last, gear, onSubmit, onClose }: Props) {
                     value={lv}
                     onChange={(e) => {
                       setLv(e.target.value);
-                      change(customItem(part, Number(e.target.value)));
+                      change(customItem(part, Number(e.target.value)), additional, cube);
                     }}
                   />
                   레벨
@@ -218,18 +230,26 @@ export function ManualDialog({ last, gear, onSubmit, onClose }: Props) {
                   aria-pressed={additional === side}
                   onClick={() => {
                     setAdditional(side);
-                    change(item, side);
+                    change(item, side, cubeFor(side));
                   }}
                 >
                   {side ? "에디셔널" : "윗잠"}
                 </button>
               ))}
             </div>
+            <CubePicker
+              additional={additional}
+              value={cube}
+              onChange={(id) => {
+                onCube(additional, id);
+                change(item, additional, id);
+              }}
+            />
             {known && (
               <>
                 <h3>많이 찾는 목표</h3>
                 <div className="chips" role="group" aria-label="많이 찾는 목표">
-                  {presets(known, additional, gear?.stat).map((preset) => (
+                  {presets(known, additional, gear?.stat, cube).map((preset) => (
                     <button
                       key={preset.label}
                       type="button"
@@ -310,7 +330,8 @@ export function ManualDialog({ last, gear, onSubmit, onClose }: Props) {
           <output aria-live="polite">
             {result ? (
               <>
-                <small>평균 비용</small> <strong>{money(result.mean)} 메소</strong>
+                <small>{cube ? cubeName(cube) + " 평균" : "평균 비용"}</small>{" "}
+                <strong>{cube ? fmt(result.mean) + "개" : money(result.mean) + " 메소"}</strong>
               </>
             ) : (
               <small>{problem}</small>
