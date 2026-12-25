@@ -31,9 +31,12 @@ const ALIASES: Record<string, string> = {
   캐논슈터: "캐논마스터",
 };
 
-/** 장비창의 부위 칸. 포스실드와 방패는 보조무기 칸, 한벌옷은 상의 칸을 쓴다. */
-export function slotArt(part: number): string {
-  return art("Equip/slot" + (part === 4 || part === 5 ? 3 : part === 8 ? 7 : part));
+/** 목록에 없는 장비를 나타내는 상자. 부위 번호와 레벨에 맞는 세트의 상자를 고른다. */
+export function boxArt(part: number, level: number): string {
+  const tier = level >= 250 ? 250 : level >= 200 ? 200 : level >= 160 ? 160 : 120;
+  if (part <= 5) return art("Boxes/weapon" + tier);
+  if (part <= 12 || part === 14) return art("Boxes/armor" + tier);
+  return art("Boxes/accessory" + (tier >= 200 ? 200 : 120));
 }
 /** 직업군 방어구 그림의 순서: 전사 마법사 궁수 도적 해적 */
 export interface Gear {
@@ -51,11 +54,12 @@ export function gearOf(job: string): Gear | null {
   if (!role) return null;
   return { line: role === 5 ? 3 : role === 6 ? 4 : role - 1, stat: STATS[name] ?? ["힘", "인", "덱", "럭", "힘", "힘"][role - 1]! };
 }
-/** 장비 아이콘. 직업군마다 다른 장비는 line에 맞추고, 목록에 없는 장비는 부위 칸을 보여 준다. */
+/** 장비 아이콘. 직업군마다 다른 장비는 line에 맞추고, 목록에 없는 장비는 상자로 보여 준다. */
 export function itemArt(item: { name: string; table: string }, line = 0): string {
   const entry = (equipment as Record<string, string | string[]>)[item.name];
   const id = Array.isArray(entry) ? entry[line] : entry;
-  return id ? art("Equip/" + id) : slotArt(Number(item.table.split("-")[0]));
+  const [part = 0, level = 0] = item.table.split("-").map(Number);
+  return id ? art("Equip/" + id) : boxArt(part, level);
 }
 
 export interface JobArt {

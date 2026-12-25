@@ -325,7 +325,7 @@ test("도우미는 대표 캐릭터에 맞는 장비를 보여 주고 목록에 
   const card = page.locator(".exchange").last().locator("article");
   await expect(card).toContainText("160제 모자 · 윗잠");
   await expect(card).toContainText("쿨감 2초 이상 + LUK 12% 이상");
-  await expect(card.locator("img")).toHaveAttribute("srcset", /slot6/);
+  await expect(card.locator("img")).toHaveAttribute("srcset", /armor160/);
   await expect(card).not.toContainText("재추첨");
 });
 

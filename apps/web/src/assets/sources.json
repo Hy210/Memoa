@@ -870,74 +870,6 @@
     "path": "Character/Accessory/01152196.img/info/iconRaw"
   },
   {
-    "file": "Equip/slot1.png",
-    "path": "UI/UIWindow4.img/Equip/Equip/Slots/11"
-  },
-  {
-    "file": "Equip/slot2.png",
-    "path": "UI/UIWindow4.img/Equip/Equip/Slots/30"
-  },
-  {
-    "file": "Equip/slot3.png",
-    "path": "UI/UIWindow4.img/Equip/Equip/Slots/10"
-  },
-  {
-    "file": "Equip/slot6.png",
-    "path": "UI/UIWindow4.img/Equip/Equip/Slots/1"
-  },
-  {
-    "file": "Equip/slot7.png",
-    "path": "UI/UIWindow4.img/Equip/Equip/Slots/5"
-  },
-  {
-    "file": "Equip/slot9.png",
-    "path": "UI/UIWindow4.img/Equip/Equip/Slots/6"
-  },
-  {
-    "file": "Equip/slot10.png",
-    "path": "UI/UIWindow4.img/Equip/Equip/Slots/7"
-  },
-  {
-    "file": "Equip/slot11.png",
-    "path": "UI/UIWindow4.img/Equip/Equip/Slots/8"
-  },
-  {
-    "file": "Equip/slot12.png",
-    "path": "UI/UIWindow4.img/Equip/Equip/Slots/9"
-  },
-  {
-    "file": "Equip/slot13.png",
-    "path": "UI/UIWindow4.img/Equip/Equip/Slots/22"
-  },
-  {
-    "file": "Equip/slot14.png",
-    "path": "UI/UIWindow4.img/Equip/Equip/Slots/23"
-  },
-  {
-    "file": "Equip/slot15.png",
-    "path": "UI/UIWindow4.img/Equip/Equip/Slots/2"
-  },
-  {
-    "file": "Equip/slot16.png",
-    "path": "UI/UIWindow4.img/Equip/Equip/Slots/3"
-  },
-  {
-    "file": "Equip/slot17.png",
-    "path": "UI/UIWindow4.img/Equip/Equip/Slots/4"
-  },
-  {
-    "file": "Equip/slot18.png",
-    "path": "UI/UIWindow4.img/Equip/Equip/Slots/12"
-  },
-  {
-    "file": "Equip/slot19.png",
-    "path": "UI/UIWindow4.img/Equip/Equip/Slots/17"
-  },
-  {
-    "file": "Equip/slot20.png",
-    "path": "UI/UIWindow4.img/Equip/Equip/Slots/28"
-  },
-  {
     "file": "Equip/1672095.png",
     "path": "Character/Android/01672095.img/info/iconRaw"
   },
@@ -1112,5 +1044,45 @@
   {
     "file": "Cubes/bronze.png",
     "path": "Item/Consume/0273.img/02730036/info/iconRaw"
+  },
+  {
+    "file": "Boxes/weapon120.png",
+    "path": "Item/Consume/0243.img/02439180/info/iconRaw"
+  },
+  {
+    "file": "Boxes/weapon160.png",
+    "path": "Item/Consume/0263.img/02630291/info/iconRaw"
+  },
+  {
+    "file": "Boxes/weapon200.png",
+    "path": "Item/Consume/0263.img/02630782/info/iconRaw"
+  },
+  {
+    "file": "Boxes/weapon250.png",
+    "path": "Item/Consume/0283.img/02831558/info/iconRaw"
+  },
+  {
+    "file": "Boxes/armor120.png",
+    "path": "Item/Consume/0243.img/02439179/info/iconRaw"
+  },
+  {
+    "file": "Boxes/armor160.png",
+    "path": "Item/Consume/0263.img/02633913/info/iconRaw"
+  },
+  {
+    "file": "Boxes/armor200.png",
+    "path": "Item/Consume/0263.img/02633915/info/iconRaw"
+  },
+  {
+    "file": "Boxes/armor250.png",
+    "path": "Item/Consume/0283.img/02830306/info/iconRaw"
+  },
+  {
+    "file": "Boxes/accessory120.png",
+    "path": "Item/Consume/0243.img/02434006/info/iconRaw"
+  },
+  {
+    "file": "Boxes/accessory200.png",
+    "path": "Item/Consume/0283.img/02831040/info/iconRaw"
   }
 ]

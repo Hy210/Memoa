@@ -81,7 +81,7 @@ test("화면과 매핑에서 사용하지 않는 게임 리소스가 늘지 않�
     }
   }
   for (const { id } of cubes) used.add(art("Cubes/" + id));
-  for (const { id } of parts) used.add(itemArt(customItem(id, 160)!));
+  for (const { id } of parts) for (const lv of [120, 160, 200, 250]) used.add(itemArt(customItem(id, lv)!));
   used.add(eventIcon(""));
   const unused = sources.filter(({file}) => {
     const key = file.replace(/\.(png|webp)$/, "");
@@ -112,6 +112,17 @@ test("대표 캐릭터는 관리 중인 캐릭터 가운데 레벨이 가장 높
   expect(gearOf("제논")).toEqual({ line: 3, stat: "올" });
   expect(gearOf("데몬어벤져")?.stat).toBe("HP");
   expect(gearOf("처음 보는 직업")).toBeNull();
+});
+
+test("목록에 없는 장비는 레벨대와 종류에 맞는 상자로 보여 준다", () => {
+  const box = (part: number, lv: number) => itemArt(customItem(part, lv)!).match(/Boxes\/(\w+)\.png/)?.[1];
+  expect([120, 159, 160, 199, 200, 249, 250, 300].map((lv) => box(6, lv))).toEqual([
+    "armor120", "armor120", "armor160", "armor160", "armor200", "armor200", "armor250", "armor250",
+  ]);
+  expect([1, 2, 3, 4, 5].map((part) => box(part, 200))).toEqual(Array(5).fill("weapon200"));
+  // 어깨장식은 방어구, 벨트와 기계 심장은 장신구
+  expect([14, 13, 20].map((part) => box(part, 200))).toEqual(["armor200", "accessory200", "accessory200"]);
+  expect([box(19, 160), box(18, 250)]).toEqual(["accessory120", "accessory200"]);
 });
 
 test("추적 중인 캐릭터를 앞에, 그 안에서는 레벨순으로 둔다", () => {

@@ -20,7 +20,7 @@ import {
   type Goal,
   type Plan,
 } from "@memoa/core/assistant";
-import { itemArt, slotArt, type Gear } from "../../artwork";
+import { boxArt, itemArt, type Gear } from "../../artwork";
 import { Sprite } from "../../components/marks";
 import { useModal } from "../../dialog";
 import { cubeName, CubePicker, type Chosen } from "./CubePicker";
@@ -170,6 +170,9 @@ export function ManualDialog({ last, gear, chosen, onCube, onSubmit, onClose }: 
               <h3>목록에 없는 장비</h3>
               <div>
                 <button type="button" className="wide" aria-pressed={custom} onClick={() => choose(null)}>
+                  <span className="item-icon">
+                    <Sprite src={boxArt(part, Number(lv))} />
+                  </span>
                   부위와 레벨로 고르기
                 </button>
               </div>
@@ -178,7 +181,7 @@ export function ManualDialog({ last, gear, chosen, onCube, onSubmit, onClose }: 
           <section className="target" aria-label="목표">
             <div className="chosen">
               <span className="item-icon">
-                <Sprite src={custom ? slotArt(part) : itemArt(picked, gear?.line)} />
+                <Sprite src={custom ? boxArt(part, Number(lv)) : itemArt(picked, gear?.line)} />
               </span>
               <div>
                 <strong>{custom ? "직접 고른 장비" : picked.name}</strong>

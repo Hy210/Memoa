@@ -339,9 +339,11 @@
   line-height: 1.25;
 }
 .shelves button.wide {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   width: auto;
-  min-height: 44px;
-  padding: 8px 14px;
+  padding: 2px 14px 2px 8px;
   border-color: var(--line);
   font-size: 0.85rem;
 }
