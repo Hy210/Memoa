@@ -230,8 +230,10 @@ test("도우미는 AI와 규칙이 같으면 계산하고 다르면 고르게 �
     read("미트라의 분노", "인", 33),
     { 종류: "기타", 관계: "하나", plans: [] },
   ];
-  await page.route("**/api/assistant/read", (route) => {
+  let hold;
+  await page.route("**/api/assistant/read", async (route) => {
     sent.push(route.request().postDataJSON());
+    await hold?.promise;
     const answer = answers[sent.length - 1];
     return answer ? route.fulfill({ json: { answer } }) : route.fulfill({ status: 503, json: { code: "unavailable" } });
   });
@@ -243,8 +245,12 @@ test("도우미는 AI와 규칙이 같으면 계산하고 다르면 고르게 �
     await input.press("Enter");
   };
   await expect(page.locator(".composer")).toContainText("Cloudflare AI로 보내");
+  hold = Promise.withResolvers();
   await send("나 미트라 공30 가고싶은데 돈 얼마 모아야됨?");
+  await expect(latest.locator(".spinner")).toBeVisible();
+  hold.resolve();
   await expect(latest).toContainText("해석이 일치해요");
+  await expect(latest.locator(".spinner")).toHaveCount(0);
   await expect(latest).toContainText("1,487");
   await send("그럼 33퍼는?");
   await expect(latest).toContainText("규칙으로 해석");
@@ -270,6 +276,43 @@ test("도우미는 AI와 규칙이 같으면 계산하고 다르면 고르게 �
   await expect(latest.locator("article")).toContainText("LUK 30%");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(input).toBeInViewport();
+});
+
+test("도우미 직접 설정은 장비에 맞는 목표를 제안하고 목록에 없는 장비도 계산", async ({ page }) => {
+  await page.goto("/#/assistant");
+  await page.getByText("직접 설정").click();
+  const form = page.getByRole("form", { name: "직접 설정" });
+  const press = (name) => form.getByRole("button", { name, exact: true }).click();
+  const offers = form.getByRole("group", { name: "추천 목표" });
+  await press("장갑");
+  await expect(offers.getByRole("button", { name: "쌍크", exact: true })).toBeVisible();
+  await expect(offers).not.toContainText("공30%");
+  await press("무기·보조·엠블렘");
+  await press("미트라의 분노");
+  await expect(offers).toContainText("공30%");
+  await expect(offers).not.toContainText("쌍크");
+  // 목록에 없는 장비와 직접 적은 목표
+  await press("직접 입력");
+  await form.getByLabel("장비 부위").selectOption({ label: "모자" });
+  await form.getByLabel("착용 레벨").fill("90");
+  await expect(form).toContainText("120~300");
+  await expect(form.getByRole("button", { name: "계산" })).toBeDisabled();
+  await form.getByLabel("착용 레벨").fill("160");
+  await press("쿨2초");
+  await press("+ 함께 필요한 옵션");
+  await form.getByLabel("옵션 2", { exact: true }).selectOption({ label: "LUK" });
+  await form.getByLabel("수치 2").fill("60");
+  await expect(form).toContainText("나올 수 없는 조합");
+  await form.getByLabel("수치 2").fill("12");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect(form.getByRole("button", { name: "계산" })).toBeInViewport();
+  await form.getByRole("button", { name: "계산" }).click();
+  const card = page.locator(".exchange").last().locator("article");
+  await expect(card).toContainText("160제 모자 · 윗잠");
+  await expect(card).toContainText("쿨감 2초 이상 + LUK 12% 이상");
+  await expect(card.locator("img")).toHaveAttribute("srcset", /slot6/);
+  await expect(card).not.toContainText("공식 확률표");
+  await expect(card).not.toContainText("재추첨");
 });
 
 test("도우미 대화, 수동 설정, AI 없이도 조건 선택", async ({ page }) => {
@@ -305,8 +348,9 @@ test("도우미 대화, 수동 설정, AI 없이도 조건 선택", async ({ pag
   await latest.getByText("하나라도").click();
   await expect(latest).toContainText("또는");
   await page.getByText("직접 설정").click();
-  await page.getByLabel("장비", { exact: true }).selectOption({ label: "거대한 공포" });
-  await page.getByLabel("목표 옵션").fill("드메");
+  await page.getByRole("button", { name: "칠흑", exact: true }).click();
+  await page.getByRole("button", { name: "거대한 공포" }).click();
+  await page.getByRole("button", { name: "드메", exact: true }).click();
   await page.getByRole("button", { name: "계산", exact: true }).click();
   await expect(latest).toContainText("거대한 공포");
   await expect(latest).not.toContainText("500억");

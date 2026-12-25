@@ -1,4 +1,5 @@
-import { estimate, items, type Goal, type Plan } from "./potential";
+import { findItem, hasMainAttack, type Equipment } from "./equipment";
+import { estimate, type Goal, type Plan } from "./potential";
 
 const stats = new Set([
   "공",
@@ -32,24 +33,24 @@ function meso(value: unknown): number | null {
   return Number.isSafeInteger(amount) && amount > 0 ? amount : null;
 }
 
-function readGoal(value: unknown, table: string): Goal | null {
+function readGoal(value: unknown, item: Equipment): Goal | null {
   const { stat, value: amount, unit, exact } = record(value);
   if (typeof stat !== "string" || !stats.has(stat)) return null;
   if (typeof amount !== "number" || !Number.isInteger(amount) || amount < 1 || amount > 999) return null;
   if (unit !== "%" && unit !== "줄" && unit !== "초") return null;
   if ((unit === "초") !== (stat === "쿨") || (unit === "줄" && amount > 3)) return null;
-  if ((stat === "공보" || stat === "마보") && (unit !== "줄" || !/^[13]-/.test(table))) return null;
+  if ((stat === "공보" || stat === "마보") && (unit !== "줄" || !hasMainAttack(item))) return null;
   return { stat, value: amount, lines: unit === "줄", exact: exact === true };
 }
 
 function readPlan(value: unknown): Plan | null {
   const { item: name, side, goals: raw, budget: price } = record(value);
-  const item = items.find((x) => x.name === name);
+  const item = typeof name === "string" ? findItem(name) : null;
   const groups = list(raw, 3);
   if (!item || !groups || (side !== "윗잠" && side !== "에디")) return null;
   const goals: Goal[][] = [];
   for (const group of groups) {
-    const goal = list(group, 3)?.map((x) => readGoal(x, item.table));
+    const goal = list(group, 3)?.map((x) => readGoal(x, item));
     if (!goal || goal.some((g) => !g)) return null;
     // 같은 옵션을 두 번 요구하면 합계인지 여러 번 성공인지 알 수 없다.
     if (new Set(goal.map((g) => g!.stat)).size !== goal.length) return null;

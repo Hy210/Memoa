@@ -32,10 +32,30 @@ def distribution(row):
     if abs(sum(result.values()) - 100) > 0.002: raise ValueError(row)
     return result
 
-data = {}
-for key in sorted(set(x['table'] for x in json.loads((ROOT/'items.json').read_text('utf8')))):
+def load(kind, part, level):
+    path = SOURCE/f'{kind}-4-{part}-{level}.json'
+    if not path.exists(): return None
+    rows = json.loads(path.read_text('utf8'))
+    if len(rows) != 3: raise ValueError(path.name)
+    return [distribution(row) for row in rows]
+
+# 120~200과 201 이상은 구간 안에서 표가 같다. 그 아래는 목록에 있는 장비의 레벨만 쓴다.
+bracket = lambda level: 100 if level < 120 else 200 if level <= 200 else 250
+items = [tuple(map(int, x['table'].split('-'))) for x in json.loads((ROOT/'items.json').read_text('utf8'))]
+keys = {(part, level) for part in range(1, 21) for level in (200, 250)} | {(p, bracket(l)) for p, l in items}
+tables, index = [], {}
+for part, level in sorted(keys):
     for kind in ['black', 'addi']:
-        rows = json.loads((SOURCE/f'{kind}-4-{key}.json').read_text('utf8'))
-        if len(rows) != 3: raise ValueError(key)
-        data[f'{kind}-{key}'] = [distribution(row) for row in rows]
-(ROOT/'rates.json').write_text(json.dumps(data, ensure_ascii=False, indent=2)+'\n', encoding='utf8')
+        rows = load(kind, part, level)
+        if rows is None: continue  # 공식 페이지에 표가 없는 구간
+        if rows not in tables: tables.append(rows)
+        index[f'{kind}-{part}-{level}'] = tables.index(rows)
+# 받아 둔 다른 레벨의 표가 모두 자기 구간의 표와 같은지 확인한다.
+for path in SOURCE.glob('*-4-*-*.json'):
+    kind, _, part, level = path.stem.split('-')
+    key = f'{kind}-{part}-{bracket(int(level))}'
+    if int(level) >= 120 or (int(part), int(level)) in items:
+        if load(kind, part, level) != tables[index[key]]: raise ValueError(path.name)
+text = json.dumps({'index': index, 'tables': tables}, ensure_ascii=False, indent=1)
+text = re.sub(r'\{\s+("[^{}]*?)\s+\}', lambda m: '{' + re.sub(r'\s*\n\s*', ' ', m[1]) + '}', text)
+(ROOT/'rates.json').write_text(text+'\n', encoding='utf8', newline='\n')

@@ -4,8 +4,9 @@ import {
   describe,
   estimate,
   interpret,
-  items,
+  isCustom,
   level,
+  phrase,
   unsupported,
   writePlan,
   type Plan,
@@ -15,7 +16,8 @@ import {
 import type { Provider } from "../../provider";
 import { isSignedOut } from "../../server/errors";
 import { Sprite } from "../../components/marks";
-import { art } from "../../artwork";
+import { art, itemArt } from "../../artwork";
+import { ManualForm } from "./ManualForm";
 import "./assistant.css";
 
 type Props = {
@@ -35,6 +37,8 @@ type Turn = {
   relation?: Extract<Reply, { kind: "relation" }>;
   suggested?: Relation | null;
   status?: string;
+  /** AI 답을 기다리는 중 */
+  thinking?: boolean;
   before?: Plan;
 };
 const examples = ["미트라 윗잠 공30% 메소로 하면 얼마야?", "거공 쌍드 아니면 드메", "에테뚝 쿨4초", "아케인 장갑 쌍크"];
@@ -53,10 +57,18 @@ function Card({ answer }: { answer: Answer }) {
   const { plan, result: r } = answer;
   return (
     <article className="potential-result">
-      <small>
-        {plan.item.name} · {level(plan.item)}제 · {plan.additional ? "에디" : "윗잠"} 레전드리
-      </small>
-      <h3>{describe(plan.goals)}</h3>
+      <header>
+        <span className="item-icon">
+          <Sprite src={itemArt(plan.item)} />
+        </span>
+        <div>
+          <small>
+            {plan.item.name}
+            {!isCustom(plan.item) && ` · ${level(plan.item)}제`} · {plan.additional ? "에디" : "윗잠"} 레전드리
+          </small>
+          <h3>{describe(plan.goals)}</h3>
+        </div>
+      </header>
       {plan.goals.flat().some((g) => g.stat === "공보" || g.stat === "마보") && (
         <small>방무 제외 · 공격력%와 마력%는 섞어서 세지 않아요. 두 기준의 확률은 같아요.</small>
       )}
@@ -95,16 +107,6 @@ function Card({ answer }: { answer: Answer }) {
             <dt>90% 달성 비용</dt>
             <dd>{money(r.p90)}</dd>
           </dl>
-          <small>
-            할인·동일 결과 재추첨 제외 ·{" "}
-            <a
-              href={"https://maplestory.nexon.com/Guide/OtherProbability/cube/" + (plan.additional ? "addi" : "black")}
-              target="_blank"
-              rel="noreferrer"
-            >
-              공식 확률표
-            </a>
-          </small>
         </>
       ) : (
         <p>이 장비와 등급에서 나올 수 없는 조건이 있어요. 목표를 확인해 주세요.</p>
@@ -180,13 +182,16 @@ export default function Assistant({ suggest, readQuestion, feedback, onExpired }
       if (turn.answers.length === 1 && turn.answers[0]?.result) setLast(turn.answers[0].plan);
     } else if (reply.kind === "ask") {
       if (readQuestion && !reply.final && question.length <= 160) {
+        turn.thinking = true;
         turn.status = "질문을 해석하고 있어요.";
         let done = false;
         const finish = (change: Partial<Turn>) => {
           if (done) return;
           done = true;
           clearTimeout(timer);
-          setTurns((old) => old.map((t) => (t.id === seq ? { ...t, status: undefined, ...change } : t)));
+          setTurns((old) =>
+            old.map((t) => (t.id === seq ? { ...t, thinking: false, status: undefined, ...change } : t)),
+          );
           // 그사이 다른 질문을 했으면 이어지는 계산의 기준을 바꾸지 않는다.
           const answer = change.answers?.length === 1 ? change.answers[0] : undefined;
           if (answer && id.current === seq) setLast(answer.plan);
@@ -212,7 +217,8 @@ export default function Assistant({ suggest, readQuestion, feedback, onExpired }
       turn.relation = reply;
       if (suggest) {
         const start = performance.now();
-        turn.status = "Gemma 4가 두 조건의 관계를 해석하고 있어요.";
+        turn.thinking = true;
+        turn.status = "두 조건의 관계를 해석하고 있어요.";
         const finish = (value: Relation | null, error?: string) => {
           const seconds = ((performance.now() - start) / 1000).toFixed(2);
           const status = error
@@ -221,7 +227,7 @@ export default function Assistant({ suggest, readQuestion, feedback, onExpired }
               seconds +
               "초 · " +
               (value ? "추천을 확인하고 선택해 주세요." : "의도가 모호해요. 직접 선택해 주세요.");
-          setTurns((old) => old.map((t) => (t === turn ? { ...t, suggested: value, status } : t)));
+          setTurns((old) => old.map((t) => (t === turn ? { ...t, thinking: false, suggested: value, status } : t)));
         };
         const timer = window.setTimeout(() => finish(null, "AI 응답 시간 초과"), 10000);
         void suggest(reply.phrase)
@@ -236,6 +242,15 @@ export default function Assistant({ suggest, readQuestion, feedback, onExpired }
       }
     }
     setTurns((old) => [...old.slice(-39), turn]);
+  }
+  function calculate(plan: Plan) {
+    const seq = ++id.current;
+    setManual(false);
+    setLast(plan);
+    setTurns((old) => [
+      ...old.slice(-39),
+      { id: seq, question: phrase(plan), answers: solve([plan]), status: "직접 설정으로 계산" },
+    ]);
   }
   function pick(turn: Turn, plans: Plan[]) {
     setTurns((old) =>
@@ -344,48 +359,18 @@ export default function Assistant({ suggest, readQuestion, feedback, onExpired }
                 </div>
               </>
             )}
-            {t.status && <small>{t.status}</small>}
+            {t.status && (
+              <small className="assist-status" role={t.thinking ? "status" : undefined}>
+                {t.thinking && <span className="spinner" aria-hidden="true" />}
+                {t.status}
+              </small>
+            )}
             <Feedback feedback={feedback} onExpired={onExpired} />
           </div>
         ))}
       </div>
       <div className="composer">
-        {manual && (
-          <form
-            className="manual"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              send([f.get("item"), f.get("side"), f.get("goal")].join(" "), undefined, null);
-            }}
-          >
-            <select name="item" aria-label="장비" defaultValue={last?.item.name}>
-              {items.map((x) => (
-                <option key={x.name}>{x.name}</option>
-              ))}
-            </select>
-            <select name="side" aria-label="잠재 종류" defaultValue={last?.additional ? "에디" : "윗잠"}>
-              <option>윗잠</option>
-              <option>에디</option>
-            </select>
-            <input
-              name="goal"
-              aria-label="목표 옵션"
-              list="goal-examples"
-              placeholder="공30, 쌍크, 힘33…"
-              required
-              maxLength={48}
-            />
-            <datalist id="goal-examples">
-              {["공30", "공33", "마30", "보보공", "드메", "쌍드", "쌍크", "크크힘", "쿨4초", "힘33", "럭30"].map(
-                (x) => (
-                  <option key={x} value={x} />
-                ),
-              )}
-            </datalist>
-            <button className="primary">계산</button>
-          </form>
-        )}
+        {manual && <ManualForm last={last} onSubmit={calculate} />}
         <div className="suggestions">
           <button aria-expanded={manual} onClick={() => setManual(!manual)}>
             {manual ? "설정 닫기" : "직접 설정"}

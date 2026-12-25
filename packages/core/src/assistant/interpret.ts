@@ -1,4 +1,5 @@
-import { items, type Plan, type Goal } from "./potential";
+import { customIn, hasMainAttack, items } from "./equipment";
+import type { Goal, Plan } from "./potential";
 import terms from "./vocabulary.json";
 
 export type Relation = "비교" | "대안" | "동시" | "변경";
@@ -55,8 +56,7 @@ export function interpret(raw: string, last?: Plan, relation?: Relation): Reply 
     .replace(/\s/g, "")
     .replace(/[?!？。]/g, "");
   if (!q || q.length > 160) return ask("160자 안으로 장비와 목표를 적어 주세요.", examples);
-  if (/유니크|레어|에픽|등업|미라클|할인|큐브|스타포스|프라임|천장|이탈|내본캐|내장비/.test(q))
-    return unsupported;
+  if (/유니크|레어|에픽|등업|미라클|할인|큐브|스타포스|프라임|천장|이탈|내본캐|내장비/.test(q)) return unsupported;
   q = q
     .replace(/에디말고윗잠|에디대신윗잠/g, "윗잠")
     .replace(/윗잠말고에디|윗잠대신에디/g, "에디")
@@ -69,8 +69,10 @@ export function interpret(raw: string, last?: Plan, relation?: Relation): Reply 
 
     .replace(/예산만/g, "예산");
   const found = aliases.find(({ word }) => q.includes(word));
-  const item = found?.item ?? last?.item;
-  if (found) q = q.replace(found.word, "");
+  const custom = found ? null : customIn(q);
+  const item = found?.item ?? custom?.item ?? last?.item;
+  const word = found?.word ?? custom?.word;
+  if (word) q = q.replace(word, "");
   if (!item || /보조|모자|장갑|엠블|무기|반지/.test(q)) {
     const parts = /보조/.test(q)
       ? ["100제보조무기"]
@@ -125,7 +127,7 @@ export function interpret(raw: string, last?: Plan, relation?: Relation): Reply 
     .replace(/(공|마)말고(마|공)(\d+)/, "$2$3");
   const plan = { item, additional, budget };
   // 무기·일반 보조에서 방무를 뺀 유효 줄은 보공과 한 종류의 공/마 %만 센다.
-  if (/^[13]-/.test(item.table) && !compare && !either && !change) {
+  if (hasMainAttack(item) && !compare && !either && !change) {
     const target =
       q.match(/^(공|마|물리|마법사)?(?:방무(?:를)?(?:빼고|제외하고|제외|없이)|노방무)(?:유효)?([123])줄$/) ??
       q.match(/^(공|마|물리|마법사)?(?:유효)?([123])줄(?:방무(?:를)?(?:빼고|제외하고|제외|없이)|노방무)$/);
@@ -136,7 +138,7 @@ export function interpret(raw: string, last?: Plan, relation?: Relation): Reply 
     }
   }
   if (!q || /^(은|는|도|만|에)$/.test(q)) {
-    if (last && (clear || money || side || found)) return { kind: "plans", plans: [{ ...plan, goals: last.goals }] };
+    if (last && (clear || money || side || word)) return { kind: "plans", plans: [{ ...plan, goals: last.goals }] };
     return ask("목표 옵션을 입력해 주세요.", examples);
   }
   const nuance =

@@ -1,7 +1,5 @@
-import items from "./items.json";
 import rates from "./rates.json";
-export { items };
-export type Equipment = (typeof items)[number];
+import { level, partOf, type Equipment } from "./equipment";
 export interface Goal {
   stat: string;
   value: number;
@@ -14,11 +12,15 @@ export interface Plan {
   goals: Goal[][];
   budget?: number;
 }
-const tables = rates as Record<string, Record<string, number>[]>;
-const caps: Record<string, number> = { skill: 1, invincible: 1, ignore: 2, chance: 2 };
-export function level(item: Equipment) {
-  return Number(item.table.split("-")[1]);
+const index: Record<string, number | undefined> = rates.index;
+const tables = rates.tables as unknown as Record<string, number>[][];
+/** 공식 확률표는 120~200과 201 이상으로 나뉜다. 표가 없는 구간은 undefined */
+export function ratesOf(item: Equipment, additional: boolean) {
+  const l = level(item);
+  const key = [additional ? "addi" : "black", partOf(item), l < 120 ? 100 : l <= 200 ? 200 : 250].join("-");
+  return tables[index[key] ?? -1];
 }
+const caps: Record<string, number> = { skill: 1, invincible: 1, ignore: 2, chance: 2 };
 function price(item: Equipment, additional: boolean) {
   const l = level(item);
   return (
@@ -26,7 +28,7 @@ function price(item: Equipment, additional: boolean) {
     10000
   );
 }
-const names: Record<string, string> = {
+export const statNames: Record<string, string> = {
   공보: "공격력%·보공 합계",
   마보: "마력%·보공 합계",
   공: "공격력",
@@ -49,7 +51,7 @@ export function describe(goals: Goal[][]) {
       group
         .map(
           (g) =>
-            (names[g.stat] ?? g.stat) +
+            (statNames[g.stat] ?? g.stat) +
             " " +
             g.value +
             (g.lines ? "줄" : g.stat === "쿨" ? "초" : "%") +
@@ -62,7 +64,7 @@ export function describe(goals: Goal[][]) {
 // 앞줄에서 제한을 채운 옵션을 빼고 남은 공개 확률을 다시 정규화한다.
 export function estimate(plan: Plan) {
   const { item, additional, goals, budget } = plan;
-  const rows = tables[(additional ? "addi-" : "black-") + item.table];
+  const rows = ratesOf(item, additional);
   if (!rows || !goals.length || goals.some((group) => !group.length)) throw new Error("확률표 또는 목표 누락");
   const tests = goals.flat();
   const sums = tests.map(() => 0);

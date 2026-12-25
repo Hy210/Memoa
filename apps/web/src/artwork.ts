@@ -1,4 +1,5 @@
 import contentRules from "./data/contents.json";
+import equipment from "./data/equipment.json";
 import eventRules from "./data/event-icons.json";
 import jobs from "./data/jobs.json";
 
@@ -29,6 +30,16 @@ const ALIASES: Record<string, string> = {
   "아크메이지(썬콜)": "아크메이지(썬,콜)",
   캐논슈터: "캐논마스터",
 };
+
+/** 장비창의 부위 칸. 포스실드와 방패는 보조무기 칸, 한벌옷은 상의 칸을 쓴다. */
+export function slotArt(part: number): string {
+  return art("Equip/slot" + (part === 4 || part === 5 ? 3 : part === 8 ? 7 : part));
+}
+/** 장비 아이콘. 방어구는 전사 장비로 통일하고, 목록에 없는 장비는 부위 칸을 보여 준다. */
+export function itemArt(item: { name: string; table: string }): string {
+  const id = (equipment as Record<string, string>)[item.name];
+  return id ? art("Equip/" + id) : slotArt(Number(item.table.split("-")[0]));
+}
 
 export interface JobArt {
   /** 1 전사, 2 마법사, 3 궁수, 4 도적, 5 하이브리드, 6 해적, 0 모름 */

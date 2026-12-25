@@ -1,5 +1,19 @@
 import { test, expect } from "vitest";
-import { interpret, estimate, items, describe, crossCheck, writePlan, type Plan } from "../src/assistant";
+import {
+  interpret,
+  estimate,
+  items,
+  describe,
+  crossCheck,
+  writePlan,
+  customItem,
+  parts,
+  phrase,
+  presets,
+  ratesOf,
+  statsOf,
+  type Plan,
+} from "../src/assistant";
 import { readPlans } from "../src/assistant/reader";
 import { readerPrompt, readJson } from "../src/assistant/prompt";
 import rates from "../src/assistant/rates.json";
@@ -8,10 +22,9 @@ function plan(q: string, before?: Plan) {
   if (reply.kind !== "plans") throw Error(q + " " + JSON.stringify(reply));
   return reply.plans[0]!;
 }
-test("모든 장비에 두 확률표와 세 줄이 있고 각 줄의 질량은 약 100%", () => {
-  const keys = items.flatMap((i) => ["black-", "addi-"].map((prefix) => prefix + i.table));
-  expect(new Set(Object.keys(rates))).toEqual(new Set(keys));
-  for (const rows of Object.values(rates)) {
+test("모든 확률표는 세 줄이고 각 줄의 질량은 약 100%", () => {
+  for (const item of items) for (const additional of [false, true]) expect(ratesOf(item, additional)).toHaveLength(3);
+  for (const rows of rates.tables) {
     expect(rows).toHaveLength(3);
     for (const row of rows) expect(Object.values(row).reduce((x, y) => x + Number(y), 0)).toBeCloseTo(100, 2);
   }
@@ -225,4 +238,47 @@ test("괄호가 어긋난 AI 답도 값은 바꾸지 않고 읽는다", () => {
   expect(readJson('{"a":[[{"b":"} ]"}]]],"c":null}')).toEqual(good);
   expect(readJson('```json\n{"a":[[{"b":"} ]"}]],"c":null\n```')).toEqual(good);
   expect(readJson("모르겠어요")).toBeNull();
+});
+
+test("목록에 없는 장비는 레벨과 부위로 계산하고 표가 없는 구간은 막는다", () => {
+  const hat = customItem(6, 160)!;
+  expect(hat.name).toBe("160제 모자");
+  expect(customItem(6, 160)).toBe(hat);
+  for (const [part, lv] of [
+    [6, 119],
+    [6, 301],
+    [6, 160.5],
+    [99, 160],
+  ] as const)
+    expect(customItem(part, lv)).toBeNull();
+  // 같은 부위와 레벨의 목록 장비와 확률과 비용이 같다.
+  expect(estimate(plan("160제 모자 쿨4초"))).toEqual(estimate(plan("앱솔뚝 쿨4초")));
+  expect(plan("에디로", plan("200제 귀걸이 드메")).item.name).toBe("200제 귀고리");
+  expect(plan("100제 보조무기 공30").item).toBe(items.find((x) => x.name === "100제 보조무기"));
+  expect(ratesOf(customItem(2, 200)!, false)).toHaveLength(3);
+  expect(ratesOf(customItem(2, 201)!, false)).toBeUndefined();
+  const p = plan("250제 반지 럭33");
+  expect(readPlans([JSON.parse(writePlan(p))])).toEqual([p]);
+  expect(crossCheck("나 160제 반지 쌍메 가고싶은데", null)).toMatchObject({
+    options: [[{ item: { name: "160제 반지" } }]],
+  });
+});
+test("제안하는 목표는 장비에서 나올 수 있고, 질문으로 옮겨도 같은 조건이다", () => {
+  const all = [...items, ...parts.flatMap(({ id }) => [customItem(id, 160)!, customItem(id, 250)!])];
+  for (const item of all)
+    for (const additional of [false, true]) {
+      if (!ratesOf(item, additional)) continue;
+      const list = presets(item, additional);
+      expect(list.length, item.name).toBeGreaterThan(3);
+      for (const { goals } of list) {
+        const p = { item, additional, goals: [goals], budget: undefined };
+        for (const g of goals) expect(statsOf(item, additional)).toContain(g.stat);
+        expect(plan(phrase(p)), phrase(p)).toEqual(p);
+      }
+    }
+  const labels = (q: string) => presets(plan(q).item, false).map((x) => x.label);
+  expect(labels("앜장 쌍크")).toContain("쌍크");
+  expect(labels("앜장 쌍크")).not.toContain("공30%");
+  expect(labels("미트라 공30")).toEqual(["공30%", "공33%", "마30%", "마33%"]);
+  expect(statsOf(plan("거공 드메").item, false)).not.toContain("크");
 });

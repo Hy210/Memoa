@@ -2,11 +2,12 @@ import { readdirSync, readFileSync } from "node:fs";
 import { parseHeroes, RECORD_TTL } from "@memoa/core";
 import { expect, test } from "vitest";
 import catalog from "../../../packages/core/src/data/crystals.json";
-import { art, bossIcon, bossNames, contentArt, difficultyArt, eventIcon, jobArt, worldNames, worldArt } from "../src/artwork";
+import { art, bossIcon, bossNames, contentArt, difficultyArt, eventIcon, itemArt, jobArt, worldNames, worldArt } from "../src/artwork";
 import sources from "../src/assets/sources.json";
 import contentRules from "../src/data/contents.json";
 import eventRules from "../src/data/event-icons.json";
 import jobs from "../src/data/jobs.json";
+import { customItem, items, parts } from "@memoa/core/assistant";
 import demo from "@memoa/demo";
 import type { RefreshOutcome } from "@memoa/contracts";
 import { mergePatch, type Snapshot } from "../src/provider";
@@ -73,6 +74,11 @@ test("화면과 매핑에서 사용하지 않는 게임 리소스가 늘지 않�
   }
   for (const { icon } of eventRules) used.add(art("Events/" + icon));
   for (const rule of contentRules) used.add(art("Contents/" + rule.art));
+  for (const item of items) {
+    expect(itemArt(item), item.name).toMatch(/Equip\/\d+/);
+    used.add(itemArt(item));
+  }
+  for (const { id } of parts) used.add(itemArt(customItem(id, 160)!));
   used.add(eventIcon(""));
   const unused = sources.filter(({file}) => {
     const key = file.replace(/\.(png|webp)$/, "");

@@ -1,4 +1,5 @@
-import { items, type Equipment, type Goal, type Plan } from "./potential";
+import { customIn, items, type Equipment } from "./equipment";
+import type { Goal, Plan } from "./potential";
 
 type Clue = Goal & { at: number };
 export interface Clues {
@@ -65,6 +66,11 @@ export function findClues(raw: string, last?: Plan): Clues {
       }
   };
   takeItems();
+  const custom = found.length ? null : customIn(q);
+  if (custom) {
+    found.push(custom.item);
+    q = q.replace(custom.word, "◆");
+  }
   // ‘얼마’의 마를 마력으로 읽지 않는다.
   q = q.replace(/얼마/g, "○");
   q = q.replace(
