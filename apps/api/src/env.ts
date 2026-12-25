@@ -5,9 +5,13 @@ export interface Bindings {
   AI?: {
     run(model: string, input: {
       messages: { role: string; content: string }[];
+      chat_template_kwargs: { enable_thinking: false };
       max_tokens: number;
       temperature: number;
-    }): Promise<{ response?: string; usage?: { neurons?: number } }>;
+    }): Promise<{
+      choices?: { message?: { content?: string | null } }[];
+      usage?: { neurons?: number };
+    }>;
   };
   /** 넥슨 키를 암호화하는 32바이트(base64). 없으면 키를 연결할 수 없다 */
   KEY_SECRET?: string;

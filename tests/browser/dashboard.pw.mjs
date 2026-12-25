@@ -243,6 +243,7 @@ test("도우미 대화, 수동 설정, AI 없이도 조건 선택", async ({ pag
   await send("500억 안에 뜰 확률은?");
   await expect(latest).toContainText("6.26");
   await send("공30이랑 공33");
+  await expect(latest).toContainText("Gemma 4 ·");
   await latest.getByText("각각 비교 · AI 추천").click();
   await expect(latest.locator("article")).toHaveCount(2);
   await send("공30이랑 공33");

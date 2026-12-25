@@ -22,10 +22,12 @@ test("도우미는 로그인 사용자의 정해진 조건 표현만 분류하�
     const env: Bindings = {
       DB: db,
       AI: {
-        run: async (_m, { messages }) => {
+        run: async (_m, { messages, chat_template_kwargs }) => {
+          expect(chat_template_kwargs.enable_thinking).toBe(false);
           calls++;
           expect(messages[1]?.content).toBe("조건 A랑 조건 B");
-          return { response: calls === 1 ? "비교" : "관리자", usage: { neurons: 2 } };
+          const content = calls === 1 ? "비교" : "관리자";
+          return { choices: [{ message: { content } }], usage: { neurons: 2 } };
         },
       },
     };
@@ -73,6 +75,8 @@ test("도우미는 로그인 사용자의 정해진 조건 표현만 분류하�
     expect((await request(1)).status).toBe(429);
     time += 120000;
     expect((await request(0)).status).toBe(200);
+    env.AI = { run: async () => ({ choices: [{ message: { content: "" } }] }) };
+    expect((await request(0)).status).toBe(503);
     env.AI = undefined;
     expect((await request(0)).status).toBe(503);
   } finally {

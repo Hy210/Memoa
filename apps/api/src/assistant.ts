@@ -49,6 +49,7 @@ export function assistantRoutes(app: App, runtime: Runtime) {
           { role: "system", content: prompt },
           { role: "user", content: phrase },
         ],
+        chat_template_kwargs: { enable_thinking: false },
         max_tokens: 24,
         temperature: 0,
       });
@@ -57,7 +58,8 @@ export function assistantRoutes(app: App, runtime: Runtime) {
         await DB.prepare("UPDATE assistant_usage SET neurons=neurons+? WHERE user_id=? AND day=?")
           .bind(usage - reserve, session.user, day)
           .run();
-      const value = result.response?.trim().replace(/\.$/, "");
+      const value = result.choices?.[0]?.message?.content?.trim().replace(/\.$/, "");
+      if (!value) return fail(c, "unavailable");
       const relation = value === "비교" || value === "동시" || value === "대안" || value === "변경" ? value : null;
       return c.json<RelationAnswer>({ relation });
     } catch {

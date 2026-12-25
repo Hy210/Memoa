@@ -28,6 +28,7 @@ type Turn = {
   ask?: Extract<Reply, { kind: "ask" }>;
   relation?: Extract<Reply, { kind: "relation" }>;
   suggested?: Relation | null;
+  status?: string;
   before?: Plan;
 };
 const examples = ["미트라 윗잠 공30% 메소로 하면 얼마야?", "거공 쌍드 아니면 드메", "에테뚝 쿨4초", "아케인 장갑 쌍크"];
@@ -162,23 +163,32 @@ export default function Assistant({ suggest, feedback, onExpired }: Props) {
     const reply = interpret(question, before ?? undefined, relation);
     const turn: Turn = { id: seq, question, before: before ?? undefined };
     if (reply.kind === "plans") {
+      turn.status = relation ? "선택한 조건으로 계산" : "규칙으로 해석";
       turn.answers = reply.plans.map((plan) => ({ plan, result: estimate(plan) }));
       if (turn.answers.length === 1 && turn.answers[0]?.result) setLast(turn.answers[0].plan);
     } else if (reply.kind === "ask") turn.ask = reply;
     else {
       turn.relation = reply;
       if (suggest) {
-        const finish = (value: Relation | null) => {
-          if (id.current !== seq) return;
-          setTurns((old) => old.map((t) => (t === turn ? { ...t, suggested: value } : t)));
+        const start = performance.now();
+        turn.status = "Gemma 4가 두 조건의 관계를 해석하고 있어요.";
+        const finish = (value: Relation | null, error?: string) => {
+          const seconds = ((performance.now() - start) / 1000).toFixed(2);
+          const status = error
+            ? error + " · 추천 없이 직접 선택해 주세요."
+            : "Gemma 4 · " +
+              seconds +
+              "초 · " +
+              (value ? "추천을 확인하고 선택해 주세요." : "의도가 모호해요. 직접 선택해 주세요.");
+          setTurns((old) => old.map((t) => (t === turn ? { ...t, suggested: value, status } : t)));
         };
-        const timer = window.setTimeout(() => finish(null), 3000);
+        const timer = window.setTimeout(() => finish(null, "AI 응답 시간 초과"), 10000);
         void suggest(reply.phrase)
           .then(
             (r) => finish(r.relation),
             (e) => {
               if (id.current === seq && isSignedOut(e)) onExpired();
-              else finish(null);
+              else finish(null, "AI 연결 실패");
             },
           )
           .finally(() => clearTimeout(timer));
@@ -216,6 +226,11 @@ export default function Assistant({ suggest, feedback, onExpired }: Props) {
               메소 재설정 비용을 계산해요.
             </p>
             <div>
+              {suggest && (
+                <button onClick={() => send("미트라 공30이랑 공33 뭐가 더 싸?")}>
+                  AI 예시 · 미트라 공30이랑 공33 뭐가 더 싸?
+                </button>
+              )}
               {examples.map((x) => (
                 <button key={x} onClick={() => send(x)}>
                   {x}
@@ -264,17 +279,9 @@ export default function Assistant({ suggest, feedback, onExpired }: Props) {
                     </button>
                   ))}
                 </div>
-                {suggest && (
-                  <small>
-                    {t.suggested
-                      ? "원하는 조건을 선택하면 계산해요."
-                      : t.suggested === null
-                        ? "추천 없이 직접 선택해 주세요."
-                        : "조건을 직접 선택할 수 있어요."}
-                  </small>
-                )}
               </>
             )}
+            {t.status && <small>{t.status}</small>}
             <Feedback feedback={feedback} onExpired={onExpired} />
           </div>
         ))}

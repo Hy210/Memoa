@@ -18,6 +18,7 @@
     "dev:live": "npm run dev -w @memoa/web -- --mode server",
     "measure": "vitest run apps/api/test/performance.test.ts --reporter=verbose",
     "dev:server": "npm run build:server -w @memoa/web && npm run dev -w @memoa/api",
+    "dev:ai": "npm run build:server -w @memoa/web && npm run dev -w @memoa/api -- --env local-ai",
     "invite": "npm run invite -w @memoa/api --silent --",
     "deploy": "npm run typecheck && npm test && npm run build:server -w @memoa/web && npm run deploy -w @memoa/api",
     "build:server": "npm run build:server -w @memoa/web",
