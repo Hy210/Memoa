@@ -255,6 +255,9 @@ test("도우미 대화, 수동 설정, AI 없이도 조건 선택", async ({ pag
   await page.getByRole("button", { name: "계산", exact: true }).click();
   await expect(latest).toContainText("거대한 공포");
   await expect(latest).not.toContainText("500억");
+  await send("제네무기 방무빼고 3줄은?");
+  await expect(latest).toContainText("107.57억");
+  await expect(latest).toContainText("공격력%·보공");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(input).toBeInViewport();
   await page.getByRole("button", { name: "새 대화" }).click();

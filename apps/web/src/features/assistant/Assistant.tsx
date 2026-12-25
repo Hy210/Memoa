@@ -44,6 +44,9 @@ function Card({ answer }: { answer: Answer }) {
         {plan.item.name} · {level(plan.item)}제 · {plan.additional ? "에디" : "윗잠"} 레전드리
       </small>
       <h3>{describe(plan.goals)}</h3>
+      {plan.goals.flat().some((g) => g.stat === "공보" || g.stat === "마보") && (
+        <small>방무 제외 · 공격력%와 마력%는 섞어서 세지 않아요. 두 기준의 확률은 같아요.</small>
+      )}
       {r ? (
         <>
           <div className="potential-key">

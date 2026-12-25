@@ -22,6 +22,7 @@ function parseGroup(text: string, prev?: Goal): Goal[] | null {
   if (!tokens || tokens.join("") !== q) return null;
   for (const token of tokens) {
     const stat = token.match(/^[^\d]+/)?.[0] ?? (tokens.length === 1 ? prev?.stat : undefined);
+    if ((stat === "공보" || stat === "마보") && !token.endsWith("줄")) return null;
     if (!stat) return null;
     const digits = token.match(/\d+/)?.[0];
     const lines = !digits || token.endsWith("줄");
@@ -116,6 +117,17 @@ export function interpret(raw: string, last?: Plan, relation?: Relation): Reply 
     .replace(/^에/, "")
     .replace(/(공|마)말고(마|공)(\d+)/, "$2$3");
   const plan = { item, additional, budget };
+  // 무기·일반 보조에서 방무를 뺀 유효 줄은 보공과 한 종류의 공/마 %만 센다.
+  if (/^[13]-/.test(item.table) && !compare && !either && !change) {
+    const target =
+      q.match(/^(공|마|물리|마법사)?(?:방무(?:를)?(?:빼고|제외하고|제외|없이)|노방무)(?:유효)?([123])줄$/) ??
+      q.match(/^(공|마|물리|마법사)?(?:유효)?([123])줄(?:방무(?:를)?(?:빼고|제외하고|제외|없이)|노방무)$/);
+    if (target) {
+      const magic = target[1]?.startsWith("마") ?? (previous?.stat === "마" || previous?.stat === "마보");
+      const goal = { stat: magic ? "마보" : "공보", value: Number(target[2]), lines: true, exact: false };
+      return { kind: "plans", plans: [{ ...plan, goals: [[goal]] }] };
+    }
+  }
   if (!q || /^(은|는|도|만|에)$/.test(q)) {
     if (last && (clear || money || side || found)) return { kind: "plans", plans: [{ ...plan, goals: last.goals }] };
     return ask("목표 옵션을 입력해 주세요.", examples);

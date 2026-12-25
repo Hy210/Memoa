@@ -27,6 +27,8 @@ function price(item: Equipment, additional: boolean) {
   );
 }
 const names: Record<string, string> = {
+  공보: "공격력%·보공 합계",
+  마보: "마력%·보공 합계",
   공: "공격력",
   마: "마력",
   드: "드롭률",
@@ -70,7 +72,10 @@ export function estimate(plan: Plan) {
     Object.entries(row).map(([key, w]) => {
       const stat = key.replace(/\d+$/, "");
       const delta = tests.map((g) => {
-        const match = g.stat === stat || (!g.lines && stat === "올" && ["힘", "덱", "인", "럭"].includes(g.stat));
+        const match =
+          (g.lines && (g.stat === "공보" || g.stat === "마보") && (stat === "보" || stat === g.stat[0])) ||
+          g.stat === stat ||
+          (!g.lines && stat === "올" && ["힘", "덱", "인", "럭"].includes(g.stat));
         return match ? (g.lines ? 1 : Number(key.slice(stat.length))) : 0;
       });
       return { key, w, delta };
