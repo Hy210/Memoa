@@ -19,6 +19,7 @@ export function serverProvider(): Provider {
       guild: guildService,
       feedback: async reason => void (await request("POST", "/assistant/feedback", { reason })),
       suggest: phrase => read<import("@memoa/contracts").RelationAnswer>("POST", "/assistant/relation", { phrase }),
+      aiUsage: () => read<import("@memoa/contracts").AiUsage>("GET", "/assistant/usage"),
       readQuestion: (question, last) => read<import("@memoa/contracts").ReadingAnswer>("POST", "/assistant/read", { question, last }),
       sundayImage: async (id) => (await read<NoticeImage>("POST", "/sunday", { id })).image,
       loadWeek: async week => sync(await read<Patch>("GET", "/revenue/" + encodeURIComponent(week))),

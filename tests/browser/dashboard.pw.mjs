@@ -231,6 +231,10 @@ test("도우미는 AI와 규칙이 같으면 계산하고 다르면 고르게 �
     { 종류: "기타", 관계: "하나", plans: [] },
   ];
   let hold;
+  const usage = [100, 2300, 9000];
+  await page.route("**/api/assistant/usage", (route) =>
+    route.fulfill({ json: { used: usage.length > 1 ? usage.shift() : usage[0], limit: 9000 } }),
+  );
   await page.route("**/api/assistant/read", async (route) => {
     sent.push(route.request().postDataJSON());
     await hold?.promise;
@@ -245,6 +249,17 @@ test("도우미는 AI와 규칙이 같으면 계산하고 다르면 고르게 �
     await input.press("Enter");
   };
   await expect(page.locator(".composer")).toContainText("Cloudflare AI로 보내");
+  await expect(page.locator(".assist-welcome")).not.toContainText("AI 예시");
+  const gauge = page.getByRole("button", { name: /^오늘 남은 AI 사용량/ });
+  await expect(gauge).toHaveAccessibleName("오늘 남은 AI 사용량 98%");
+  await gauge.click();
+  const detail = page.locator(".ai-gauge [role=status]");
+  await expect(detail).toContainText("8,900 / 9,000");
+  const edge = await detail.boundingBox();
+  expect(edge.x).toBeGreaterThanOrEqual(0);
+  expect(edge.x + edge.width).toBeLessThanOrEqual(page.viewportSize().width);
+  await page.keyboard.press("Escape");
+  await expect(detail).toHaveCount(0);
   hold = Promise.withResolvers();
   await send("나 미트라 공30 가고싶은데 돈 얼마 모아야됨?");
   await expect(latest.locator(".spinner")).toBeVisible();
@@ -253,7 +268,9 @@ test("도우미는 AI와 규칙이 같으면 계산하고 다르면 고르게 �
   await expect(latest.locator(".spinner")).toHaveCount(0);
   await expect(latest).toContainText("1,487");
   await send("그럼 33퍼는?");
-  await expect(latest).toContainText("규칙으로 해석");
+  await expect(latest).toContainText("공격력 33%");
+  await expect(latest).not.toContainText("규칙으로 해석");
+  await expect(page.getByRole("button", { name: "오늘 남은 AI 사용량 74%" })).toBeVisible();
   expect(sent).toEqual([{ question: "나 미트라 공30 가고싶은데 돈 얼마 모아야됨?", last: null }]);
   await send("아 마33 언제 뜨냐 평균 얼만데");
   await expect(latest).toContainText("어느 쪽인가요?");

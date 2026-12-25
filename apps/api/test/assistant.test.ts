@@ -134,6 +134,15 @@ test("규칙이 못 읽은 질문은 로그인 사용자만 AI로 해석하고 �
     expect(await (await request(0, ok)).json()).toEqual({ answer: null });
     content = "";
     expect((await request(0, ok)).status).toBe(503);
+    const usage = (index: number) =>
+      app.request("http://localhost/api/assistant/usage", { headers: { cookie: COOKIE + "=" + tokens[index] } }, env);
+    // 지난 날짜의 사용량은 세지 않는다.
+    await db.prepare("INSERT INTO users(id) VALUES('old')").run();
+    await db.prepare("INSERT INTO assistant_usage(user_id,day,calls,neurons) VALUES('old',1,1,500)").run();
+    expect(await (await usage(0)).json()).toEqual({ used: 39, limit: 9000 });
+    expect((await usage(1)).status).toBe(403);
+    expect((await usage(2)).status).toBe(401);
+    await db.prepare("DELETE FROM assistant_usage WHERE user_id='old'").run();
     await db.prepare("UPDATE assistant_usage SET neurons=8990").run();
     expect((await request(0, ok)).status).toBe(429);
     expect(sent).toHaveLength(3);

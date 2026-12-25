@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   crossCheck,
   describe,
@@ -17,12 +17,14 @@ import {
   type Relation,
   type Reply,
 } from "@memoa/core/assistant";
+import type { AiUsage } from "@memoa/contracts";
 import type { Hero } from "@memoa/core";
 import type { Provider } from "../../provider";
 import { isSignedOut } from "../../server/errors";
 import { Face, Sprite } from "../../components/marks";
 import { art, gearOf, itemArt } from "../../artwork";
 import { fmt, money } from "./format";
+import { AiGauge } from "./AiGauge";
 import { cubeArt, cubeName, CubePicker, type Chosen } from "./CubePicker";
 import { ManualDialog } from "./ManualDialog";
 import "./assistant.css";
@@ -32,6 +34,7 @@ type Props = {
   hero?: Hero;
   feedback?: NonNullable<Provider["live"]>["feedback"];
   suggest?: NonNullable<Provider["live"]>["suggest"];
+  aiUsage?: NonNullable<Provider["live"]>["aiUsage"];
   readQuestion?: NonNullable<Provider["live"]>["readQuestion"];
   onExpired(): void;
 };
@@ -182,7 +185,7 @@ function Feedback({ feedback, onExpired }: Pick<Props, "feedback" | "onExpired">
     </details>
   );
 }
-export default function Assistant({ hero, suggest, readQuestion, feedback, onExpired }: Props) {
+export default function Assistant({ hero, suggest, aiUsage, readQuestion, feedback, onExpired }: Props) {
   const gear = hero ? gearOf(hero.job) : null;
   const [turns, setTurns] = useState<Turn[]>([]);
   const [chosen, setChosen] = useState<Chosen>({});
@@ -198,6 +201,12 @@ export default function Assistant({ hero, suggest, readQuestion, feedback, onExp
     },
     [],
   );
+  const [usage, setUsage] = useState<AiUsage>();
+  const refreshUsage = useCallback(() => {
+    // 게이지는 참고용이라 실패하면 마지막 값을 그대로 둔다.
+    void aiUsage?.().then(setUsage, () => {});
+  }, [aiUsage]);
+  useEffect(refreshUsage, [refreshUsage]);
   useEffect(() => {
     const el = list.current;
     if (el) el.scrollTop = el.scrollHeight;
@@ -232,7 +241,7 @@ export default function Assistant({ hero, suggest, readQuestion, feedback, onExp
     const reply = interpret(taken.text, before ?? undefined, relation);
     const turn: Turn = { id: seq, question, before: before ?? undefined };
     if (reply.kind === "plans") {
-      turn.status = relation ? "선택한 조건으로 계산" : "규칙으로 해석";
+      turn.status = relation && "선택한 조건으로 계산";
       turn.answers = apply(reply.plans);
       if (turn.answers.length === 1 && keeps(turn.answers[0]!)) setLast(turn.answers[0]!.plan);
     } else if (reply.kind === "ask") {
@@ -261,13 +270,15 @@ export default function Assistant({ hero, suggest, readQuestion, feedback, onExp
           else finish({ ask: checked.kind === "outside" ? unsupported : reply, status: failed });
         };
         const timer = window.setTimeout(() => settle(null, "AI 응답이 늦어 규칙으로만 읽었어요."), 8000);
-        void readQuestion(taken.text, before ? writePlan(before) : null).then(
-          ({ answer }) => settle(answer),
-          (e) => {
-            if (id.current === seq && isSignedOut(e)) onExpired();
-            else settle(null, "AI에 연결하지 못해 규칙으로만 읽었어요.");
-          },
-        );
+        void readQuestion(taken.text, before ? writePlan(before) : null)
+          .then(
+            ({ answer }) => settle(answer),
+            (e) => {
+              if (id.current === seq && isSignedOut(e)) onExpired();
+              else settle(null, "AI에 연결하지 못해 규칙으로만 읽었어요.");
+            },
+          )
+          .finally(refreshUsage);
       } else turn.ask = reply;
     } else {
       turn.relation = reply;
@@ -294,7 +305,10 @@ export default function Assistant({ hero, suggest, readQuestion, feedback, onExp
               else finish(null, "AI 연결 실패");
             },
           )
-          .finally(() => clearTimeout(timer));
+          .finally(() => {
+            clearTimeout(timer);
+            refreshUsage();
+          });
       }
     }
     setTurns((old) => [...old.slice(-39), turn]);
@@ -336,6 +350,7 @@ export default function Assistant({ hero, suggest, readQuestion, feedback, onExp
         >
           새 대화
         </button>
+        {usage && <AiGauge usage={usage} />}
       </div>
       <div ref={list} className="dialogue" role="log" aria-label="계산 대화">
         {!turns.length && (
@@ -348,11 +363,6 @@ export default function Assistant({ hero, suggest, readQuestion, feedback, onExp
               메소와 큐브 비용을 계산해요.
             </p>
             <div>
-              {suggest && (
-                <button onClick={() => send("미트라 공30이랑 공33 뭐가 더 싸?")}>
-                  AI 예시 · 미트라 공30이랑 공33 뭐가 더 싸?
-                </button>
-              )}
               {examples.map((x) => (
                 <button key={x} onClick={() => send(x)}>
                   {x}

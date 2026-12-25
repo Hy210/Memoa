@@ -2,6 +2,8 @@ import type { Hero, Ledger, Notice, Weekly } from "@memoa/core";
 export type RelationAnswer = { relation: "비교" | "동시" | "대안" | "변경" | null };
 /** Gemma가 만든 JSON. 화면은 core의 crossCheck를 거친 조건만 쓴다. */
 export type ReadingAnswer = { answer: unknown };
+/** 메모아가 오늘(UTC) 쓴 Workers AI 사용량과 앱의 하루 한도. 단위는 Neurons */
+export type AiUsage = { used: number; limit: number };
 export type AssistantIssue = "장비" | "옵션" | "수치" | "맥락" | "계산";
 
 /** 저장된 기록. 이 응답을 만들 때는 넥슨을 호출하지 않는다. */
