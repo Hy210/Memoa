@@ -291,7 +291,7 @@ test("제안하는 목표는 장비에서 나올 수 있고, 질문으로 옮겨
     "LUK 39%",
   ]);
   expect(presets(plan("미트라 공30").item, false, "인").every((x) => x.goals[0]!.stat === "마")).toBe(true);
-  expect(plan("컴언컨 럭30").item.name).toBe("컴플리트 언더컨트롤");
+  expect(plan("언컨 럭30").item.name).toBe("컴플리트 언더컨트롤");
 });
 
 test("블랙과 화이트 에디셔널은 메소와 확률이 같고 골드는 레전드리 줄이 드물다", () => {
