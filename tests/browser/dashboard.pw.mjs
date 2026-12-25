@@ -278,40 +278,54 @@ test("도우미는 AI와 규칙이 같으면 계산하고 다르면 고르게 �
   await expect(input).toBeInViewport();
 });
 
-test("도우미 직접 설정은 장비에 맞는 목표를 제안하고 목록에 없는 장비도 계산", async ({ page }) => {
+test("도우미는 대표 캐릭터에 맞는 장비를 보여 주고 목록에 없는 장비도 계산", async ({ page }) => {
   await page.goto("/#/assistant");
-  await page.getByText("직접 설정").click();
-  const form = page.getByRole("form", { name: "직접 설정" });
+  await expect(page.locator(".assist-welcome")).toContainText("별빛산책님, 무엇을 도와드릴까요?");
+  await page.getByRole("button", { name: "장비 골라서 계산" }).click();
+  const form = page.getByRole("dialog", { name: "장비 골라서 계산" });
   const press = (name) => form.getByRole("button", { name, exact: true }).click();
-  const offers = form.getByRole("group", { name: "추천 목표" });
-  await press("장갑");
-  await expect(offers.getByRole("button", { name: "쌍크", exact: true })).toBeVisible();
+  const back = async () => {
+    const button = form.getByRole("button", { name: "장비 바꾸기" });
+    if (await button.isVisible()) await button.click();
+  };
+  const offers = form.getByRole("group", { name: "많이 찾는 목표" });
+  // 팬텀은 도적 방어구와 LUK
+  await expect(form.getByRole("button", { name: "에테르넬 모자" }).locator("img")).toHaveAttribute("srcset", /1005983/);
+  await press("아케인셰이드 장갑");
+  await expect(offers).toContainText("쌍크+LUK");
+  await expect(offers).not.toContainText("STR");
   await expect(offers).not.toContainText("공30%");
-  await press("무기·보조·엠블렘");
+  await back();
   await press("미트라의 분노");
   await expect(offers).toContainText("공30%");
   await expect(offers).not.toContainText("쌍크");
+  await back();
+  await press("컴플리트 언더컨트롤");
+  await expect(form).toContainText("200레벨 기계 심장");
   // 목록에 없는 장비와 직접 적은 목표
-  await press("직접 입력");
+  await back();
+  await press("부위와 레벨로 고르기");
   await form.getByLabel("장비 부위").selectOption({ label: "모자" });
   await form.getByLabel("착용 레벨").fill("90");
   await expect(form).toContainText("120~300");
-  await expect(form.getByRole("button", { name: "계산" })).toBeDisabled();
+  const submit = form.getByRole("button", { name: "자세히 보기" });
+  await expect(submit).toBeDisabled();
   await form.getByLabel("착용 레벨").fill("160");
   await press("쿨2초");
   await press("+ 함께 필요한 옵션");
-  await form.getByLabel("옵션 2", { exact: true }).selectOption({ label: "LUK" });
+  await expect(form.getByLabel("옵션 2", { exact: true })).toHaveValue("럭");
   await form.getByLabel("수치 2").fill("60");
   await expect(form).toContainText("나올 수 없는 조합");
   await form.getByLabel("수치 2").fill("12");
+  await expect(form.locator("output")).toContainText("억 메소");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await expect(form.getByRole("button", { name: "계산" })).toBeInViewport();
-  await form.getByRole("button", { name: "계산" }).click();
+  await expect(submit).toBeInViewport();
+  await submit.click();
+  await expect(form).toHaveCount(0);
   const card = page.locator(".exchange").last().locator("article");
   await expect(card).toContainText("160제 모자 · 윗잠");
   await expect(card).toContainText("쿨감 2초 이상 + LUK 12% 이상");
   await expect(card.locator("img")).toHaveAttribute("srcset", /slot6/);
-  await expect(card).not.toContainText("공식 확률표");
   await expect(card).not.toContainText("재추첨");
 });
 
@@ -347,11 +361,12 @@ test("도우미 대화, 수동 설정, AI 없이도 조건 선택", async ({ pag
   await expect(latest).toContainText("추천 없이");
   await latest.getByText("하나라도").click();
   await expect(latest).toContainText("또는");
-  await page.getByText("직접 설정").click();
-  await page.getByRole("button", { name: "칠흑", exact: true }).click();
+  await page.getByRole("button", { name: "장비 골라서 계산" }).click();
+  if (await page.getByRole("button", { name: "장비 바꾸기" }).isVisible())
+    await page.getByRole("button", { name: "장비 바꾸기" }).click();
   await page.getByRole("button", { name: "거대한 공포" }).click();
   await page.getByRole("button", { name: "드메", exact: true }).click();
-  await page.getByRole("button", { name: "계산", exact: true }).click();
+  await page.getByRole("button", { name: "자세히 보기" }).click();
   await expect(latest).toContainText("거대한 공포");
   await expect(latest).not.toContainText("500억");
   await send("제네무기 방무빼고 3줄은?");

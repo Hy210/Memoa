@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { parseHeroes, RECORD_TTL } from "@memoa/core";
 import { expect, test } from "vitest";
 import catalog from "../../../packages/core/src/data/crystals.json";
-import { art, bossIcon, bossNames, contentArt, difficultyArt, eventIcon, itemArt, jobArt, worldNames, worldArt } from "../src/artwork";
+import { art, bossIcon, bossNames, contentArt, difficultyArt, eventIcon, gearOf, itemArt, jobArt, worldNames, worldArt } from "../src/artwork";
 import sources from "../src/assets/sources.json";
 import contentRules from "../src/data/contents.json";
 import eventRules from "../src/data/event-icons.json";
@@ -12,7 +12,7 @@ import demo from "@memoa/demo";
 import type { RefreshOutcome } from "@memoa/contracts";
 import { mergePatch, type Snapshot } from "../src/provider";
 import { refreshAll } from "../src/refresh";
-import { filterHeroes, NO_FILTER, optionsOf, trackedFirst } from "../src/tracking";
+import { filterHeroes, leadHero, NO_FILTER, optionsOf, trackedFirst } from "../src/tracking";
 
 const heroes = parseHeroes(demo.roster, String);
 const ids = (list: { id: string }[]) => list.map((hero) => hero.id);
@@ -75,8 +75,10 @@ test("화면과 매핑에서 사용하지 않는 게임 리소스가 늘지 않�
   for (const { icon } of eventRules) used.add(art("Events/" + icon));
   for (const rule of contentRules) used.add(art("Contents/" + rule.art));
   for (const item of items) {
-    expect(itemArt(item), item.name).toMatch(/Equip\/\d+/);
-    used.add(itemArt(item));
+    for (const line of [0, 1, 2, 3, 4]) {
+      expect(itemArt(item, line), item.name).toMatch(/Equip\/\d+/);
+      used.add(itemArt(item, line));
+    }
   }
   for (const { id } of parts) used.add(itemArt(customItem(id, 160)!));
   used.add(eventIcon(""));
@@ -96,6 +98,19 @@ test("이름, 월드, 직업 필터를 함께 적용하고 이름 검색은 직�
   expect(ids(filterHeroes(heroes, none, { ...NO_FILTER, query: "새벽", world: "스카니아", job: "팔라딘" }))).toEqual(["demo-11"]);
   expect(ids(filterHeroes(heroes, new Set(["demo-3"]), { ...NO_FILTER, onlyTracked: true }))).toEqual(["demo-3"]);
   expect(optionsOf(heroes, "world")).toEqual(["루나", "스카니아", "엘리시움", "챌린저스2"]);
+});
+
+test("대표 캐릭터는 관리 중인 캐릭터 가운데 레벨이 가장 높고 직업에 맞는 장비를 쓴다", () => {
+  const managed = heroes.filter((h) => ["demo-12", "demo-9"].includes(h.id));
+  expect(leadHero(managed)?.level).toBe(Math.max(...managed.map((h) => h.level)));
+  expect(leadHero([])).toBeUndefined();
+  const hat = items.find((x) => x.name === "에테르넬 모자")!;
+  const lines = ["아델", "비숍", "신궁", "팬텀", "은월"].map((job) => gearOf(job)!);
+  expect(lines.map((g) => g.stat)).toEqual(["힘", "인", "덱", "럭", "힘"]);
+  expect(new Set(lines.map((g) => itemArt(hat, g.line))).size).toBe(5);
+  expect(gearOf("제논")).toEqual({ line: 3, stat: "올" });
+  expect(gearOf("데몬어벤져")?.stat).toBe("HP");
+  expect(gearOf("처음 보는 직업")).toBeNull();
 });
 
 test("추적 중인 캐릭터를 앞에, 그 안에서는 레벨순으로 둔다", () => {

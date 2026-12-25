@@ -13,14 +13,18 @@ import {
   type Relation,
   type Reply,
 } from "@memoa/core/assistant";
+import type { Hero } from "@memoa/core";
 import type { Provider } from "../../provider";
 import { isSignedOut } from "../../server/errors";
-import { Sprite } from "../../components/marks";
-import { art, itemArt } from "../../artwork";
-import { ManualForm } from "./ManualForm";
+import { Face, Sprite } from "../../components/marks";
+import { art, gearOf, itemArt } from "../../artwork";
+import { fmt, money } from "./format";
+import { ManualDialog } from "./ManualDialog";
 import "./assistant.css";
 
 type Props = {
+  /** 대표 캐릭터 */
+  hero?: Hero;
   feedback?: NonNullable<Provider["live"]>["feedback"];
   suggest?: NonNullable<Provider["live"]>["suggest"];
   readQuestion?: NonNullable<Provider["live"]>["readQuestion"];
@@ -42,8 +46,6 @@ type Turn = {
   before?: Plan;
 };
 const examples = ["미트라 윗잠 공30% 메소로 하면 얼마야?", "거공 쌍드 아니면 드메", "에테뚝 쿨4초", "아케인 장갑 쌍크"];
-const fmt = (n: number) => n.toLocaleString("ko-KR", { maximumFractionDigits: 2 });
-const money = (n: number) => (n >= 1e8 ? fmt(n / 1e8) + "억" : fmt(n / 1e4) + "만");
 const percent = (n: number) => Number((100 * n).toPrecision(5)) + "%";
 const labels = { 비교: "각각 비교", 대안: "하나라도", 동시: "모두 충족", 변경: "뒤 조건으로 변경" };
 
@@ -53,13 +55,13 @@ const planLabel = (plan: Plan) =>
     .join(" · ");
 const solve = (plans: Plan[]): Answer[] => plans.map((plan) => ({ plan, result: estimate(plan) }));
 
-function Card({ answer }: { answer: Answer }) {
+function Card({ answer, line }: { answer: Answer; line?: number }) {
   const { plan, result: r } = answer;
   return (
     <article className="potential-result">
       <header>
         <span className="item-icon">
-          <Sprite src={itemArt(plan.item)} />
+          <Sprite src={itemArt(plan.item, line)} />
         </span>
         <div>
           <small>
@@ -150,7 +152,8 @@ function Feedback({ feedback, onExpired }: Pick<Props, "feedback" | "onExpired">
     </details>
   );
 }
-export default function Assistant({ suggest, readQuestion, feedback, onExpired }: Props) {
+export default function Assistant({ hero, suggest, readQuestion, feedback, onExpired }: Props) {
+  const gear = hero ? gearOf(hero.job) : null;
   const [turns, setTurns] = useState<Turn[]>([]);
   const [last, setLast] = useState<Plan>();
   const [input, setInput] = useState("");
@@ -167,7 +170,7 @@ export default function Assistant({ suggest, readQuestion, feedback, onExpired }
   useEffect(() => {
     const el = list.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [turns, manual]);
+  }, [turns]);
   function send(raw: string, relation?: Relation, before: Plan | undefined | null = last) {
     const question = raw.trim();
     if (!question) return;
@@ -283,8 +286,8 @@ export default function Assistant({ suggest, readQuestion, feedback, onExpired }
       <div ref={list} className="dialogue" role="log" aria-label="계산 대화">
         {!turns.length && (
           <div className="assist-welcome">
-            <Sprite src={art("Events/quest")} />
-            <h2>어떤 잠재능력을 노리세요?</h2>
+            {hero ? <Face job={hero.job} /> : <Sprite src={art("Events/quest")} />}
+            <h2>{hero && `${hero.name}님, `}무엇을 도와드릴까요?</h2>
             <p>
               장비와 목표를 적으면 레전드리 3줄 기준으로
               <br />
@@ -318,7 +321,7 @@ export default function Assistant({ suggest, readQuestion, feedback, onExpired }
               {t.question}
             </button>
             {t.answers?.map((answer, j) => (
-              <Card key={j} answer={answer} />
+              <Card key={j} answer={answer} line={gear?.line} />
             ))}
             {(t.answers?.length ?? 0) > 1 && <small>비교 전 조건을 유지해요.</small>}
             {t.ask && (
@@ -370,11 +373,8 @@ export default function Assistant({ suggest, readQuestion, feedback, onExpired }
         ))}
       </div>
       <div className="composer">
-        {manual && <ManualForm last={last} onSubmit={calculate} />}
         <div className="suggestions">
-          <button aria-expanded={manual} onClick={() => setManual(!manual)}>
-            {manual ? "설정 닫기" : "직접 설정"}
-          </button>
+          <button onClick={() => setManual(true)}>장비 골라서 계산</button>
           {last &&
             ["500억 안에?", last.additional ? "윗잠으로" : "에디로", "예산 초기화"].map((x) => (
               <button key={x} onClick={() => send(x)}>
@@ -406,6 +406,7 @@ export default function Assistant({ suggest, readQuestion, feedback, onExpired }
         <small>주스탯 %는 올스탯 포함 · 질문을 누르면 수정할 수 있어요.</small>
         {readQuestion && <small>규칙으로 읽지 못한 질문은 Cloudflare AI로 보내 해석해요.</small>}
       </div>
+      {manual && <ManualDialog last={last} gear={gear} onSubmit={calculate} onClose={() => setManual(false)} />}
     </main>
   );
 }

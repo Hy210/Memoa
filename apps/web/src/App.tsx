@@ -11,6 +11,7 @@ import { TaskTabs } from "./components/TaskTabs";
 import { TopBar } from "./components/TopBar";
 import type { Provider, Snapshot } from "./provider";
 import { go, useRoute } from "./route";
+import { leadHero } from "./tracking";
 import { useDashboard } from "./useDashboard";
 
 const GuildBoard = lazy(() => import("./features/guild/GuildBoard"));
@@ -87,7 +88,7 @@ export function App({ provider, initial, notice, onSignedOut }: Props) {
           <ConnectForm action="확인하고 연결" connect={actions.connect} onExpired={onSignedOut} />
         </main>
       );
-    if (route === "assistant") return <Assistant feedback={source === "nexon" ? provider.live?.feedback : undefined} suggest={source === "nexon" ? provider.live?.suggest : undefined} readQuestion={source === "nexon" ? provider.live?.readQuestion : undefined} onExpired={onSignedOut} />;
+    if (route === "assistant") return <Assistant hero={leadHero(heroes)} feedback={source === "nexon" ? provider.live?.feedback : undefined} suggest={source === "nexon" ? provider.live?.suggest : undefined} readQuestion={source === "nexon" ? provider.live?.readQuestion : undefined} onExpired={onSignedOut} />;
     if (heroes.length > 0) {
       const shared = { heroes, now, onOpen: open };
       if (route === "board") return <BossBoard {...shared} weeks={weeks} />;

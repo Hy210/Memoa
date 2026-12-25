@@ -1,5 +1,5 @@
 import { hasMainAttack, level, partOf, type Equipment } from "./equipment";
-import { estimate, ratesOf, type Goal, type Plan } from "./potential";
+import { estimate, ratesOf, statNames, type Goal, type Plan } from "./potential";
 
 export interface Preset {
   label: string;
@@ -19,31 +19,36 @@ export function statsOf(item: Equipment, additional: boolean): string[] {
 const percent = (stat: string, value: number): Goal => ({ stat, value, lines: false, exact: false });
 const lines = (stat: string, value: number): Goal => ({ stat, value, lines: true, exact: false });
 const main = ["힘", "덱", "인", "럭"];
-/** 장비에 맞는 자주 쓰는 목표. 나올 수 없는 조합은 뺀다. */
-export function presets(item: Equipment, additional: boolean): Preset[] {
+/**
+ * 장비에 맞는 자주 쓰는 목표. 나올 수 없는 조합은 뺀다.
+ * 주스탯을 알면 그 스탯만 여러 수치로, 모르면 네 스탯을 모두 보여 준다. INT면 마력, 그 밖에는 공격력이다.
+ */
+export function presets(item: Equipment, additional: boolean, stat?: string): Preset[] {
   const part = partOf(item);
   const high = level(item) > 200;
+  const stats = stat ? [stat] : main;
+  const powers = stat ? [stat === "인" ? "마" : "공"] : ["공", "마"];
   const list: Preset[] = [];
   const add = (label: string, ...goals: Goal[]) => list.push({ label, goals });
   const attack = (values: number[]) => {
-    for (const stat of ["공", "마"]) for (const v of values) add(stat + v + "%", percent(stat, v));
+    for (const power of powers) for (const v of values) add(power + v + "%", percent(power, v));
   };
-  if (part === 2) attack(additional ? [21, 30, 33] : [30, 33]);
+  if (part === 2) attack(additional ? [21, 30, 33] : stat ? [30, 33, 36] : [30, 33]);
   else if (hasMainAttack(item)) {
-    if (!additional) {
-      add("공·보공 3줄", lines("공보", 3));
-      add("마·보공 3줄", lines("마보", 3));
-      add("보보공", lines("보", 2), lines("공", 1));
-      add("보보마", lines("보", 2), lines("마", 1));
-    }
+    if (!additional)
+      for (const power of powers) {
+        add(power + "·보공 3줄", lines(power + "보", 3));
+        add("보보" + power, lines("보", 2), lines(power, 1));
+        if (stat) add("보" + power + power, lines("보", 1), lines(power, 2));
+      }
     attack(additional ? [21, 30, 33] : [21, 30]);
   } else {
     if (part === 11) {
-      add("크뎀 1줄", lines("크", 1));
       if (!additional) {
         add("쌍크", lines("크", 2));
-        for (const stat of main) add("쌍크+" + stat, lines("크", 2), lines(stat, 1));
+        for (const s of stats) add("쌍크+" + (statNames[s] ?? s), lines("크", 2), lines(s, 1));
       }
+      add("크뎀 1줄", lines("크", 1));
     }
     if (part === 6) for (const v of additional ? [1, 2] : [2, 4, 6]) add("쿨" + v + "초", percent("쿨", v));
     if (part >= 15 && part <= 19 && !additional) {
@@ -51,8 +56,21 @@ export function presets(item: Equipment, additional: boolean): Preset[] {
       add("쌍드", lines("드", 2));
       add("쌍메", lines("메", 2));
     }
-    for (const v of additional ? (high ? [23, 25] : [20, 22]) : high ? [33, 36] : [30, 33])
-      for (const stat of main) add(stat + v + "%", percent(stat, v));
+    // 올스탯은 한 줄이 낮아 합계도 따로 둔다.
+    const values =
+      stat === "올"
+        ? additional
+          ? [14, 16, 17, 19]
+          : [21, 24, 27]
+        : additional
+          ? high
+            ? [21, 23, 25]
+            : [18, 20, 22]
+          : high
+            ? [30, 33, 36, 39]
+            : [27, 30, 33, 36];
+    const shown = stat ? values : values.slice(1, 3);
+    for (const v of shown) for (const s of stats) add((statNames[s] ?? s) + " " + v + "%", percent(s, v));
   }
   return list.filter(({ goals }) => estimate({ item, additional, goals: [goals] }));
 }

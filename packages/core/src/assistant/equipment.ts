@@ -2,6 +2,8 @@ import list from "./items.json";
 
 export interface Equipment {
   name: string;
+  /** 좁은 자리에 쓰는 이름 */
+  short: string;
   aliases: string[];
   /** 공식 확률 검색의 부위 번호-착용 레벨 */
   table: string;
@@ -44,7 +46,7 @@ export function customItem(part: number, lv: number): Equipment | null {
   const found = parts.find((p) => p.id === part);
   if (!found || !Number.isInteger(lv) || lv < customLevels.min || lv > customLevels.max) return null;
   const table = part + "-" + lv;
-  const item = made.get(table) ?? { name: lv + "제 " + found.name, aliases: [], table };
+  const item = made.get(table) ?? { name: lv + "제 " + found.name, short: found.name, aliases: [], table };
   made.set(table, item);
   return item;
 }

@@ -268,9 +268,9 @@ test("제안하는 목표는 장비에서 나올 수 있고, 질문으로 옮겨
   for (const item of all)
     for (const additional of [false, true]) {
       if (!ratesOf(item, additional)) continue;
-      const list = presets(item, additional);
-      expect(list.length, item.name).toBeGreaterThan(3);
-      for (const { goals } of list) {
+      const lists = [undefined, "힘", "덱", "인", "럭", "올", "HP"].map((stat) => presets(item, additional, stat));
+      for (const list of lists) expect(list.length, item.name).toBeGreaterThan(1);
+      for (const { goals } of lists.flat()) {
         const p = { item, additional, goals: [goals], budget: undefined };
         for (const g of goals) expect(statsOf(item, additional)).toContain(g.stat);
         expect(plan(phrase(p)), phrase(p)).toEqual(p);
@@ -281,4 +281,13 @@ test("제안하는 목표는 장비에서 나올 수 있고, 질문으로 옮겨
   expect(labels("앜장 쌍크")).not.toContain("공30%");
   expect(labels("미트라 공30")).toEqual(["공30%", "공33%", "마30%", "마33%"]);
   expect(statsOf(plan("거공 드메").item, false)).not.toContain("크");
+  // 주스탯을 알면 그 스탯과 공격력 또는 마력만 제안한다.
+  expect(presets(plan("에테어깨 럭30").item, false, "럭").map((x) => x.label)).toEqual([
+    "LUK 30%",
+    "LUK 33%",
+    "LUK 36%",
+    "LUK 39%",
+  ]);
+  expect(presets(plan("미트라 공30").item, false, "인").every((x) => x.goals[0]!.stat === "마")).toBe(true);
+  expect(plan("컴언컨 럭30").item.name).toBe("컴플리트 언더컨트롤");
 });

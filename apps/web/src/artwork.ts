@@ -35,9 +35,26 @@ const ALIASES: Record<string, string> = {
 export function slotArt(part: number): string {
   return art("Equip/slot" + (part === 4 || part === 5 ? 3 : part === 8 ? 7 : part));
 }
-/** 장비 아이콘. 방어구는 전사 장비로 통일하고, 목록에 없는 장비는 부위 칸을 보여 준다. */
-export function itemArt(item: { name: string; table: string }): string {
-  const id = (equipment as Record<string, string>)[item.name];
+/** 직업군 방어구 그림의 순서: 전사 마법사 궁수 도적 해적 */
+export interface Gear {
+  line: number;
+  /** 잠재에서 주로 찾는 스탯 */
+  stat: string;
+}
+const STATS: Record<string, string> = {
+  데몬어벤져: "HP", 제논: "올", 캡틴: "덱", 메카닉: "덱", 엔젤릭버스터: "덱",
+};
+/** 직업의 방어구 계열과 주스탯. 모르는 직업은 null. 제논은 도적 방어구로 보여 준다. */
+export function gearOf(job: string): Gear | null {
+  const name = job.replace(/\s/g, "");
+  const { role } = jobArt(job);
+  if (!role) return null;
+  return { line: role === 5 ? 3 : role === 6 ? 4 : role - 1, stat: STATS[name] ?? ["힘", "인", "덱", "럭", "힘", "힘"][role - 1]! };
+}
+/** 장비 아이콘. 직업군마다 다른 장비는 line에 맞추고, 목록에 없는 장비는 부위 칸을 보여 준다. */
+export function itemArt(item: { name: string; table: string }, line = 0): string {
+  const entry = (equipment as Record<string, string | string[]>)[item.name];
+  const id = Array.isArray(entry) ? entry[line] : entry;
   return id ? art("Equip/" + id) : slotArt(Number(item.table.split("-")[0]));
 }
 

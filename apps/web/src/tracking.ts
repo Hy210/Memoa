@@ -22,6 +22,10 @@ export function filterHeroes(heroes: readonly Hero[], chosen: ReadonlySet<string
   );
 }
 
+/** 대표 캐릭터. 관리 중인 캐릭터 가운데 레벨이 가장 높은 하나 */
+export const leadHero = (heroes: readonly Hero[]): Hero | undefined =>
+  heroes.reduce<Hero | undefined>((top, hero) => (top && top.level >= hero.level ? top : hero), undefined);
+
 export const optionsOf = (heroes: readonly Hero[], key: "world" | "job"): string[] =>
   [...new Set(heroes.map((hero) => hero[key]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ko"));
 

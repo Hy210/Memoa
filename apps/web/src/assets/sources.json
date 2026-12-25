@@ -936,5 +936,153 @@
   {
     "file": "Equip/slot20.png",
     "path": "UI/UIWindow4.img/Equip/Equip/Slots/28"
+  },
+  {
+    "file": "Equip/1672095.png",
+    "path": "Character/Android/01672095.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1190556.png",
+    "path": "Character/Accessory/01190556.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1190557.png",
+    "path": "Character/Accessory/01190557.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1190558.png",
+    "path": "Character/Accessory/01190558.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1190559.png",
+    "path": "Character/Accessory/01190559.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1042255.png",
+    "path": "Character/Coat/01042255.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1042256.png",
+    "path": "Character/Coat/01042256.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1042257.png",
+    "path": "Character/Coat/01042257.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1042258.png",
+    "path": "Character/Coat/01042258.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1042434.png",
+    "path": "Character/Coat/01042434.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1042435.png",
+    "path": "Character/Coat/01042435.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1042436.png",
+    "path": "Character/Coat/01042436.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1042437.png",
+    "path": "Character/Coat/01042437.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1062166.png",
+    "path": "Character/Pants/01062166.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1062167.png",
+    "path": "Character/Pants/01062167.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1062168.png",
+    "path": "Character/Pants/01062168.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1062169.png",
+    "path": "Character/Pants/01062169.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1062286.png",
+    "path": "Character/Pants/01062286.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1062287.png",
+    "path": "Character/Pants/01062287.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1062288.png",
+    "path": "Character/Pants/01062288.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1062289.png",
+    "path": "Character/Pants/01062289.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1003798.png",
+    "path": "Character/Cap/01003798.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1003799.png",
+    "path": "Character/Cap/01003799.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1003800.png",
+    "path": "Character/Cap/01003800.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1003801.png",
+    "path": "Character/Cap/01003801.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1004423.png",
+    "path": "Character/Cap/01004423.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1004424.png",
+    "path": "Character/Cap/01004424.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1004425.png",
+    "path": "Character/Cap/01004425.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1004426.png",
+    "path": "Character/Cap/01004426.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1004809.png",
+    "path": "Character/Cap/01004809.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1004810.png",
+    "path": "Character/Cap/01004810.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1004811.png",
+    "path": "Character/Cap/01004811.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1004812.png",
+    "path": "Character/Cap/01004812.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1005981.png",
+    "path": "Character/Cap/01005981.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1005982.png",
+    "path": "Character/Cap/01005982.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1005983.png",
+    "path": "Character/Cap/01005983.img/info/iconRaw"
+  },
+  {
+    "file": "Equip/1005984.png",
+    "path": "Character/Cap/01005984.img/info/iconRaw"
   }
 ]
