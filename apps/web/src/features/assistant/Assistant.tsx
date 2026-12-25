@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  crossCheck,
   describe,
   estimate,
   interpret,
   items,
   level,
-  readPlans,
   unsupported,
   writePlan,
   type Plan,
@@ -30,6 +30,8 @@ type Turn = {
   question: string;
   answers?: Answer[];
   ask?: Extract<Reply, { kind: "ask" }>;
+  /** 확신할 수 없어 사용자가 골라야 하는 해석 */
+  picks?: Plan[][];
   relation?: Extract<Reply, { kind: "relation" }>;
   suggested?: Relation | null;
   status?: string;
@@ -40,6 +42,12 @@ const fmt = (n: number) => n.toLocaleString("ko-KR", { maximumFractionDigits: 2 
 const money = (n: number) => (n >= 1e8 ? fmt(n / 1e8) + "억" : fmt(n / 1e4) + "만");
 const percent = (n: number) => Number((100 * n).toPrecision(5)) + "%";
 const labels = { 비교: "각각 비교", 대안: "하나라도", 동시: "모두 충족", 변경: "뒤 조건으로 변경" };
+
+const planLabel = (plan: Plan) =>
+  [plan.item.name, plan.additional ? "에디" : "윗잠", describe(plan.goals), plan.budget && money(plan.budget) + " 이내"]
+    .filter(Boolean)
+    .join(" · ");
+const solve = (plans: Plan[]): Answer[] => plans.map((plan) => ({ plan, result: estimate(plan) }));
 
 function Card({ answer }: { answer: Answer }) {
   const { plan, result: r } = answer;
@@ -168,11 +176,11 @@ export default function Assistant({ suggest, readQuestion, feedback, onExpired }
     const turn: Turn = { id: seq, question, before: before ?? undefined };
     if (reply.kind === "plans") {
       turn.status = relation ? "선택한 조건으로 계산" : "규칙으로 해석";
-      turn.answers = reply.plans.map((plan) => ({ plan, result: estimate(plan) }));
+      turn.answers = solve(reply.plans);
       if (turn.answers.length === 1 && turn.answers[0]?.result) setLast(turn.answers[0].plan);
     } else if (reply.kind === "ask") {
       if (readQuestion && !reply.final && question.length <= 160) {
-        turn.status = "Gemma 4가 질문을 해석하고 있어요.";
+        turn.status = "질문을 해석하고 있어요.";
         let done = false;
         const finish = (change: Partial<Turn>) => {
           if (done) return;
@@ -183,21 +191,20 @@ export default function Assistant({ suggest, readQuestion, feedback, onExpired }
           const answer = change.answers?.length === 1 ? change.answers[0] : undefined;
           if (answer && id.current === seq) setLast(answer.plan);
         };
-        const timer = window.setTimeout(() => finish({ ask: reply, status: "AI 응답 시간 초과" }), 10000);
+        // AI 답이 없어도 코드가 찾은 조건이 있으면 확인을 받아 계산한다.
+        const settle = (answer: unknown, failed?: string) => {
+          const checked = crossCheck(question, answer, before ?? undefined);
+          if (checked.kind === "plans")
+            finish({ answers: solve(checked.plans), status: "AI와 규칙의 해석이 일치해요." });
+          else if (checked.kind === "pick") finish({ picks: checked.options, status: failed });
+          else finish({ ask: checked.kind === "outside" ? unsupported : reply, status: failed });
+        };
+        const timer = window.setTimeout(() => settle(null, "AI 응답이 늦어 규칙으로만 읽었어요."), 8000);
         void readQuestion(question, before ? writePlan(before) : null).then(
-          ({ answer }) => {
-            const plans = readPlans(answer);
-            if (plans === "unsupported") finish({ ask: unsupported });
-            else if (!plans) finish({ ask: reply });
-            else
-              finish({
-                answers: plans.map((plan) => ({ plan, result: estimate(plan) })),
-                status: "Gemma 4로 해석 · 장비와 조건이 맞는지 확인해 주세요.",
-              });
-          },
+          ({ answer }) => settle(answer),
           (e) => {
             if (id.current === seq && isSignedOut(e)) onExpired();
-            else finish({ ask: reply, status: "AI로 해석하지 못했어요." });
+            else settle(null, "AI에 연결하지 못해 규칙으로만 읽었어요.");
           },
         );
       } else turn.ask = reply;
@@ -229,6 +236,15 @@ export default function Assistant({ suggest, readQuestion, feedback, onExpired }
       }
     }
     setTurns((old) => [...old.slice(-39), turn]);
+  }
+  function pick(turn: Turn, plans: Plan[]) {
+    setTurns((old) =>
+      old.map((t) =>
+        t.id === turn.id ? { ...t, picks: undefined, answers: solve(plans), status: "선택한 조건으로 계산" } : t,
+      ),
+    );
+    // 지난 질문을 뒤늦게 고른 경우에는 이어지는 계산의 기준을 바꾸지 않는다.
+    if (plans.length === 1 && id.current === turn.id) setLast(plans[0]);
   }
   return (
     <main className="assistant">
@@ -300,6 +316,19 @@ export default function Assistant({ suggest, readQuestion, feedback, onExpired }
                     </button>
                   ))}
                 </div>
+              </>
+            )}
+            {t.picks && (
+              <>
+                <p>{t.picks.length > 1 ? "어느 쪽인가요?" : "이 조건으로 계산할까요?"}</p>
+                <div className="suggestions">
+                  {t.picks.map((plans, j) => (
+                    <button key={j} onClick={() => pick(t, plans)}>
+                      {plans.map(planLabel).join(" ↔ ")}
+                    </button>
+                  ))}
+                </div>
+                <small>아니면 질문을 눌러 고쳐 주세요.</small>
               </>
             )}
             {t.relation && (

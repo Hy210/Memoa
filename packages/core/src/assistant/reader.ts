@@ -62,10 +62,8 @@ function readPlan(value: unknown): Plan | null {
 }
 
 /** AI 답변에서 실제로 계산할 수 있는 조건만 꺼낸다. 하나라도 어긋나면 전부 버린다. */
-export function readPlans(answer: unknown): Plan[] | "unsupported" | null {
-  const { action, plans: raw } = record(answer);
-  if (action === "unsupported") return action;
-  const plans = action === "calc" ? list(raw, 3)?.map(readPlan) : null;
+export function readPlans(raw: unknown): Plan[] | null {
+  const plans = list(raw, 3)?.map(readPlan);
   if (!plans || plans.some((x) => !x)) return null;
   // 같은 조건끼리의 비교는 여러 개를 맞추는 질문을 잘못 읽은 것이다.
   const found = plans as Plan[];

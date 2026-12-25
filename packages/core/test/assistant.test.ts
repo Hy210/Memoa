@@ -1,6 +1,7 @@
 import { test, expect } from "vitest";
-import { interpret, estimate, items, describe, readPlans, writePlan, type Plan } from "../src/assistant";
-import { readerPrompt } from "../src/assistant/prompt";
+import { interpret, estimate, items, describe, crossCheck, writePlan, type Plan } from "../src/assistant";
+import { readPlans } from "../src/assistant/reader";
+import { readerPrompt, readJson } from "../src/assistant/prompt";
 import rates from "../src/assistant/rates.json";
 function plan(q: string, before?: Plan) {
   const reply = interpret(q, before);
@@ -110,15 +111,14 @@ test("제네무기 방무 제외는 보공과 공 또는 마 한 종류만 합�
 });
 
 const goal = (stat: string, value: unknown, unit = "%", exact = false) => ({ stat, value, unit, exact });
-const answer = (goals: unknown, more: object = {}) => ({
-  action: "calc",
-  plans: [{ item: "미트라의 분노", side: "윗잠", goals, budget: null, ...more }],
-});
+const answer = (goals: unknown, more: object = {}) => [
+  { item: "미트라의 분노", side: "윗잠", goals, budget: null, ...more },
+];
 test("AI 해석은 규칙으로 읽은 조건과 같은 계산이 되고 직전 조건도 그대로 오간다", () => {
   expect(readPlans(answer([[goal("공", 30)]]))).toEqual([plan("미트라 공30")]);
   for (const q of ["미트라 공33", "거공 쌍드 아니면 드메", "에테뚝 쿨4초나 쿨3초 힘12", "제네무기 방무빼고 3줄은?"]) {
     const p = { ...plan(q), budget: 15000e8 };
-    expect(readPlans({ action: "calc", plans: [JSON.parse(writePlan(p))] })).toEqual([p]);
+    expect(readPlans([JSON.parse(writePlan(p))])).toEqual([p]);
   }
   for (const item of items) expect(readerPrompt).toContain(item.name + "(");
 });
@@ -145,17 +145,84 @@ test.each([
   ["빈 목표", answer([[]])],
   ["환산한 금액", answer([[goal("공", 30)]], { budget: 1500 })],
   ["읽을 수 없는 금액", answer([[goal("공", 30)]], { budget: "많이" })],
-  ["되묻기", { action: "ask", plans: [] }],
+  ["빈 칸", answer([[goal("공", null)]])],
+  ["조건 없음", []],
   ["형식 오류", "공30"],
   ["빈 답", null],
 ])("AI 해석 거절: %s", (_name, value) => {
   expect(readPlans(value)).toBeNull();
 });
 test("비교 중 하나라도 어긋나면 전부 버리고, 지원 범위 밖은 규칙 단계에서 확정한다", () => {
-  const good = answer([[goal("공", 30)]]).plans[0];
-  expect(readPlans({ action: "calc", plans: [good, { ...good, item: "없음" }] })).toBeNull();
-  expect(readPlans({ action: "calc", plans: [good, good] })).toBeNull();
-  expect(readPlans({ action: "unsupported", plans: [] })).toBe("unsupported");
+  const good = answer([[goal("공", 30)]])[0];
+  expect(readPlans([good, { ...good, item: "없음" }])).toBeNull();
+  expect(readPlans([good, good])).toBeNull();
   expect(interpret("고근 22성 스타포스 얼마")).toMatchObject({ kind: "ask", final: true });
   expect(interpret("나 미트라 공30 가고싶은데")).not.toHaveProperty("final");
+});
+
+const said = (plans: unknown, relation = "하나", topic = "잠재") => ({ 뜻: "", 종류: topic, 관계: relation, plans });
+const on = (item: string, goals: unknown, more: object = {}) => ({ item, side: "윗잠", goals, budget: null, ...more });
+const labels = (r: ReturnType<typeof crossCheck>) =>
+  r.kind === "plans"
+    ? r.plans.map((p) => describe(p.goals))
+    : r.kind === "pick"
+      ? r.options.map((o) => o.map((p) => describe(p.goals)).join(" vs "))
+      : r.kind;
+test("AI와 단서가 같으면 바로 계산한다", () => {
+  const same = crossCheck("데브펜 덱30 띄우는데 돈 많이 드나", said([on("데이브레이크 펜던트", [[goal("덱", 30)]])]));
+  expect(same).toEqual({ kind: "plans", plans: [plan("데브펜 덱30")] });
+  const compare = [on("미트라의 분노", [[goal("공", 30)]]), on("미트라의 분노", [[goal("공", 33)]])];
+  expect(crossCheck("미트라 공30이랑 33 가격차이 얼마나 나?", said(compare, "비교"))).toMatchObject({ kind: "plans" });
+  const budget = on("미트라의 분노", [[goal("공", 33)]], { budget: "1.5조" });
+  expect(crossCheck("1.5조 있는데 미트라 공33 가능?", said([budget]))).toMatchObject({ plans: [{ budget: 15000e8 }] });
+});
+test("어긋나면 계산하지 않고 두 해석을 보여 준다", () => {
+  const last = plan("거공 인30");
+  const swap = crossCheck("미트라 마33 언제 뜨냐 평균 얼만데", said([on("미트라의 분노", [[goal("인", 33)]])]));
+  expect(labels(swap)).toEqual(["마력 33% 이상", "INT 33% 이상"]);
+  const budget = on("미트라의 분노", [[goal("공", 30)]], { budget: "150억" });
+  expect(crossCheck("1500억으로 미트라 공30 되려나", said([budget]))).toMatchObject({
+    kind: "pick",
+    options: [[{ budget: 1500e8 }], [{ budget: 150e8 }]],
+  });
+  const additional = { ...plan("에테어깨 에디 힘14") };
+  const main = said([on("에테르넬 어깨", [[goal("힘", 27)]])]);
+  const wrong = said([on("에테르넬 어깨", [[goal("힘", 27)]], { side: "에디" })]);
+  expect(crossCheck("에디 말고 윗잠으로 27퍼 가는 건 얼마임", main, additional)).toMatchObject({
+    kind: "plans",
+    plans: [{ additional: false }],
+  });
+  expect(crossCheck("에디 말고 윗잠으로 27퍼 가는 건 얼마임", wrong, additional).kind).toBe("pick");
+  expect(crossCheck("미트라 윗잠 에디 공30 얼마쯤", said([on("미트라의 분노", [[goal("공", 30)]])])).kind).toBe("pick");
+  // 부위만 말했거나 오타로 보이는 장비는 AI가 추측해도 확인을 받는다.
+  expect(crossCheck("에테 덱 36퍼 평균 얼마임?", said([on("에테르넬 장갑", [[goal("덱", 36)]])])).kind).toBe("pick");
+  expect(crossCheck("밋트라 공 30", said([on("미트라의 분노", [[goal("공", 30)]])])).kind).toBe("pick");
+  expect(crossCheck("미트라 30퍼 얼마", said([on("미트라의 분노", [[goal("공", 30)]])])).kind).toBe("pick");
+  const both = said([on("거대한 공포", [[goal("드", 2, "줄")], [goal("드", 1, "줄"), goal("메", 1, "줄")]])], "또는");
+  expect(crossCheck("거공 쌍드랑 드메", both).kind).toBe("pick");
+  expect(labels(crossCheck("인트말고 덱스면 얼마지", said([on("거대한 공포", [[goal("덱", 30)]])]), last))).toEqual([
+    "DEX 30% 이상",
+  ]);
+});
+test("AI가 비웠거나 답하지 못하면 단서로 메우고, 지원하지 않는 말은 막는다", () => {
+  const last = plan("미트라 공30");
+  const blank = said([on("미트라의 분노", null, { side: "에디" })]);
+  expect(crossCheck("에디쪽은 어떤데", blank, last)).toMatchObject({
+    kind: "plans",
+    plans: [{ additional: true, goals: last.goals }],
+  });
+  expect(crossCheck("나 고근 럭30 가고싶은데", null)).toMatchObject({ kind: "pick", options: [[plan("고근 럭30")]] });
+  expect(crossCheck("고마워 잘 쓸게", null, last).kind).toBe("ask");
+  expect(crossCheck("고마워 잘 쓸게", said([], "하나", "기타"), last).kind).toBe("outside");
+  const good = said([on("미트라의 분노", [[goal("공", 30)]])]);
+  for (const q of ["미트라 공30 시세 얼마", "미트라 공30 3개 띄우는데", "미트라 블큐로 공30", "미트라 22성이랑 공30"])
+    expect(crossCheck(q, good).kind).toBe("outside");
+  for (const odd of [undefined, "잠재", [], { 종류: 1 }]) expect(crossCheck("안녕하세요", odd).kind).toBe("ask");
+});
+test("괄호가 어긋난 AI 답도 값은 바꾸지 않고 읽는다", () => {
+  const good = { a: [[{ b: "} ]" }]], c: null };
+  expect(readJson("```json\n" + JSON.stringify(good) + "\n```")).toEqual(good);
+  expect(readJson('{"a":[[{"b":"} ]"}]]],"c":null}')).toEqual(good);
+  expect(readJson('```json\n{"a":[[{"b":"} ]"}]],"c":null\n```')).toEqual(good);
+  expect(readJson("모르겠어요")).toBeNull();
 });

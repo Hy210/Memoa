@@ -126,8 +126,8 @@ test("규칙이 못 읽은 질문은 로그인 사용자만 AI로 해석하고 �
       expect((await request(0, bad)).status).toBe(400);
     expect((await request(0, { ...ok, last: "가".repeat(1001) })).status).toBe(400);
     expect(sent).toEqual([]);
-    content = '```json\n{"action":"ask","plans":[]}\n```';
-    expect(await (await request(0, ok)).json()).toEqual({ answer: { action: "ask", plans: [] } });
+    content = '```json\n{"종류":"기타","plans":[]]}\n```';
+    expect(await (await request(0, ok)).json()).toEqual({ answer: { 종류: "기타", plans: [] } });
     expect(sent).toEqual(["직전 계산: 없음\n질문: 나 미트라 공30 가고싶은데"]);
     expect(await db.prepare("SELECT calls,neurons FROM assistant_usage").first()).toEqual({ calls: 1, neurons: 13 });
     content = "잘 모르겠어요";

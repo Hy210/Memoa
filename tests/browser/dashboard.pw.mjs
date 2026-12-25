@@ -218,16 +218,17 @@ test("길드 조회에 실패하면 이유와 다시 조회할 시각을 보여 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test("도우미는 규칙이 못 읽은 질문만 AI로 해석하고 검증한 조건만 계산", async ({ page }) => {
+test("도우미는 AI와 규칙이 같으면 계산하고 다르면 고르게 한다", async ({ page }) => {
   const sent = [];
-  const plan = (item, stat, value) => ({
-    action: "calc",
+  const read = (item, stat, value) => ({
+    종류: "잠재",
+    관계: "하나",
     plans: [{ item, side: "윗잠", goals: [[{ stat, value, unit: "%", exact: false }]], budget: null }],
   });
   const answers = [
-    plan("미트라의 분노", "공", 30),
-    plan("미트라의 분노", "보", 40),
-    { action: "unsupported", plans: [] },
+    read("미트라의 분노", "공", 30),
+    read("미트라의 분노", "인", 33),
+    { 종류: "기타", 관계: "하나", plans: [] },
   ];
   await page.route("**/api/assistant/read", (route) => {
     sent.push(route.request().postDataJSON());
@@ -243,23 +244,30 @@ test("도우미는 규칙이 못 읽은 질문만 AI로 해석하고 검증한 �
   };
   await expect(page.locator(".composer")).toContainText("Cloudflare AI로 보내");
   await send("나 미트라 공30 가고싶은데 돈 얼마 모아야됨?");
-  await expect(latest).toContainText("Gemma 4로 해석");
+  await expect(latest).toContainText("해석이 일치해요");
   await expect(latest).toContainText("1,487");
   await send("그럼 33퍼는?");
   await expect(latest).toContainText("규칙으로 해석");
-  await expect(latest).toContainText("공격력 33%");
   expect(sent).toEqual([{ question: "나 미트라 공30 가고싶은데 돈 얼마 모아야됨?", last: null }]);
-  await send("보공 사십퍼 가고싶음");
-  await expect(latest).toContainText("조건을 정확히 읽지 못했어요");
+  await send("아 마33 언제 뜨냐 평균 얼만데");
+  await expect(latest).toContainText("어느 쪽인가요?");
+  await expect(latest.locator("article")).toHaveCount(0);
   expect(JSON.parse(sent[1].last).goals[0][0].value).toBe(33);
-  await send("이거 경매장에 얼마에 팔려");
+  await latest.getByRole("button", { name: /마력 33%/ }).click();
+  await expect(latest.locator("article")).toContainText("마력 33%");
+  await send("에디로");
+  await expect(latest.locator("article")).toContainText("마력 33%");
+  await send("이거 끼면 보스 잡힘?");
   await expect(latest).toContainText("메소 재설정만 계산해요");
   await send("고근 스타포스 얼마");
-  await expect(latest).toContainText("메소 재설정만 계산해요");
   expect(sent).toHaveLength(3);
-  await send("장갑 쌍크 얼마쯤");
-  await expect(latest).toContainText("AI로 해석하지 못했어요");
-  await expect(latest.getByRole("button", { name: /^앜장/ })).toBeVisible();
+  // AI가 멈춰도 규칙이 찾은 조건으로 이어 갈 수 있다.
+  await page.getByRole("button", { name: "새 대화" }).click();
+  await send("나 고근 럭30 가고싶은데");
+  await expect(latest).toContainText("AI에 연결하지 못해");
+  await expect(latest).toContainText("이 조건으로 계산할까요?");
+  await latest.getByRole("button", { name: /고통의 근원/ }).click();
+  await expect(latest.locator("article")).toContainText("LUK 30%");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(input).toBeInViewport();
 });

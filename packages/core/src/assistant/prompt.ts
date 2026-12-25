@@ -1,31 +1,109 @@
 import items from "./items.json";
 
-/** 질문을 계산기 입력으로 바꾸는 지시문. 확률표를 읽지 않아 서버에서도 가볍게 쓴다. */
-export const readerPrompt = `당신은 메이플스토리 잠재능력 계산기의 질문 해석기다. 계산하지 말고 사용자의 질문을 JSON 하나로만 바꾼다.
-계산기가 할 수 있는 일: 아래 장비 하나에 메소로 레전드리 잠재능력을 재설정해 목표 옵션을 띄우는 평균 비용, 또는 예산 안에 뜰 확률.
-할 수 없는 일(unsupported): 등급 올리기, 스타포스, 주문서, 큐브 개수, 할인 이벤트, 여러 개나 연속 성공, 거래 시세, 그 밖의 질문. 일부라도 섞이면 unsupported.
-출력: {"action":"calc"|"ask"|"unsupported","plans":[{"item":"정식 이름","side":"윗잠"|"에디","goals":[[{"stat":"공","value":30,"unit":"%"|"줄"|"초","exact":false}]],"budget":"질문에 적힌 금액 그대로(예: 700억, 2.3조)" 또는 null}]}
-- ask와 unsupported이면 plans는 [].
-- goals 바깥 배열은 '또는', 안쪽 배열은 '그리고'. 서로 비교하는 질문이면 plans를 여러 개 넣는다.
-- 장비 종류, 옵션 종류, 목표 수치 중 하나라도 모르거나 두 조건의 관계가 불분명하면 추측하지 말고 ask. 목록에 없는 장비는 unsupported.
-- 윗잠/에디 언급이 없으면 윗잠. '딱', '정확히'일 때만 exact는 true. 이미 가진 현재 수치는 목표가 아니다.
-- 직전 계산이 주어지면 바뀐 부분만 고치고 나머지는 유지한다. 바뀐 부분을 알 수 있으면 calc다.
-stat: 공(공격력) 마(마력) 보(보스 데미지) 방(방어율 무시) 힘(STR) 덱(DEX) 인(INT) 럭(LUK) 올(올스탯) HP 크(크리티컬 데미지) 드(아이템 드롭률) 메(메소 획득량) 쿨(재사용 대기시간 감소, unit은 초).
-은어: 쌍크=크 2줄, 쌍드=드 2줄, 쌍메=메 2줄, 드메=드 1줄 그리고 메 1줄, 보보공=보 2줄 그리고 공 1줄, 뚝=모자, 아랫잠=에디. 크·드·메는 수치 대신 줄로 센다. 숫자만 붙은 공·마·스탯은 %.
-장비 정식 이름(별칭):
+const ex = (q: string, answer: object) => "질문: " + q + "\n" + JSON.stringify(answer);
+const g = (stat: string | null, value: number, unit: string) => ({ stat, value, unit, exact: false });
+const p = (item: string | null, goals: object[][], side = "윗잠", budget: string | null = null) => ({
+  item,
+  side,
+  goals,
+  budget,
+});
+/** 질문을 계산기 칸에 받아 적게 하는 지시문. 충분한지, 맞는지는 check.ts가 판단한다. */
+export const readerPrompt = `당신은 메이플스토리 유저의 말을 잠재능력 계산기 입력칸에 받아 적는 비서다. 계산하거나 판단하지 말고 JSON 하나만 출력한다.
+칸:
+- "뜻": 질문을 표준말 한 문장으로 풀어 쓴 것
+- "종류": 장비에 메소를 써서 잠재 옵션을 띄우는 비용, 확률, 도전 여부를 묻거나 원하면 "잠재". 스타포스, 주문서, 등급 올리기, 큐브 개수, 이벤트 할인, 같은 것을 여러 개 또는 연속으로 만들기, 이미 만든 장비의 시세나 거래, 스펙 상승, 획득처, 잡담이면 "기타"
+- "관계": 목표가 하나면 "하나". 둘 이상을 따로 견주면 "비교". 하나만 떠도 되면 "또는". 한 장비에 모두 필요하면 "모두". 무엇인지 알 수 없으면 "모름"
+- "plans": 비교면 여러 개, 나머지는 한 개. goals의 바깥 배열은 '또는', 안쪽 배열은 '모두'
+모르는 칸은 null로 비운다. 말투가 낯설어도 아는 칸은 반드시 채운다. 질문에 없는 장비, 옵션, 숫자를 지어내지 않는다.
+윗잠/에디 언급이 없으면 윗잠. exact는 '딱', '정확히'일 때만 true. 지금 가진 수치나 '말고'로 버린 수치는 적지 않는다.
+직전 계산이 있으면 바뀐 칸만 고치고 나머지는 그대로 옮겨 적는다. budget은 질문에 적힌 금액 그대로("700억", "2.3조").
+stat: 공(공격력) 마(마력) 보(보공, 보스 데미지) 방(방무) 힘(STR) 덱(DEX, 덱스) 인(INT, 인트) 럭(LUK) 올(올스탯) 크(크뎀, 크리티컬 데미지) 드(드롭률, 드랍) 메(메획, 메소 획득량) 쿨(쿨감, 쿨타임 감소)
+unit: 쿨은 "초", 크·드·메는 "줄", 나머지는 숫자만 있으면 "%", '줄'이라고 하면 "줄".
+은어: 쌍크=크 2줄, 쌍드=드 2줄, 쌍메=메 2줄, 드메=드 1줄과 메 1줄, 보보공=보 2줄과 공 1줄, 뚝=모자, 아랫잠=밑잠=에디
+장비 정식 이름(별칭). item에는 정식 이름을 쓴다:
 ${items.map((i) => `${i.name}(${i.aliases.join(", ")})`).join("\n")}
 예시
-질문: 트왈마 덱27 얼마 → {"action":"calc","plans":[{"item":"트와일라이트 마크","side":"윗잠","goals":[[{"stat":"덱","value":27,"unit":"%","exact":false}]],"budget":null}]}
-질문: 데브펜 럭27이랑 럭30 비교 → {"action":"calc","plans":[{"item":"데이브레이크 펜던트","side":"윗잠","goals":[[{"stat":"럭","value":27,"unit":"%","exact":false}]],"budget":null},{"item":"데이브레이크 펜던트","side":"윗잠","goals":[[{"stat":"럭","value":30,"unit":"%","exact":false}]],"budget":null}]}
-질문: 루컨마 쌍드 얼마 → {"action":"calc","plans":[{"item":"루즈 컨트롤 머신 마크","side":"윗잠","goals":[[{"stat":"드","value":2,"unit":"줄","exact":false}]],"budget":null}]}
-질문: 에스텔라 드메 → {"action":"calc","plans":[{"item":"에스텔라 이어링","side":"윗잠","goals":[[{"stat":"드","value":1,"unit":"줄","exact":false},{"stat":"메","value":1,"unit":"줄","exact":false}]],"budget":null}]}
-질문: 데브펜 메획 한줄에 덱 한줄 → {"action":"calc","plans":[{"item":"데이브레이크 펜던트","side":"윗잠","goals":[[{"stat":"메","value":1,"unit":"줄","exact":false},{"stat":"덱","value":1,"unit":"줄","exact":false}]],"budget":null}]}
-질문: 데스티니 보공공 → {"action":"calc","plans":[{"item":"데스티니 무기","side":"윗잠","goals":[[{"stat":"보","value":1,"unit":"줄","exact":false},{"stat":"공","value":2,"unit":"줄","exact":false}]],"budget":null}]}
-질문: 루컨마 쌍메 또는 럭33 먼저 뜨는거 → {"action":"calc","plans":[{"item":"루즈 컨트롤 머신 마크","side":"윗잠","goals":[[{"stat":"메","value":2,"unit":"줄","exact":false}],[{"stat":"럭","value":33,"unit":"%","exact":false}]],"budget":null}]}
-질문: 2.3조로 데브펜 에디 힘 20퍼 → {"action":"calc","plans":[{"item":"데이브레이크 펜던트","side":"에디","goals":[[{"stat":"힘","value":20,"unit":"%","exact":false}]],"budget":"2.3조"}]}
-직전 계산이 데브펜 윗잠 힘30%일 때 질문: 덱으로는? → {"action":"calc","plans":[{"item":"데이브레이크 펜던트","side":"윗잠","goals":[[{"stat":"덱","value":30,"unit":"%","exact":false}]],"budget":null}]}
-질문: 데브펜 27퍼 → {"action":"ask","plans":[]}
-질문: 루컨마 쌍메랑 드메 → {"action":"ask","plans":[]}
-질문: 신발 힘30 → {"action":"ask","plans":[]}
-질문: 앜망토 17성 비용 → {"action":"unsupported","plans":[]}`;
+${[
+  ex("트왈마 덱27 노리는데 돈 좀 깨질까", {
+    뜻: "트와일라이트 마크 윗잠에 DEX 27%를 띄우는 비용",
+    종류: "잠재",
+    관계: "하나",
+    plans: [p("트와일라이트 마크", [[g("덱", 27, "%")]])],
+  }),
+  ex("언니가 에스텔라 드메 하래 얼마야", {
+    뜻: "에스텔라 이어링 윗잠에 드롭률 1줄과 메획 1줄을 띄우는 비용",
+    종류: "잠재",
+    관계: "하나",
+    plans: [p("에스텔라 이어링", [[g("드", 1, "줄"), g("메", 1, "줄")]])],
+  }),
+  ex("2.3조로 앜신발 에디 힘 18퍼 되나", {
+    뜻: "2.3조로 아케인셰이드 신발 에디에 STR 18%가 뜰 확률",
+    종류: "잠재",
+    관계: "하나",
+    plans: [p("아케인셰이드 신발", [[g("힘", 18, "%")]], "에디", "2.3조")],
+  }),
+  ex("앱솔장갑 쌍크에 힘 한줄까지", {
+    뜻: "앱솔랩스 장갑에 크뎀 2줄과 STR 1줄이 모두 있는 경우의 비용",
+    종류: "잠재",
+    관계: "모두",
+    plans: [p("앱솔랩스 장갑", [[g("크", 2, "줄"), g("힘", 1, "줄")]])],
+  }),
+  ex("데브펜 럭27이랑 30 얼마 차이", {
+    뜻: "데이브레이크 펜던트 LUK 27%와 30%의 비용 비교",
+    종류: "잠재",
+    관계: "비교",
+    plans: [p("데이브레이크 펜던트", [[g("럭", 27, "%")]]), p("데이브레이크 펜던트", [[g("럭", 30, "%")]])],
+  }),
+  ex("마깃안 쌍메나 럭33 먼저 뜨는거", {
+    뜻: "마력이 깃든 안대에 메획 2줄 또는 LUK 33%가 뜨는 비용",
+    종류: "잠재",
+    관계: "또는",
+    plans: [p("마력이 깃든 안대", [[g("메", 2, "줄")], [g("럭", 33, "%")]])],
+  }),
+  ex("마깃안 쌍메랑 럭33", {
+    뜻: "마력이 깃든 안대 메획 2줄과 LUK 33%의 관계가 분명하지 않음",
+    종류: "잠재",
+    관계: "모름",
+    plans: [p("마력이 깃든 안대", [[g("메", 2, "줄")], [g("럭", 33, "%")]])],
+  }),
+  ex("신발 27퍼 얼마", {
+    뜻: "신발에 어떤 옵션 27%를 띄우는 비용. 신발 종류와 옵션을 모름",
+    종류: "잠재",
+    관계: "하나",
+    plans: [p(null, [[g(null, 27, "%")]])],
+  }),
+  ex("앜망토 17성 비용", { 뜻: "아케인셰이드 망토 스타포스 17성 비용", 종류: "기타", 관계: "하나", plans: [] }),
+  ex("트왈마 덱27 매물 비싸?", { 뜻: "완성된 트와일라이트 마크의 거래 가격", 종류: "기타", 관계: "하나", plans: [] }),
+].join("\n")}`;
 export const readerInput = (question: string, last: string | null) => `직전 계산: ${last ?? "없음"}\n질문: ${question}`;
+
+/** 모델이 괄호를 빠뜨리거나 더 닫은 JSON도 읽는다. 값은 고치지 않는다. */
+export function readJson(text: string): unknown {
+  const open: string[] = [];
+  let out = "";
+  let quoted = false;
+  for (let i = Math.max(0, text.indexOf("{")); i < text.length; i++) {
+    const c = text[i]!;
+    if (quoted) {
+      out += c;
+      if (c === "\\") out += text[++i] ?? "";
+      else if (c === '"') quoted = false;
+      continue;
+    }
+    if (c === "{" || c === "[") open.push(c === "{" ? "}" : "]");
+    else if (c === "}" || c === "]") {
+      if (open.at(-1) !== c) continue;
+      open.pop();
+    } else if (c === '"') quoted = true;
+    out += c;
+    if (!open.length) break;
+  }
+  // 코드 블록 표시가 남으면 닫는 괄호 앞에서 잘라 낸다.
+  out = out.replace(/\s*`+\s*$/, "");
+  try {
+    return JSON.parse(out + open.reverse().join(""));
+  } catch {
+    return null;
+  }
+}

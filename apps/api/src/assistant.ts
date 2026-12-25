@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import type { ReadingAnswer, RelationAnswer } from "@memoa/contracts";
-import { readerInput, readerPrompt } from "@memoa/core/assistant/prompt";
+import { readerInput, readerPrompt, readJson } from "@memoa/core/assistant/prompt";
 import { body, fail, type App, type Env } from "./http";
 import type { Runtime } from "./env";
 
@@ -46,16 +46,9 @@ export function assistantRoutes(app: App, runtime: Runtime) {
     if (typeof question !== "string" || !question.trim() || question.length > 160) return fail(c, "bad_request");
     if (last !== null && (typeof last !== "string" || last.length > 1000)) return fail(c, "bad_request");
     try {
-      const text = await run(c, readerPrompt, readerInput(question, last), 600, 15);
+      const text = await run(c, readerPrompt, readerInput(question, last), 600, 17);
       if (typeof text !== "string") return text;
-      let answer: unknown = null;
-      try {
-        // 코드 블록이나 설명이 붙어 와도 JSON 부분만 쓴다.
-        answer = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
-      } catch {
-        // 형식이 어긋난 답은 못 읽은 것으로 다룬다.
-      }
-      return c.json<ReadingAnswer>({ answer });
+      return c.json<ReadingAnswer>({ answer: readJson(text) });
     } catch {
       return fail(c, "unavailable");
     }
