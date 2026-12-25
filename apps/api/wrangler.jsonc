@@ -17,6 +17,7 @@
     "production": {
       "name": "memoa",
       "workers_dev": true,
+      "ai": { "binding": "AI" },
       "triggers": { "crons": ["0 1,3,9 * * WED"] },
       "preview_urls": false,
       // npm run deploy가 처음 한 번 DB를 만들고 id를 채운다. id는 비밀이 아니다

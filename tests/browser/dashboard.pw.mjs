@@ -217,3 +217,46 @@ test("길드 조회에 실패하면 이유와 다시 조회할 시각을 보여 
   await page.screenshot({ path: test.info().outputPath("guild.png"), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test("도우미 대화, 수동 설정, AI 없이도 조건 선택", async ({ page }) => {
+  let calls = 0;
+  await page.route("**/api/assistant/relation", (route) => {
+    calls++;
+    expect(route.request().postDataJSON()).toEqual({ phrase: "조건 A이랑 조건 B" });
+    return calls === 1
+      ? route.fulfill({ json: { relation: "비교" } })
+      : route.fulfill({ status: 429, json: { code: "too_many" } });
+  });
+  await page.goto("/#/assistant");
+  await page.getByRole("button", { name: "미트라 윗잠 공30% 메소로 하면 얼마야?" }).click();
+  const latest = page.locator(".exchange").last();
+  await expect(latest).toContainText("1,487");
+  const question = await latest.locator(".assist-question").boundingBox();
+  const title = await page.locator(".assist-title").boundingBox();
+  expect(question.y).toBeGreaterThanOrEqual(title.y + title.height);
+  const input = page.getByLabel("잠재능력 질문");
+  const send = async (q) => {
+    await input.fill(q);
+    await input.press("Enter");
+  };
+  await send("그럼 33퍼는?");
+  await send("500억 안에 뜰 확률은?");
+  await expect(latest).toContainText("6.26");
+  await send("공30이랑 공33");
+  await latest.getByText("각각 비교 · AI 추천").click();
+  await expect(latest.locator("article")).toHaveCount(2);
+  await send("공30이랑 공33");
+  await expect(latest).toContainText("추천 없이");
+  await latest.getByText("하나라도").click();
+  await expect(latest).toContainText("또는");
+  await page.getByText("직접 설정").click();
+  await page.getByLabel("장비", { exact: true }).selectOption({ label: "거대한 공포" });
+  await page.getByLabel("목표 옵션").fill("드메");
+  await page.getByRole("button", { name: "계산", exact: true }).click();
+  await expect(latest).toContainText("거대한 공포");
+  await expect(latest).not.toContainText("500억");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect(input).toBeInViewport();
+  await page.getByRole("button", { name: "새 대화" }).click();
+  await expect(page.locator(".exchange")).toHaveCount(0);
+});

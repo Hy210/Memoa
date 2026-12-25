@@ -31,6 +31,8 @@ export interface Provider {
   /** 예시 모드에는 없다. */
   live?: {
     guild: GuildService;
+    feedback?(reason: import("@memoa/contracts").AssistantIssue): Promise<void>;
+    suggest?(phrase: string): Promise<import("@memoa/contracts").RelationAnswer>;
     /** 썬데이 메이플 공지의 그림 주소. 공지에 그림이 없으면 null */
     sundayImage(id: number): Promise<string | null>;
     loadWeek(week: string): Promise<Patch>;

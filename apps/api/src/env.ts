@@ -2,6 +2,13 @@ import type { Transport } from "./nexon";
 
 export interface Bindings {
   DB: D1Database;
+  AI?: {
+    run(model: string, input: {
+      messages: { role: string; content: string }[];
+      max_tokens: number;
+      temperature: number;
+    }): Promise<{ response?: string; usage?: { neurons?: number } }>;
+  };
   /** 넥슨 키를 암호화하는 32바이트(base64). 없으면 키를 연결할 수 없다 */
   KEY_SECRET?: string;
   /** 로그인 전 요청의 횟수 제한. 로컬에는 없다 */

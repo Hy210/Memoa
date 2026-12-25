@@ -17,6 +17,8 @@ export function serverProvider(): Provider {
     saveParty: async (week, heroId, name, size) => sync(await read<Patch>("PATCH", "/revenue/party", { week, heroId, name, size })),
     live: {
       guild: guildService,
+      feedback: async reason => void (await request("POST", "/assistant/feedback", { reason })),
+      suggest: phrase => read<import("@memoa/contracts").RelationAnswer>("POST", "/assistant/relation", { phrase }),
       sundayImage: async (id) => (await read<NoticeImage>("POST", "/sunday", { id })).image,
       loadWeek: async week => sync(await read<Patch>("GET", "/revenue/" + encodeURIComponent(week))),
       plan: () => read<RefreshPlan>("POST", "/refresh/plan"),

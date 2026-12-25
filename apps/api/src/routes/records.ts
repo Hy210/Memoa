@@ -8,6 +8,7 @@ import type { Runtime } from "../env";
 import { body, fail, type App, type Env } from "../http";
 import { guildRoutes } from "./guild";
 import { sundayImage } from "../notice";
+import { assistantRoutes } from "../assistant";
 import { planAll, refresh } from "../refresh";
 import { closeOthers, COOKIE, sessionOf } from "../session";
 
@@ -24,6 +25,7 @@ export function recordRoutes(app: App, runtime: Runtime) {
     c.set("session", session);
     await next();
   });
+  assistantRoutes(app,runtime);
 
   /** 연결을 바꾼 뒤의 기록 전체. 연결이 달라졌으므로 세션을 다시 읽는다 */
   async function everything(c: Context<Env>) {

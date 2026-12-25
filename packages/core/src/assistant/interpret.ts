@@ -1,0 +1,156 @@
+import { items, type Plan, type Goal } from "./potential";
+import terms from "./vocabulary.json";
+
+export type Relation = "비교" | "대안" | "동시" | "변경";
+export type Reply =
+  | { kind: "plans"; plans: Plan[] }
+  | { kind: "ask"; message: string; choices: string[] }
+  | { kind: "relation"; phrase: string; options: Relation[] };
+const aliases = items
+  .flatMap((item) => [item.name, ...item.aliases].map((word) => ({ item, word: word.replaceAll(" ", "") })))
+  .sort((a, b) => b.word.length - a.word.length);
+const vocabulary = Object.entries(terms).sort(([a], [b]) => b.length - a.length);
+const ask = (message: string, choices: string[] = []): Reply => ({ kind: "ask", message, choices });
+const examples = ["미트라 윗잠 공30%", "앜장 쌍크", "거공 드메", "에테뚝 쿨4초"];
+const relationWords = /아니면|혹은|또는|이거나|이든|거나|vs|이랑|랑|하고|에서|대신|말고|아니고|아니라|이나|나|,|\/|\+/;
+function parseGroup(text: string, prev?: Goal): Goal[] | null {
+  const result: Goal[] = [];
+  const exact = /정확히|딱/.test(text);
+  const q = text.replace(/정확히|딱|이상|씩|만|에/g, "");
+  if (!q) return null;
+  const tokens = q.match(/(?:HP|[공마힘덱인럭크보드메올쿨방])?\d+(?:%|초|줄)?|[공마힘덱인럭크보드메올방]/g);
+  if (!tokens || tokens.join("") !== q) return null;
+  for (const token of tokens) {
+    const stat = token.match(/^[^\d]+/)?.[0] ?? (tokens.length === 1 ? prev?.stat : undefined);
+    if (!stat) return null;
+    const digits = token.match(/\d+/)?.[0];
+    const lines = !digits || token.endsWith("줄");
+    if ((stat === "쿨" && (lines || token.endsWith("%"))) || (stat !== "쿨" && token.endsWith("초"))) return null;
+    const value = digits ? Number(digits) : 1;
+    if (!value || value > 999) return null;
+    const existing = result.find((g) => g.stat === stat);
+    if (existing) {
+      if (!existing.lines || !lines) return null;
+      existing.value += value;
+    } else result.push({ stat, value, lines, exact });
+  }
+  if (tokens.length === 1 && !/\d/.test(q) && prev && !prev.lines && !prev.exact && /^[공마]$/.test(q))
+    return [{ ...prev, stat: q }];
+  if (tokens.length === 1 && !/\d/.test(q) && !/^[메드크]$/.test(q)) return null;
+  return result;
+}
+
+export function interpret(raw: string, last?: Plan, relation?: Relation): Reply {
+  let q = raw
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/\s/g, "")
+    .replace(/[?!？。]/g, "");
+  if (!q || q.length > 160) return ask("160자 안으로 장비와 목표를 적어 주세요.", examples);
+  if (/유니크|레어|에픽|등업|미라클|할인|큐브|스타포스|프라임|천장|이탈|내본캐|내장비/.test(q))
+    return ask("지금은 레전드리 3줄의 메소 재설정만 계산해요. 등업과 할인, 내 장비 조회는 지원하지 않아요.", examples);
+  q = q
+    .replace(/에디말고윗잠|에디대신윗잠/g, "윗잠")
+    .replace(/윗잠말고에디|윗잠대신에디/g, "에디")
+    .replace(/(?<!\d)천억/g, "1천억")
+    .replace(/가격얼마나벌어져/g, "뭐가더싸")
+    .replace(/(\d+)(?:퍼|%)?쓰(?:고있)?는데/g, "$1에서")
+    .replace(/(\d+)억말고(\d+)억/g, "$2억")
+    .replace(/(\d+)(?:퍼|%)?가아니라/g, "$1아니라")
+    .replace(/(공|마)말고(마|공)력?으로/g, "$2")
+
+    .replace(/예산만/g, "예산");
+  const found = aliases.find(({ word }) => q.includes(word));
+  const item = found?.item ?? last?.item;
+  if (found) q = q.replace(found.word, "");
+  if (!item || /보조|모자|장갑|엠블|무기|반지/.test(q)) {
+    const parts = /보조/.test(q)
+      ? ["100제보조무기"]
+      : /모자|쿨/.test(q)
+        ? ["에테뚝", "아케인모자", "카루타뚝"]
+        : /장갑|크/.test(q)
+          ? ["앜장", "에테장갑", "앱솔장갑"]
+          : /반지|드메/.test(q)
+            ? ["거공", "가엔링"]
+            : ["미트라", "제네시스", "100제보조무기"];
+    const rest = q.replace(/보조무기|보조|모자|장갑|엠블렘|엠블|무기|반지/, "");
+    return ask(
+      "장비에 따라 비용과 옵션이 달라요. 어느 장비인가요?",
+      parts.map((x) => x + " " + rest),
+    );
+  }
+  q = q.replace(/(\d),(?=\d{3}(?:억|만|조))/g, "$1");
+  const clear = q === "예산초기화" || q === "예산없이";
+  if (clear) q = "";
+  const money = q.match(/(?:(\d+)조)?(?:(\d+)천)?(\d*)억|(\d+)조/);
+  let budget = clear ? undefined : last?.budget;
+  if (money) {
+    if (!money.slice(1).some(Boolean)) return ask("예산을 억 단위로 입력해 주세요.");
+    budget = (Number(money[1] || money[4] || 0) * 10000 + Number(money[2] || 0) * 1000 + Number(money[3] || 0)) * 1e8;
+    if (!Number.isSafeInteger(budget) || budget < 1) return ask("예산을 다시 확인해 주세요.");
+    q = q.replace(money[0], "");
+  }
+  for (const [word, to] of vocabulary) q = q.replaceAll(word, to);
+  if (q.includes("에디") && q.includes("윗잠")) return ask("윗잠과 에디 중 하나를 골라 주세요.", ["윗잠", "에디"]);
+  const side = q.includes("에디") || q.includes("윗잠");
+  const additional = side ? q.includes("에디") : (last?.additional ?? false);
+  const compare = /비교|차이|각각|vs/.test(q);
+  const either = /초나|아니면|혹은|또는|먼저|아무거나|둘중하나|이거나/.test(q);
+  const both = /동시에|같이|둘다/.test(q);
+  const change = /인데|말고|아니고|대신|아니라|에서/.test(q);
+  const previous = last?.goals.length === 1 && last.goals[0]?.length === 1 ? last.goals[0][0] : undefined;
+  q = q
+    .replace(
+      /성공할확률|성공확률|달성확률|확률|평균|기댓값|기대값|재설정|레전드리|메소로|메소|얼마들까|얼마들어|얼마정도|얼마나|얼마야|얼마|비용|예산|기준|계산해줘|알려줘|가능해|가능|그럼|그대로|다시|아까|말한거야|목표는|좀|현재|지금|얼마임|임$|안에|이내|나올|뜨면|뜰|띄우려면|하려면|띄우고싶은데|뽑으려면|돌리면|깨져|들어|계산|될까|돼$|하려고|하면|가려면|올리면|올리려면|바꿔줘|바꾸면|해줘|해봐|줘|윗잠|에디|비교|차이|각각|아무거나|둘중하나|같이|동시에|둘다|먼저|멈출래|까지|한줄씩/g,
+      "",
+    )
+    .replace(/크크잡/g, "크크")
+    .replace(/(드메|드드|크크)띄울때/g, "$1")
+
+    .replace(/아니(\d+)아니고/g, "$1아니고")
+    .replace(/드메1줄씩/g, "드메")
+    .replace(/(공|마|크|쿨|힘|럭|인|덱)(\d+)(%|초|줄)?일$/, "$1$2$3")
+    .replace(/(\d+)에서(\d+)가면/, "$1에서$2")
+    .replace(/인데/g, "에서")
+    .replace(/으로|로|은$|는$|야$|이면$|면$|^의/g, "")
+    .replace(/^에/, "")
+    .replace(/(공|마)말고(마|공)(\d+)/, "$2$3");
+  const plan = { item, additional, budget };
+  if (!q || /^(은|는|도|만|에)$/.test(q)) {
+    if (last && (clear || money || side || found)) return { kind: "plans", plans: [{ ...plan, goals: last.goals }] };
+    return ask("목표 옵션을 입력해 주세요.", examples);
+  }
+  const nuance =
+    q.match(/(상관없음|상관없어|뭐가더싸|어떻게돼|면충분해|뭐가나아|둘중뭐가나아|든상관없어|든상관없음)$/)?.[0] ?? "";
+  if (nuance) q = q.slice(0, -nuance.length);
+  const parts = q.split(relationWords);
+  const first = parseGroup(parts[0]!, previous);
+  const second = parts[1] && parseGroup(parts[1], first?.[0] ?? previous);
+  if (parts.length > 2 || !first || (parts.length === 2 && !second))
+    return ask("조건을 정확히 읽지 못했어요. 장비와 목표 옵션을 짧게 적어 주세요.", examples);
+  if (!second && (compare || either))
+    return ask("비교하거나 대안으로 삼을 두 목표를 입력해 주세요.", [
+      "미트라 공30이랑 공33 비교",
+      "거공 쌍드 아니면 드메",
+    ]);
+  if (!second) return { kind: "plans", plans: [{ ...plan, goals: [first] }] };
+  const mode =
+    relation ?? (compare ? "비교" : either ? "대안" : both || q.includes("+") ? "동시" : change ? "변경" : undefined);
+  if (!mode) {
+    const join = q.match(relationWords)?.[0] ?? "";
+    return {
+      kind: "relation",
+      phrase: "조건 A" + join + " 조건 B" + nuance,
+      options: ["비교", "대안", "동시", "변경"],
+    };
+  }
+  if (mode === "비교") return { kind: "plans", plans: [first, second].map((g) => ({ ...plan, goals: [g] })) };
+  if (mode === "동시" && first.some((g) => second.some((h) => g.stat === h.stat)))
+    return ask("같은 옵션은 목표 합계나 줄 수로 입력해 주세요.");
+  return {
+    kind: "plans",
+    plans: [
+      { ...plan, goals: mode === "변경" ? [second] : mode === "동시" ? [first.concat(second)] : [first, second] },
+    ],
+  };
+}

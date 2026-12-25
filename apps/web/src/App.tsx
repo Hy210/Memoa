@@ -17,6 +17,7 @@ const GuildBoard = lazy(() => import("./features/guild/GuildBoard"));
 const IncomeBoard = lazy(() => import("./components/IncomeBoard").then(m => ({default:m.IncomeBoard})));
 const BossBoard = lazy(() => import("./components/BossBoard").then(m => ({default:m.BossBoard})));
 const Settings = lazy(() => import("./components/Settings"));
+const Assistant = lazy(() => import("./features/assistant/Assistant"));
 const SELECTED = "memoa.selected";
 const MINUTE = 60_000;
 
@@ -86,6 +87,7 @@ export function App({ provider, initial, notice, onSignedOut }: Props) {
           <ConnectForm action="확인하고 연결" connect={actions.connect} onExpired={onSignedOut} />
         </main>
       );
+    if (route === "assistant") return <Assistant feedback={source === "nexon" ? provider.live?.feedback : undefined} suggest={source === "nexon" ? provider.live?.suggest : undefined} onExpired={onSignedOut} />;
     if (heroes.length > 0) {
       const shared = { heroes, now, onOpen: open };
       if (route === "board") return <BossBoard {...shared} weeks={weeks} />;

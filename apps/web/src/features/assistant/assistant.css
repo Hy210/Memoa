@@ -1,0 +1,240 @@
+#root:has(.assistant) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+#root:has(.assistant) > footer,
+#root:has(.assistant) > .hint {
+  display: none;
+}
+.assistant {
+  max-width: 800px;
+  width: 100%;
+  margin: auto;
+  padding: 14px 20px;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: 12px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.assist-title,
+.assist-title h2,
+.potential-key,
+.ask-form,
+.suggestions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.assist-title,
+.potential-key {
+  justify-content: space-between;
+}
+.dialogue {
+  overflow: auto;
+  flex: 1;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.assist-welcome {
+  max-width: 600px;
+  margin: clamp(20px, 10vh, 130px) auto 12px;
+  text-align: center;
+}
+.assist-welcome h2 {
+  font-size: clamp(1.25rem, 4vw, 1.75rem);
+  margin: 10px auto;
+}
+.assist-welcome p,
+.assistant small {
+  color: var(--sub);
+}
+.assist-welcome > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 28px;
+}
+.assist-welcome button,
+.suggestions button {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  text-align: left;
+  font-size: 0.94rem;
+}
+.assist-welcome button:hover,
+.suggestions button:hover,
+.suggestions button[aria-expanded="true"] {
+  border-color: var(--warm);
+  color: var(--warm);
+}
+.assist-feedback {
+  font-size: 0.8rem;
+  color: var(--sub);
+  margin-top: 8px;
+}
+.assist-feedback summary {
+  cursor: pointer;
+  width: fit-content;
+  padding-block: 6px;
+}
+.exchange {
+  padding: 10px 5px 14px;
+}
+.assist-question {
+  display: block;
+  max-inline-size: 90%;
+  text-align: left;
+  overflow-wrap: anywhere;
+  background: var(--raised);
+  border-radius: 16px 16px 4px 16px;
+  padding: 10px 16px;
+  max-width: 90%;
+  width: fit-content;
+  margin: 0 0 16px auto;
+  white-space: pre-wrap;
+}
+.potential-result {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px 18px 18px;
+  width: min(100%, 470px);
+  padding: 18px;
+  margin-bottom: 8px;
+}
+.potential-result h3 {
+  margin: 5px 0 12px;
+  font-size: 1.1rem;
+}
+.potential-key {
+  color: var(--mint);
+  flex-wrap: wrap;
+}
+.potential-key strong {
+  font-size: 1.4rem;
+}
+.potential-result dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px;
+  font-size: 0.94rem;
+  border-block: 1px solid var(--line);
+  padding-block: 12px;
+}
+.potential-result dt {
+  color: var(--sub);
+}
+.potential-result dd {
+  margin: 0;
+  text-align: right;
+}
+.potential-result a {
+  color: var(--gold);
+}
+.suggestions {
+  flex-wrap: wrap;
+  padding: 8px 0;
+}
+.suggestions button {
+  padding: 8px 12px;
+  border-radius: 18px;
+  font-size: 0.85rem;
+}
+.composer {
+  border-top: 1px solid var(--line);
+}
+.ask-form {
+  background: var(--panel);
+  padding: 6px;
+  border: 1px solid var(--field);
+  border-radius: 18px;
+}
+.ask-form:focus-within {
+  border-color: var(--mint);
+}
+.ask-form input:not([role]) {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: none;
+  outline: none;
+}
+.ask-form button {
+  border-radius: 12px;
+}
+.composer > small {
+  display: block;
+  text-align: center;
+  margin-top: 6px;
+  font-size: 0.76rem;
+}
+.manual {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  padding-top: 8px;
+}
+.manual > * {
+  min-width: 0;
+}
+@media (max-width: 719px) {
+  #root:has(.assistant) {
+    height: calc(100dvh - 62px - env(safe-area-inset-bottom));
+  }
+  body:has(.assistant) {
+    padding-bottom: 0;
+  }
+  .assistant {
+    padding: 8px 12px;
+    gap: 5px;
+  }
+  .assist-welcome {
+    margin-top: 4vh;
+  }
+  .assist-welcome > div {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    margin-top: 15px;
+  }
+  .assist-welcome button {
+    padding: 11px 14px;
+  }
+  .suggestions {
+    gap: 5px;
+  }
+  .suggestions button {
+    font-size: 0.78rem;
+    padding: 8px;
+  }
+  .composer .suggestions {
+    flex-wrap: nowrap;
+    overflow: auto;
+    white-space: nowrap;
+  }
+  .composer .suggestions button {
+    flex: none;
+  }
+}
+@media (max-height: 570px) and (max-width: 719px) {
+  #root:has(.assistant) > .topbar {
+    display: flex;
+    padding: 0;
+    height: 0;
+    border: 0;
+  }
+  #root:has(.assistant) > .topbar > :not(.pages) {
+    display: none;
+  }
+  .composer > small,
+  .assist-title {
+    display: none;
+  }
+  #root:has(.assistant) {
+    height: calc(100dvh - 62px - env(safe-area-inset-bottom));
+  }
+}

@@ -1,4 +1,6 @@
 import type { Hero, Ledger, Notice, Weekly } from "@memoa/core";
+export type RelationAnswer = { relation: "비교" | "동시" | "대안" | "변경" | null };
+export type AssistantIssue = "장비" | "옵션" | "수치" | "맥락" | "계산";
 
 /** 저장된 기록. 이 응답을 만들 때는 넥슨을 호출하지 않는다. */
 export interface Dashboard {
