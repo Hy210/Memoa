@@ -233,7 +233,7 @@ test("도우미는 AI와 규칙이 같으면 계산하고 다르면 고르게 �
   let hold;
   const usage = [100, 2300, 9000];
   await page.route("**/api/assistant/usage", (route) =>
-    route.fulfill({ json: { used: usage.length > 1 ? usage.shift() : usage[0], limit: 9000 } }),
+    route.fulfill({ json: { used: usage.length > 1 ? usage.shift() : usage[0], limit: 9000, account: true } }),
   );
   await page.route("**/api/assistant/read", async (route) => {
     sent.push(route.request().postDataJSON());
@@ -255,6 +255,7 @@ test("도우미는 AI와 규칙이 같으면 계산하고 다르면 고르게 �
   await gauge.click();
   const detail = page.locator(".ai-gauge [role=status]");
   await expect(detail).toContainText("8,900 / 9,000");
+  await expect(detail).toContainText("Cloudflare 계정 전체");
   const edge = await detail.boundingBox();
   expect(edge.x).toBeGreaterThanOrEqual(0);
   expect(edge.x + edge.width).toBeLessThanOrEqual(page.viewportSize().width);

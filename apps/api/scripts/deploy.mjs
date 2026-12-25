@@ -1,6 +1,6 @@
 // 운영에 올린다. 처음이면 DB와 암호화 비밀도 만든다. 먼저 `npx wrangler login`이 필요하다.
 import { randomBytes } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { wrangler } from "./run.mjs";
 
 const PRODUCTION = ["--env", "production"];
@@ -20,7 +20,18 @@ wrangler(["d1", "migrations", "apply", "DB", "--remote", ...PRODUCTION], { show:
 wrangler(["deploy", ...PRODUCTION], { show: true });
 
 // 비밀은 화면과 파일에 남기지 않고 바로 넘긴다. 이미 있으면 바꾸지 않는다
-if (!JSON.parse(wrangler(["secret", "list", "--format", "json", ...PRODUCTION])).some(({ name }) => name === "KEY_SECRET")) {
+const secrets = new Set(JSON.parse(wrangler(["secret", "list", "--format", "json", ...PRODUCTION])).map(({ name }) => name));
+if (!secrets.has("KEY_SECRET")) {
   wrangler(["secret", "put", "KEY_SECRET", ...PRODUCTION], { input: randomBytes(32).toString("base64") });
   console.log("넥슨 키를 암호화할 운영 비밀을 만들었습니다.");
+}
+
+// AI 사용량 조회용 값은 로컬 설정에 있을 때만 옮긴다. 토큰을 바꾸면 `wrangler secret put`으로 직접 넣는다
+const local = new URL("../.dev.vars", import.meta.url);
+const lines = existsSync(local) ? readFileSync(local, "utf8").split(/\r?\n/) : [];
+for (const name of ["CF_ANALYTICS_TOKEN", "CF_ACCOUNT_ID"]) {
+  const value = lines.findLast((line) => line.startsWith(name + "="))?.slice(name.length + 1).replace(/^"|"$/g, "");
+  if (!value || secrets.has(name)) continue;
+  wrangler(["secret", "put", name, ...PRODUCTION], { input: value });
+  console.log(`${name}을 운영에 넣었습니다.`);
 }

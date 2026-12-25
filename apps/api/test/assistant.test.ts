@@ -139,13 +139,70 @@ test("규칙이 못 읽은 질문은 로그인 사용자만 AI로 해석하고 �
     // 지난 날짜의 사용량은 세지 않는다.
     await db.prepare("INSERT INTO users(id) VALUES('old')").run();
     await db.prepare("INSERT INTO assistant_usage(user_id,day,calls,neurons) VALUES('old',1,1,500)").run();
-    expect(await (await usage(0)).json()).toEqual({ used: 39, limit: 9000 });
+    expect(await (await usage(0)).json()).toEqual({ used: 39, limit: 9000, account: false });
     expect((await usage(1)).status).toBe(403);
     expect((await usage(2)).status).toBe(401);
     await db.prepare("DELETE FROM assistant_usage WHERE user_id='old'").run();
     await db.prepare("UPDATE assistant_usage SET neurons=8990").run();
     expect((await request(0, ok)).status).toBe(429);
     expect(sent).toHaveLength(3);
+  } finally {
+    await store.close();
+  }
+});
+
+test("토큰이 있으면 계정 전체 사용량을 쓰고, 실패하면 앱이 센 값으로 돌아간다", async () => {
+  const store = await openDatabase();
+  try {
+    const db = store.db;
+    let time = Date.parse("2026-12-25T12:00:00Z");
+    const no = async (): Promise<never> => {
+      throw Error("외부 호출 금지");
+    };
+    let answer: () => Response = () => new Response("", { status: 500 });
+    const asked: { auth: string | null; body: string }[] = [];
+    const transport = async (request: Request) => {
+      expect(request.url).toBe("https://api.cloudflare.com/client/v4/graphql");
+      asked.push({ auth: request.headers.get("Authorization"), body: await request.text() });
+      return answer();
+    };
+    const app = createApp({ now: () => time, transport, mock: no, sleep: no });
+    await db.prepare("INSERT INTO users(id) VALUES('one')").run();
+    const token = await openSession(db, "one", null, time);
+    const day = Math.floor(time / 86400000);
+    await db.prepare("INSERT INTO assistant_usage(user_id,day,calls,neurons) VALUES('one',?,3,40)").bind(day).run();
+    const env: Bindings = { DB: db, AI: { run: no }, CF_ANALYTICS_TOKEN: "synthetic", CF_ACCOUNT_ID: "account" };
+    const usage = async () => {
+      const r = await app.request(
+        "http://localhost/api/assistant/usage",
+        { headers: { cookie: COOKIE + "=" + token } },
+        env,
+      );
+      return r.json();
+    };
+    const groups = (list: object[]) => () =>
+      Response.json({ data: { viewer: { accounts: [{ aiInferenceAdaptiveGroups: list }] } }, errors: null });
+    answer = groups([{ sum: { totalNeurons: 8200.5 } }]);
+    expect(await usage()).toEqual({ used: 8200.5, limit: 10000, account: true });
+    expect(asked[0]!.auth).toBe("Bearer synthetic");
+    expect(JSON.parse(asked[0]!.body).variables).toEqual({ account: "account", date: "2026-12-25" });
+    // 30초 안에는 다시 묻지 않는다.
+    await usage();
+    expect(asked).toHaveLength(1);
+    // 집계가 아직 늦으면 메모아가 센 값을 쓴다.
+    time += 30000;
+    answer = groups([]);
+    expect(await usage()).toEqual({ used: 40, limit: 10000, account: true });
+    for (const broken of [
+      () => new Response("", { status: 403 }),
+      () => new Response("not json"),
+      () => Response.json({ data: null, errors: [{ message: "denied" }] }),
+    ]) {
+      time += 30000;
+      answer = broken;
+      expect(await usage()).toEqual({ used: 40, limit: 9000, account: false });
+    }
+    expect(asked).toHaveLength(5);
   } finally {
     await store.close();
   }

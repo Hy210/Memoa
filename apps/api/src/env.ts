@@ -15,6 +15,9 @@ export interface Bindings {
   };
   /** 넥슨 키를 암호화하는 32바이트(base64). 없으면 키를 연결할 수 없다 */
   KEY_SECRET?: string;
+  /** 계정의 AI 사용량을 읽는 토큰. Account Analytics Read 권한만 준다. 없으면 앱이 센 값을 보여 준다 */
+  CF_ANALYTICS_TOKEN?: string;
+  CF_ACCOUNT_ID?: string;
   /** 로그인 전 요청의 횟수 제한. 로컬에는 없다 */
   ENTRY_LIMIT?: RateLimit;
   /** 전체 API의 횟수 제한 */
