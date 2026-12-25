@@ -4,7 +4,8 @@ import terms from "./vocabulary.json";
 export type Relation = "비교" | "대안" | "동시" | "변경";
 export type Reply =
   | { kind: "plans"; plans: Plan[] }
-  | { kind: "ask"; message: string; choices: string[] }
+  /** final이면 규칙이 지원 범위 밖이라고 확정한 답이라 AI에 다시 묻지 않는다 */
+  | { kind: "ask"; message: string; choices: string[]; final?: true }
   | { kind: "relation"; phrase: string; options: Relation[] };
 const aliases = items
   .flatMap((item) => [item.name, ...item.aliases].map((word) => ({ item, word: word.replaceAll(" ", "") })))
@@ -12,6 +13,12 @@ const aliases = items
 const vocabulary = Object.entries(terms).sort(([a], [b]) => b.length - a.length);
 const ask = (message: string, choices: string[] = []): Reply => ({ kind: "ask", message, choices });
 const examples = ["미트라 윗잠 공30%", "앜장 쌍크", "거공 드메", "에테뚝 쿨4초"];
+export const unsupported: Extract<Reply, { kind: "ask" }> = {
+  kind: "ask",
+  message: "지금은 레전드리 3줄의 메소 재설정만 계산해요. 등업과 할인, 내 장비 조회는 지원하지 않아요.",
+  choices: examples,
+  final: true,
+};
 const relationWords = /아니면|혹은|또는|이거나|이든|거나|vs|이랑|랑|하고|에서|대신|말고|아니고|아니라|이나|나|,|\/|\+/;
 function parseGroup(text: string, prev?: Goal): Goal[] | null {
   const result: Goal[] = [];
@@ -49,7 +56,7 @@ export function interpret(raw: string, last?: Plan, relation?: Relation): Reply 
     .replace(/[?!？。]/g, "");
   if (!q || q.length > 160) return ask("160자 안으로 장비와 목표를 적어 주세요.", examples);
   if (/유니크|레어|에픽|등업|미라클|할인|큐브|스타포스|프라임|천장|이탈|내본캐|내장비/.test(q))
-    return ask("지금은 레전드리 3줄의 메소 재설정만 계산해요. 등업과 할인, 내 장비 조회는 지원하지 않아요.", examples);
+    return unsupported;
   q = q
     .replace(/에디말고윗잠|에디대신윗잠/g, "윗잠")
     .replace(/윗잠말고에디|윗잠대신에디/g, "에디")

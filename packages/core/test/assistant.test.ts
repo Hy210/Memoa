@@ -1,5 +1,6 @@
 import { test, expect } from "vitest";
-import { interpret, estimate, items, describe, type Plan } from "../src/assistant";
+import { interpret, estimate, items, describe, readPlans, writePlan, type Plan } from "../src/assistant";
+import { readerPrompt } from "../src/assistant/prompt";
 import rates from "../src/assistant/rates.json";
 function plan(q: string, before?: Plan) {
   const reply = interpret(q, before);
@@ -106,4 +107,55 @@ test("제네무기 방무 제외는 보공과 공 또는 마 한 종류만 합�
   expect(estimate(magic)?.p).toBeCloseTo(result.p, 12);
   expect(estimate(plan("500억 안에?", p))?.rolls).toBe(1111);
   expect(interpret("미트라 방무 빼고 3줄").kind).toBe("ask");
+});
+
+const goal = (stat: string, value: unknown, unit = "%", exact = false) => ({ stat, value, unit, exact });
+const answer = (goals: unknown, more: object = {}) => ({
+  action: "calc",
+  plans: [{ item: "미트라의 분노", side: "윗잠", goals, budget: null, ...more }],
+});
+test("AI 해석은 규칙으로 읽은 조건과 같은 계산이 되고 직전 조건도 그대로 오간다", () => {
+  expect(readPlans(answer([[goal("공", 30)]]))).toEqual([plan("미트라 공30")]);
+  for (const q of ["미트라 공33", "거공 쌍드 아니면 드메", "에테뚝 쿨4초나 쿨3초 힘12", "제네무기 방무빼고 3줄은?"]) {
+    const p = { ...plan(q), budget: 15000e8 };
+    expect(readPlans({ action: "calc", plans: [JSON.parse(writePlan(p))] })).toEqual([p]);
+  }
+  for (const item of items) expect(readerPrompt).toContain(item.name + "(");
+});
+test.each([
+  ["1.5조", 15000e8],
+  ["1조 2천억 메소", 12000e8],
+  ["천억", 1000e8],
+  ["2천500억", 2500e8],
+  ["700억", 700e8],
+])("AI가 옮긴 금액 %s은 코드가 환산한다", (budget, expected) => {
+  expect(readPlans(answer([[goal("공", 30)]], { budget }))).toMatchObject([{ budget: expected }]);
+});
+test.each([
+  ["없는 장비", answer([[goal("공", 30)]], { item: "블랙 하트" })],
+  ["모르는 잠재 종류", answer([[goal("공", 30)]], { side: "잠재" })],
+  ["나올 수 없는 옵션", answer([[goal("보", 40)]])],
+  ["대안 중 하나가 불가능", answer([[goal("공", 30)], [goal("크", 2, "줄")]])],
+  ["없는 옵션 이름", answer([[goal("행운", 30)]])],
+  ["0줄", answer([[goal("공", 0, "줄")]])],
+  ["4줄", answer([[goal("공", 4, "줄")]])],
+  ["글자로 온 수치", answer([[goal("공", "30")]])],
+  ["단위 오류", answer([[goal("공", 30, "초")]])],
+  ["같은 옵션 반복", answer([[goal("공", 30), goal("공", 30)]])],
+  ["빈 목표", answer([[]])],
+  ["환산한 금액", answer([[goal("공", 30)]], { budget: 1500 })],
+  ["읽을 수 없는 금액", answer([[goal("공", 30)]], { budget: "많이" })],
+  ["되묻기", { action: "ask", plans: [] }],
+  ["형식 오류", "공30"],
+  ["빈 답", null],
+])("AI 해석 거절: %s", (_name, value) => {
+  expect(readPlans(value)).toBeNull();
+});
+test("비교 중 하나라도 어긋나면 전부 버리고, 지원 범위 밖은 규칙 단계에서 확정한다", () => {
+  const good = answer([[goal("공", 30)]]).plans[0];
+  expect(readPlans({ action: "calc", plans: [good, { ...good, item: "없음" }] })).toBeNull();
+  expect(readPlans({ action: "calc", plans: [good, good] })).toBeNull();
+  expect(readPlans({ action: "unsupported", plans: [] })).toBe("unsupported");
+  expect(interpret("고근 22성 스타포스 얼마")).toMatchObject({ kind: "ask", final: true });
+  expect(interpret("나 미트라 공30 가고싶은데")).not.toHaveProperty("final");
 });

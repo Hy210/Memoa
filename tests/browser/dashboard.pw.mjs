@@ -218,6 +218,52 @@ test("길드 조회에 실패하면 이유와 다시 조회할 시각을 보여 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+test("도우미는 규칙이 못 읽은 질문만 AI로 해석하고 검증한 조건만 계산", async ({ page }) => {
+  const sent = [];
+  const plan = (item, stat, value) => ({
+    action: "calc",
+    plans: [{ item, side: "윗잠", goals: [[{ stat, value, unit: "%", exact: false }]], budget: null }],
+  });
+  const answers = [
+    plan("미트라의 분노", "공", 30),
+    plan("미트라의 분노", "보", 40),
+    { action: "unsupported", plans: [] },
+  ];
+  await page.route("**/api/assistant/read", (route) => {
+    sent.push(route.request().postDataJSON());
+    const answer = answers[sent.length - 1];
+    return answer ? route.fulfill({ json: { answer } }) : route.fulfill({ status: 503, json: { code: "unavailable" } });
+  });
+  await page.goto("/#/assistant");
+  const latest = page.locator(".exchange").last();
+  const input = page.getByLabel("잠재능력 질문");
+  const send = async (q) => {
+    await input.fill(q);
+    await input.press("Enter");
+  };
+  await expect(page.locator(".composer")).toContainText("Cloudflare AI로 보내");
+  await send("나 미트라 공30 가고싶은데 돈 얼마 모아야됨?");
+  await expect(latest).toContainText("Gemma 4로 해석");
+  await expect(latest).toContainText("1,487");
+  await send("그럼 33퍼는?");
+  await expect(latest).toContainText("규칙으로 해석");
+  await expect(latest).toContainText("공격력 33%");
+  expect(sent).toEqual([{ question: "나 미트라 공30 가고싶은데 돈 얼마 모아야됨?", last: null }]);
+  await send("보공 사십퍼 가고싶음");
+  await expect(latest).toContainText("조건을 정확히 읽지 못했어요");
+  expect(JSON.parse(sent[1].last).goals[0][0].value).toBe(33);
+  await send("이거 경매장에 얼마에 팔려");
+  await expect(latest).toContainText("메소 재설정만 계산해요");
+  await send("고근 스타포스 얼마");
+  await expect(latest).toContainText("메소 재설정만 계산해요");
+  expect(sent).toHaveLength(3);
+  await send("장갑 쌍크 얼마쯤");
+  await expect(latest).toContainText("AI로 해석하지 못했어요");
+  await expect(latest.getByRole("button", { name: /^앜장/ })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect(input).toBeInViewport();
+});
+
 test("도우미 대화, 수동 설정, AI 없이도 조건 선택", async ({ page }) => {
   let calls = 0;
   await page.route("**/api/assistant/relation", (route) => {

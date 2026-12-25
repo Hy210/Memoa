@@ -5,6 +5,9 @@ import {
   interpret,
   items,
   level,
+  readPlans,
+  unsupported,
+  writePlan,
   type Plan,
   type Relation,
   type Reply,
@@ -18,6 +21,7 @@ import "./assistant.css";
 type Props = {
   feedback?: NonNullable<Provider["live"]>["feedback"];
   suggest?: NonNullable<Provider["live"]>["suggest"];
+  readQuestion?: NonNullable<Provider["live"]>["readQuestion"];
   onExpired(): void;
 };
 type Answer = { plan: Plan; result: ReturnType<typeof estimate> };
@@ -101,7 +105,7 @@ function Card({ answer }: { answer: Answer }) {
   );
 }
 
-function Feedback({ feedback, onExpired }: Props) {
+function Feedback({ feedback, onExpired }: Pick<Props, "feedback" | "onExpired">) {
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   if (!feedback) return null;
   if (status === "sent") return <small>오류 유형을 보냈어요.</small>;
@@ -136,7 +140,7 @@ function Feedback({ feedback, onExpired }: Props) {
     </details>
   );
 }
-export default function Assistant({ suggest, feedback, onExpired }: Props) {
+export default function Assistant({ suggest, readQuestion, feedback, onExpired }: Props) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [last, setLast] = useState<Plan>();
   const [input, setInput] = useState("");
@@ -166,8 +170,38 @@ export default function Assistant({ suggest, feedback, onExpired }: Props) {
       turn.status = relation ? "선택한 조건으로 계산" : "규칙으로 해석";
       turn.answers = reply.plans.map((plan) => ({ plan, result: estimate(plan) }));
       if (turn.answers.length === 1 && turn.answers[0]?.result) setLast(turn.answers[0].plan);
-    } else if (reply.kind === "ask") turn.ask = reply;
-    else {
+    } else if (reply.kind === "ask") {
+      if (readQuestion && !reply.final && question.length <= 160) {
+        turn.status = "Gemma 4가 질문을 해석하고 있어요.";
+        let done = false;
+        const finish = (change: Partial<Turn>) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          setTurns((old) => old.map((t) => (t.id === seq ? { ...t, status: undefined, ...change } : t)));
+          // 그사이 다른 질문을 했으면 이어지는 계산의 기준을 바꾸지 않는다.
+          const answer = change.answers?.length === 1 ? change.answers[0] : undefined;
+          if (answer && id.current === seq) setLast(answer.plan);
+        };
+        const timer = window.setTimeout(() => finish({ ask: reply, status: "AI 응답 시간 초과" }), 10000);
+        void readQuestion(question, before ? writePlan(before) : null).then(
+          ({ answer }) => {
+            const plans = readPlans(answer);
+            if (plans === "unsupported") finish({ ask: unsupported });
+            else if (!plans) finish({ ask: reply });
+            else
+              finish({
+                answers: plans.map((plan) => ({ plan, result: estimate(plan) })),
+                status: "Gemma 4로 해석 · 장비와 조건이 맞는지 확인해 주세요.",
+              });
+          },
+          (e) => {
+            if (id.current === seq && isSignedOut(e)) onExpired();
+            else finish({ ask: reply, status: "AI로 해석하지 못했어요." });
+          },
+        );
+      } else turn.ask = reply;
+    } else {
       turn.relation = reply;
       if (suggest) {
         const start = performance.now();
@@ -255,7 +289,7 @@ export default function Assistant({ suggest, feedback, onExpired }: Props) {
             {t.answers?.map((answer, j) => (
               <Card key={j} answer={answer} />
             ))}
-            {t.answers?.length === 2 && <small>비교 전 조건을 유지해요.</small>}
+            {(t.answers?.length ?? 0) > 1 && <small>비교 전 조건을 유지해요.</small>}
             {t.ask && (
               <>
                 <p>{t.ask.message}</p>
@@ -356,6 +390,7 @@ export default function Assistant({ suggest, feedback, onExpired }: Props) {
           </button>
         </form>
         <small>주스탯 %는 올스탯 포함 · 질문을 누르면 수정할 수 있어요.</small>
+        {readQuestion && <small>규칙으로 읽지 못한 질문은 Cloudflare AI로 보내 해석해요.</small>}
       </div>
     </main>
   );

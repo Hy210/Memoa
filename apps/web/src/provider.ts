@@ -33,6 +33,8 @@ export interface Provider {
     guild: GuildService;
     feedback?(reason: import("@memoa/contracts").AssistantIssue): Promise<void>;
     suggest?(phrase: string): Promise<import("@memoa/contracts").RelationAnswer>;
+    /** 규칙이 못 읽은 질문의 해석. last는 직전 계산 조건 */
+    readQuestion?(question: string, last: string | null): Promise<import("@memoa/contracts").ReadingAnswer>;
     /** 썬데이 메이플 공지의 그림 주소. 공지에 그림이 없으면 null */
     sundayImage(id: number): Promise<string | null>;
     loadWeek(week: string): Promise<Patch>;

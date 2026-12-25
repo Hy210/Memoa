@@ -83,3 +83,61 @@ test("도우미는 로그인 사용자의 정해진 조건 표현만 분류하�
     await store.close();
   }
 });
+
+test("규칙이 못 읽은 질문은 로그인 사용자만 AI로 해석하고 같은 한도를 쓴다", async () => {
+  const store = await openDatabase();
+  try {
+    const db = store.db;
+    const time = Date.parse("2026-12-25T12:00:00Z");
+    const no = async (): Promise<never> => {
+      throw Error("외부 호출 금지");
+    };
+    const app = createApp({ now: () => time, transport: no, mock: no, sleep: no });
+    const tokens: string[] = [];
+    for (const uid of ["one", "mock-x"]) {
+      await db.prepare("INSERT INTO users(id) VALUES(?)").bind(uid).run();
+      tokens.push(await openSession(db, uid, null, time));
+    }
+    let content = "";
+    const sent: string[] = [];
+    const env: Bindings = {
+      DB: db,
+      AI: {
+        run: async (_m, { messages }) => {
+          sent.push(messages[1]!.content);
+          return { choices: [{ message: { content } }], usage: { neurons: 13 } };
+        },
+      },
+    };
+    const request = (index: number, value: object) =>
+      app.request(
+        "http://localhost/api/assistant/read",
+        {
+          method: "POST",
+          headers: { cookie: COOKIE + "=" + tokens[index], "Sec-Fetch-Site": "same-origin" },
+          body: JSON.stringify(value),
+        },
+        env,
+      );
+    const ok = { question: "나 미트라 공30 가고싶은데", last: null };
+    expect((await request(2, ok)).status).toBe(401);
+    expect((await request(1, ok)).status).toBe(403);
+    for (const bad of [{ last: null }, { question: " ", last: null }, { question: "가".repeat(161), last: null }])
+      expect((await request(0, bad)).status).toBe(400);
+    expect((await request(0, { ...ok, last: "가".repeat(1001) })).status).toBe(400);
+    expect(sent).toEqual([]);
+    content = '```json\n{"action":"ask","plans":[]}\n```';
+    expect(await (await request(0, ok)).json()).toEqual({ answer: { action: "ask", plans: [] } });
+    expect(sent).toEqual(["직전 계산: 없음\n질문: 나 미트라 공30 가고싶은데"]);
+    expect(await db.prepare("SELECT calls,neurons FROM assistant_usage").first()).toEqual({ calls: 1, neurons: 13 });
+    content = "잘 모르겠어요";
+    expect(await (await request(0, ok)).json()).toEqual({ answer: null });
+    content = "";
+    expect((await request(0, ok)).status).toBe(503);
+    await db.prepare("UPDATE assistant_usage SET neurons=8990").run();
+    expect((await request(0, ok)).status).toBe(429);
+    expect(sent).toHaveLength(3);
+  } finally {
+    await store.close();
+  }
+});
