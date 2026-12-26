@@ -1,9 +1,18 @@
-import type { Hero, Ledger, Notice, Weekly } from "@memoa/core";
+import type { GearItem, Hero, Ledger, Notice, Profile, Weekly } from "@memoa/core";
 export type RelationAnswer = { relation: "비교" | "동시" | "대안" | "변경" | null };
 /** Gemma가 만든 JSON. 화면은 core의 crossCheck를 거친 조건만 쓴다. */
 export type ReadingAnswer = { answer: unknown };
 /** 오늘(UTC) 쓴 Workers AI 사용량과 하루 한도. 단위는 Neurons. account가 아니면 메모아가 쓴 양만 센 값이다 */
 export type AiUsage = { used: number; limit: number; account: boolean };
+/** 캐릭터 정보. 요청한 것만 들어 있다 */
+export interface Person {
+  profile: Profile;
+  /** 응답에 전투력이 없으면 null */
+  power?: number | null;
+  gear?: GearItem[];
+}
+/** 썬데이 메이플 공지 그림에서 읽은 혜택 제목. 아직 읽지 않았으면 null */
+export type SundayBenefits = { benefits: string[] | null };
 export type AssistantIssue = "장비" | "옵션" | "수치" | "맥락" | "계산";
 
 /** 저장된 기록. 이 응답을 만들 때는 넥슨을 호출하지 않는다. */

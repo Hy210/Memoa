@@ -20,9 +20,9 @@ export const fail = (c: Context, code: ErrorCode, nexon?: NexonFailure) => c.jso
 export const BODY_LIMIT = 64 * 1024;
 
 /** 객체가 아니거나 너무 긴 본문은 빈 객체로 본다. 값은 쓰는 곳에서 하나씩 확인한다. */
-export async function body(c: Context): Promise<Record<string, unknown>> {
+export async function body(c: Context, limit = BODY_LIMIT): Promise<Record<string, unknown>> {
   const text = await c.req.text();
-  if (text.length > BODY_LIMIT) return {};
+  if (text.length > limit) return {};
   let value: unknown = null;
   try {
     value = JSON.parse(text);

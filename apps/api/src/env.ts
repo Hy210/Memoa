@@ -1,10 +1,12 @@
 import type { Transport } from "./nexon";
 
+export type AiPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
+
 export interface Bindings {
   DB: D1Database;
   AI?: {
     run(model: string, input: {
-      messages: { role: string; content: string }[];
+      messages: { role: string; content: string | AiPart[] }[];
       chat_template_kwargs: { enable_thinking: false };
       max_tokens: number;
       temperature: number;

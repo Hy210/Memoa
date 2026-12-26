@@ -525,6 +525,188 @@ test("도우미는 AI가 고른 도구로 숙제와 수익을 기록에서 답�
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+const gearRow = (slot, name, level, star, more = {}) => ({
+  slot,
+  kind: slot,
+  name,
+  icon: null,
+  level,
+  star,
+  scroll: false,
+  potential: { grade: "레전드리", lines: ["LUK +12%", "LUK +9%"] },
+  additional: null,
+  ...more,
+});
+
+test("도우미는 오래된 이벤트를 갱신하고 썬데이 혜택을 스타포스에 반영한다", async ({ page }) => {
+  const start = Date.parse("2026-12-23T00:00:00+09:00");
+  const DAY = 86_400_000;
+  const sunday = {
+    id: 7,
+    title: "스페셜 썬데이 메이플",
+    url: "https://maplestory.nexon.com/x",
+    start,
+    end: start + DAY,
+  };
+  const events = [sunday, { id: 8, title: "[출석] - 가까운 마감", url: "", start: start - DAY, end: start + 3 * DAY }];
+  const refreshed = [];
+  await page.route("**/api/refresh", (route) => {
+    refreshed.push(route.request().postDataJSON());
+    return route.fulfill({ json: { outcome: { status: "updated" }, patch: { now, events, eventsAt: now } } });
+  });
+  await page.route("**/api/sunday", (route) => route.fulfill({ json: { image: "https://lwi.nexon.com/sunday.png" } }));
+  const png = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 640, height: 1500 });
+    canvas.getContext("2d").fillRect(0, 0, 640, 1500);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  await page.route("https://lwi.nexon.com/**", (route) =>
+    route.fulfill({
+      contentType: "image/png",
+      headers: { "Access-Control-Allow-Origin": "*" },
+      body: Buffer.from(png, "base64"),
+    }),
+  );
+  const asked = [];
+  await page.route("**/api/assistant/sunday", (route) => {
+    const { parts } = route.request().postDataJSON();
+    asked.push(parts?.length ?? 0);
+    const benefits = parts
+      ? ["21성 이하에서 스타포스 강화 시 파괴 확률 30% 감소", "몬스터파크 경험치 추가 250%"]
+      : null;
+    return route.fulfill({ json: { benefits } });
+  });
+  await page.route("**/api/person", (route) =>
+    route.fulfill({
+      json: {
+        profile: { name: "별빛산책", world: "루나", job: "팬텀", level: 280, guild: null },
+        gear: [gearRow("무기", "제네시스 카드", 200, 22), gearRow("신발", "아케인셰이드 시프슈즈", 200, 17)],
+      },
+    }),
+  );
+  await page.goto("/#/assistant");
+  const input = page.getByLabel("도우미에게 질문");
+  const latest = page.locator(".exchange").last();
+  const send = async (q) => {
+    await input.fill(q);
+    await input.press("Enter");
+  };
+  await send("이번 주 썬데이 뭐야?");
+  await expect(latest).toContainText("파괴 확률 30% 감소");
+  expect(refreshed).toEqual([{ kind: "events" }]);
+  // 저장된 것을 먼저 묻고, 없으면 그림을 나눠 보낸다
+  expect(asked).toEqual([0, 2]);
+  await latest.getByRole("button", { name: "곧 끝나는 이벤트" }).click();
+  await expect(latest).toContainText("가까운 마감");
+  await send("지금 낀 무기 22성 얼마야?");
+  await expect(latest).toContainText("22성으로 고정되어");
+  await latest.getByLabel("장비", { exact: true }).selectOption("@신발");
+  await expect(latest.locator("h3")).toHaveText("아케인셰이드 시프슈즈 17성 → 18성");
+  await latest.getByLabel("목표").selectOption("22");
+  await expect(latest.locator(".star-event")).toContainText("21성 이하 파괴 30% 감소");
+  const cost = latest.locator(".record-key strong").last();
+  const eventCost = parseFloat((await cost.textContent()).replace(/,/g, ""));
+  await latest.getByText("강화 설정").click();
+  await latest.getByLabel("이벤트", { exact: true }).selectOption("없음");
+  await expect.poll(async () => parseFloat((await cost.textContent()).replace(/,/g, ""))).toBeGreaterThan(eventCost);
+  await latest.getByLabel("노작값").fill("5");
+  await latest.getByRole("button", { name: "흔적 복구 비교" }).click();
+  await expect(latest).toContainText("20성에서 터지면");
+  expect(asked).toEqual([0, 2]);
+  expect(refreshed).toHaveLength(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  // 설정은 이 기기에 남는다
+  await page.reload();
+  await page.getByRole("button", { name: "스타포스", exact: true }).click();
+  await expect(latest.locator(".star-settings")).toContainText("이벤트 없음");
+});
+
+test("도우미는 캐릭터를 바꾸고 다른 사람의 정보와 복합 계산에 답한다", async ({ page }) => {
+  const heroes = [
+    { id: "h", name: "별빛산책", world: "루나", job: "팬텀", level: 280, account: 0 },
+    { id: "i", name: "아침이슬", world: "루나", job: "아델", level: 270, account: 0 },
+  ];
+  const quests = [{ name: "플래그 레이스", status: "미완료", done: false }];
+  const weekly = (done) => ({
+    fetchedAt: now,
+    bosses: [],
+    monthly: [],
+    guild: quests.map((x) => ({ ...x, done })),
+    quests: [],
+    epic: [],
+  });
+  await page.route("**/api/dashboard", (route) =>
+    route.fulfill({
+      json: {
+        ...dashboard,
+        heroes,
+        tracked: ["h", "i"],
+        eventsAt: now,
+        weeks: { h: weekly(false), i: weekly(true) },
+      },
+    }),
+  );
+  const looked = [];
+  await page.route("**/api/person", (route) => {
+    const body = route.request().postDataJSON();
+    looked.push(body);
+    if (body.name === "없는사람")
+      return route.fulfill({
+        status: 503,
+        json: { code: "unavailable", nexon: { code: "not_found", retryAt: null } },
+      });
+    return route.fulfill({
+      json: {
+        profile: { name: body.name ?? "아침이슬", world: "스카니아", job: "비숍", level: 285, guild: "아침숲" },
+        ...(body.need === "power" && { power: 1_2345_6789 }),
+        ...(body.need === "gear" && {
+          gear: [gearRow("무기", "아케인셰이드 스태프", 200, 18), gearRow("장갑", "에테르넬 메이지글러브", 250, 17)],
+        }),
+      },
+    });
+  });
+  const base = { 캐릭터: null, 주차: null, 찾기: null };
+  const answers = [
+    { ...base, 도구: "숙제", 보기: "확인", 찾기: "플래그" },
+    { ...base, 도구: "정보", 보기: "전투력", 캐릭터: "푸른노을" },
+    { ...base, 도구: "정보", 보기: "장비", 캐릭터: "푸른노을", 찾기: "무기" },
+    { ...base, 도구: "정보", 보기: "전투력", 캐릭터: "없는사람" },
+    { ...base, 도구: "함께", 보기: null, 장비: "지금 낀 장갑", 목표: 18 },
+  ];
+  await page.route("**/api/assistant/route", (route) => route.fulfill({ json: { answer: answers.shift() } }));
+  await page.goto("/#/assistant");
+  const input = page.getByLabel("도우미에게 질문");
+  const latest = page.locator(".exchange").last();
+  const send = async (q) => {
+    await input.fill(q);
+    await input.press("Enter");
+  };
+  // 펼치지 않아도 누가 안 했는지 보인다
+  await send("플래그 안 돈거 있나?");
+  await expect(latest.locator(".found")).toContainText("안 함 별빛산책");
+  await expect(latest.locator(".found")).toContainText("완료 아침이슬");
+  await expect(latest.locator("details:not(.assist-feedback)")).toHaveCount(0);
+  await send("푸른노을 전투력");
+  await expect(latest.locator(".record-key")).toHaveText("1억 2,345만 6,789");
+  await expect(latest).toContainText("길드 아침숲");
+  await send("푸른노을 무기 보여줘");
+  await expect(latest.locator(".gear li")).toHaveCount(1);
+  await latest.getByRole("button", { name: "스타포스" }).click();
+  await expect(latest.locator("h3")).toHaveText("아케인셰이드 스태프 18성 → 19성");
+  await expect(latest).toContainText("푸른노을 착용");
+  await send("없는사람 전투력");
+  await expect(latest).toContainText("닉네임이 맞는지");
+  // 고른 캐릭터의 착용 장비로 잠재능력과 스타포스를 함께 계산한다
+  await page.getByLabel("도우미 캐릭터").selectOption("i");
+  await send("지금 낀 장갑 쌍크랑 18성 얼마");
+  await expect(latest.locator("h3").first()).toHaveText("에테르넬 메이지글러브 17성 → 18성");
+  await expect(latest).toContainText("크뎀 2줄");
+  await expect(latest).toContainText("잠재능력 평균");
+  expect(looked).toContainEqual({ id: "i", need: "gear" });
+  expect(looked).toContainEqual({ name: "푸른노을", need: "power" });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 test("도우미 대화, 수동 설정, AI 없이도 조건 선택", async ({ page }) => {
   let calls = 0;
   await page.route("**/api/assistant/relation", (route) => {

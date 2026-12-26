@@ -7,4 +7,7 @@ export { crossCheck, type Checked } from "./check";
 export { writePlan } from "./reader";
 export { hasClues } from "./clues";
 export * from "./records";
-export { maskNames, readRoute, writeRoute, type Route, type RouterLast } from "./router";
+export * from "./starforce";
+export * from "./worn";
+export * from "./events";
+export { maskNames, readRoute, writeRoute, type AssistantQuery, type PersonQuery, withoutStars, type Route, type StarQuery } from "./router";

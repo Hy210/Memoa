@@ -1,6 +1,6 @@
 import type { NexonFailure } from "@memoa/contracts";
 import { RECORD_TTL } from "@memoa/core";
-import type { Connection, Runtime } from "./env";
+import type { Bindings, Connection, Runtime } from "./env";
 import { callNexon, NexonError } from "./nexon";
 import { unseal } from "./vault";
 
@@ -92,4 +92,40 @@ export async function fetchNexon(db: D1Database, runtime: Runtime, { id, mock }:
       await db.prepare("UPDATE connections SET blocked_until = max(blocked_until, ?2) WHERE id = ?1").bind(id, error.retryAt).run();
     throw error;
   }
+}
+
+export interface Lookup<T> {
+  resource: string;
+  /** 추적 중인 내 캐릭터에 딸린 조회면 그 캐릭터 */
+  hero: string | null;
+  path(ocid: string): string;
+  parse(node: unknown): T;
+  ttl: number;
+}
+
+/** 저장된 값이 없거나 만료됐을 때만 조회하는 함수를 만든다. 조회하지 못한 이유는 NexonError로 알린다. */
+export function lookups(env: Bindings, runtime: Runtime, connection: Connection) {
+  const { DB: db } = env;
+  let key: string | null = null;
+  return async function load<T>({ resource, hero, path, parse, ttl }: Lookup<T>): Promise<T> {
+    const now = runtime.now();
+    const call: Call = { resource, cutoff: now - ttl, hero };
+    const cached = () =>
+      db.prepare("SELECT data FROM cache WHERE connection_id = ? AND resource = ? AND fetched_at > ?").bind(connection.id, resource, call.cutoff).first<string>("data");
+    const fresh = await cached();
+    if (fresh !== null) return JSON.parse(fresh) as T;
+    key ??= await credentialOf(connection, env.KEY_SECRET);
+    if (!key) throw new NexonError("credential");
+    const slot = await reserve(db, connection.id, call, now);
+    if (hero && !slot.ocid) throw new NexonError("not_found");
+    if (slot.at === null) {
+      const refused = await refusal(db, connection.id, call, now);
+      if (refused) throw new NexonError(refused.code, refused.retryAt);
+      return JSON.parse((await cached())!) as T;
+    }
+    const { node, at } = await fetchNexon(db, runtime, connection, key, path(slot.ocid ?? ""), slot.at);
+    const data = parse(node);
+    await done(db, [connection.id, resource, slot.token], JSON.stringify(data), at).run();
+    return data;
+  };
 }

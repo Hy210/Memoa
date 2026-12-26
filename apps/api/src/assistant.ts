@@ -1,9 +1,10 @@
 import type { Context } from "hono";
-import type { AiUsage, ReadingAnswer, RelationAnswer } from "@memoa/contracts";
+import type { AiUsage, ReadingAnswer, RelationAnswer, SundayBenefits } from "@memoa/contracts";
 import { readerInput, readerPrompt, readJson } from "@memoa/core/assistant/prompt";
 import { routerInput, routerPrompt, type RouterLast } from "@memoa/core/assistant/router";
 import { body, fail, type App, type Env } from "./http";
-import type { Runtime } from "./env";
+import type { AiPart, Runtime } from "./env";
+import { knownSunday, PART_LIMIT, PARTS, readBenefits, saveBenefits, savedBenefits, SUNDAY_LIMIT, sundayPrompt } from "./sunday";
 import { accountNeurons, FREE_NEURONS } from "./neurons";
 
 const prompt =
@@ -21,7 +22,7 @@ ON CONFLICT(user_id) DO UPDATE SET day=?2,
 export function assistantRoutes(app: App, runtime: Runtime) {
   const readAccount = accountNeurons(runtime);
   /** 한도를 먼저 예약하고 모델을 부른다. 문자열이 아니면 그대로 돌려줄 오류 응답이다. */
-  async function run(c: Context<Env>, system: string, user: string, max_tokens: number, reserve: number) {
+  async function run(c: Context<Env>, system: string | null, user: string | AiPart[], max_tokens: number, reserve: number) {
     const { AI, DB } = c.env;
     if (!AI) return fail(c, "unavailable");
     const id = c.var.session.user;
@@ -30,7 +31,7 @@ export function assistantRoutes(app: App, runtime: Runtime) {
     if (!row) return fail(c, "too_many");
     const result = await AI.run("@cf/google/gemma-4-26b-a4b-it", {
       messages: [
-        { role: "system", content: system },
+        ...(system ? [{ role: "system", content: system }] : []),
         { role: "user", content: user },
       ],
       chat_template_kwargs: { enable_thinking: false },
@@ -74,9 +75,36 @@ export function assistantRoutes(app: App, runtime: Runtime) {
     )
       return fail(c, "bad_request");
     try {
-      const text = await run(c, routerPrompt, routerInput(question, before as RouterLast | null), 120, 6);
+      const text = await run(c, routerPrompt, routerInput(question, before as RouterLast | null), 200, 12);
       if (typeof text !== "string") return text;
       return c.json<ReadingAnswer>({ answer: readJson(text) });
+    } catch {
+      return fail(c, "unavailable");
+    }
+  });
+  /** 썬데이 공지의 혜택. 그림을 보내지 않으면 저장된 것만 돌려주고, 공지마다 한 번만 읽는다. */
+  app.post("/assistant/sunday", async (c) => {
+    const { mock, connection } = c.var.session;
+    if (mock || !connection) return fail(c, "forbidden");
+    const { id, parts } = await body(c, SUNDAY_LIMIT);
+    if (!Number.isInteger(id)) return fail(c, "bad_request");
+    const notice = await knownSunday(c.env.DB, connection, id as number);
+    if (!notice) return fail(c, "not_found");
+    const saved = await savedBenefits(c.env.DB, connection, notice.id);
+    if (saved || parts === undefined) return c.json<SundayBenefits>({ benefits: saved });
+    if (!Array.isArray(parts) || !parts.length || parts.length > PARTS) return fail(c, "bad_request");
+    if (!parts.every((part) => typeof part === "string" && part.length <= PART_LIMIT && /^[A-Za-z0-9+/]+=*$/.test(part)))
+      return fail(c, "bad_request");
+    try {
+      const images = (parts as string[]).map((part) => ({
+        type: "image_url" as const,
+        image_url: { url: "data:image/jpeg;base64," + part },
+      }));
+      const text = await run(c, null, [{ type: "text", text: sundayPrompt }, ...images], 700, 20);
+      if (typeof text !== "string") return text;
+      const benefits = readBenefits(text, notice);
+      if (benefits) await saveBenefits(c.env.DB, connection, notice.id, benefits, runtime.now());
+      return c.json<SundayBenefits>({ benefits });
     } catch {
       return fail(c, "unavailable");
     }

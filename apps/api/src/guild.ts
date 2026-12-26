@@ -8,7 +8,7 @@ import {
   rankingPageSize,
   type GuildRanking,
 } from "@memoa/core";
-import { credentialOf, done, fetchNexon, refusal, reserve, type Call } from "./calls";
+import { lookups } from "./calls";
 import type { Bindings, Connection, Runtime } from "./env";
 import { NexonError, PATHS } from "./nexon";
 
@@ -21,38 +21,9 @@ async function guildSource(env: Bindings, runtime: Runtime, connection: Connecti
     .first<{ world: string }>();
   if (!hero || !date) throw new Error("unavailable");
   const { world } = hero;
-  let key: string | null = null;
-
-  /** 저장된 값이 없거나 만료됐을 때만 조회한다. 조회하지 못한 이유는 NexonError로 알린다. */
-  async function load<T>(
-    resource: string,
-    path: (ocid: string) => string,
-    parse: (data: unknown) => T,
-    ttl = 900000,
-  ): Promise<T> {
-    const now = runtime.now();
-    const call: Call = { resource, cutoff: now - ttl, hero: id };
-    const cachedValue = () =>
-      db
-        .prepare("SELECT data FROM cache WHERE connection_id = ? AND resource = ? AND fetched_at > ?")
-        .bind(connection.id, resource, call.cutoff)
-        .first<string>("data");
-    const fresh = await cachedValue();
-    if (fresh !== null) return JSON.parse(fresh) as T;
-    key ??= await credentialOf(connection, env.KEY_SECRET);
-    if (!key) throw new NexonError("credential");
-    const slot = await reserve(db, connection.id, call, now);
-    if (!slot.ocid) throw new Error("hero");
-    if (slot.at === null) {
-      const refused = await refusal(db, connection.id, call, now);
-      if (refused) throw new NexonError(refused.code, refused.retryAt);
-      return JSON.parse((await cachedValue())!) as T;
-    }
-    const { node, at } = await fetchNexon(db, runtime, connection, key, path(slot.ocid), slot.at);
-    const data = parse(node);
-    await done(db, [connection.id, resource, slot.token], JSON.stringify(data), at).run();
-    return data;
-  }
+  const read = lookups(env, runtime, connection);
+  const load = <T>(resource: string, path: (ocid: string) => string, parse: (data: unknown) => T, ttl = 900_000) =>
+    read({ resource, hero: id, path, parse, ttl });
 
   return { world, date, load };
 }

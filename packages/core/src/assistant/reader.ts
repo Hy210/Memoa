@@ -24,7 +24,7 @@ const list = (x: unknown, max: number) =>
   Array.isArray(x) && x.length > 0 && x.length <= max ? (x as unknown[]) : null;
 
 /** 1.5조, 1조2천억, 700억을 메소로 바꾼다. 모델이 환산한 숫자는 받지 않는다. */
-function meso(value: unknown): number | null {
+export function meso(value: unknown): number | null {
   if (typeof value !== "string") return null;
   const text = value.replace(/[\s,]|메소/g, "").replace(/(?<!\d)천/, "1천");
   const m = text.match(/^(?:(\d+(?:\.\d+)?)조)?(?:(?:(\d+)천)?(\d+(?:\.\d+)?)?억)?$/);

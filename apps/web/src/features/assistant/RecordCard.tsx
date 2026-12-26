@@ -4,7 +4,6 @@ import {
   answerTasks,
   weeksFor,
   type RecordQuery,
-  type Records,
   type RevenueAnswer,
   type RevenueQuery,
   type TaskAnswer,
@@ -12,12 +11,7 @@ import {
 } from "@memoa/core/assistant";
 import { formatKst, formatWeek, type Hero, type TaskItem } from "@memoa/core";
 import { meso, revenueNotes } from "../../money";
-
-export interface RecordSource extends Records {
-  /** 첫 화면에서 받지 않은 지난 주차 */
-  archive: readonly string[];
-  loadWeek(week: string): Promise<boolean>;
-}
+import type { ToolSource } from "./tools";
 
 const VIEWS = {
   숙제: [
@@ -57,6 +51,47 @@ const Items = ({ items }: { items: readonly TaskItem[] }) => (
   </ul>
 );
 
+/** 찾는 숙제를 한 캐릭터와 안 한 캐릭터로 나눈다. 펼치지 않아도 이름이 보인다. */
+function Found({ answer }: { answer: TaskAnswer }) {
+  const items = new Map<string, { hero?: Hero; item: TaskItem }[]>();
+  const put = (item: TaskItem, hero?: Hero) => items.set(item.name, [...(items.get(item.name) ?? []), { hero, item }]);
+  for (const { hero, groups } of answer.rows)
+    for (const { items: list } of groups) for (const item of list) put(item, hero);
+  for (const item of answer.epic) put(item);
+  const parts = [
+    ["안 함", (item: TaskItem) => item.done === false],
+    ["확인 필요", (item: TaskItem) => item.done === null],
+    ["완료", (item: TaskItem) => item.done === true],
+  ] as const;
+  return (
+    <>
+      {[...items].map(([name, list]) => (
+        <section key={name} className="found">
+          <h4>{name}</h4>
+          {parts.map(([label, test]) => {
+            const some = list.filter(({ item }) => test(item));
+            return (
+              some.length > 0 && (
+                <p key={label}>
+                  <b className={label === "완료" ? "done" : "left"}>
+                    {label} {some.length > 1 && some.length}
+                  </b>{" "}
+                  {some
+                    .map(({ hero, item }) =>
+                      hero ? hero.name : `넥슨 ID 공통${item.status ? ` (${item.status})` : ""}`,
+                    )
+                    .join(", ")}
+                </p>
+              )
+            );
+          })}
+        </section>
+      ))}
+      <Gaps {...answer} />
+    </>
+  );
+}
+
 function Tasks({ query, answer }: { query: TaskQuery; answer: TaskAnswer }) {
   const { rows, epic, finished, empty, away, outdated } = answer;
   if (answer.unmatched)
@@ -66,6 +101,7 @@ function Tasks({ query, answer }: { query: TaskQuery; answer: TaskAnswer }) {
         <Gaps {...answer} />
       </>
     );
+  if (query.find && query.view !== "캐릭터별") return <Found answer={answer} />;
   if (query.view === "캐릭터별")
     return (
       <>
@@ -224,7 +260,7 @@ function Revenue({ query, answer }: { query: RevenueQuery; answer: RevenueAnswer
 
 interface Props {
   query: RecordQuery;
-  source: RecordSource;
+  source: ToolSource;
   /** 내 캐릭터에서 찾지 못한 이름 */
   missing?: string;
   onChange(query: RecordQuery): void;
@@ -255,12 +291,12 @@ export function RecordCard({ query, source, missing, onChange }: Props) {
   let asOf: number | null = null;
   let title: string;
   if (query.tool === "숙제") {
-    const answer = answerTasks(query, source);
+    const answer = answerTasks(query.find && query.view === "남은것" ? { ...query, view: "확인" } : query, source);
     asOf = answer.asOf;
     content = <Tasks query={query} answer={answer} />;
     title =
       query.view === "확인"
-        ? `${query.find ?? "숙제"} 완료 여부`
+        ? `${query.find ?? "숙제"}`
         : query.view === "캐릭터별"
           ? "캐릭터별 주간 보스"
           : query.find

@@ -1,0 +1,91 @@
+import { expect, test } from "vitest";
+import { eventsReady, isNickname, parseGear, parsePower, parseProfile, type Hero, type Notice } from "../src";
+import { answerEvents, gearBlock, interpret, mentionsWorn, namedEquipment, readRoute, spellWorn, toEquipment, withoutStars, wornItems, writeRoute, type StarQuery } from "../src/assistant";
+
+const row = (slot: string, name: string, level: number, star: number, more = {}) => ({
+  item_equipment_slot: slot, item_equipment_part: slot, item_name: name, item_icon: "https://open.api.nexon.com/static/maplestory/item/icon/A",
+  item_base_option: { base_equipment_level: level }, starforce: String(star), starforce_scroll_flag: "미사용",
+  potential_option_grade: "레전드리", potential_option_1: "공격력 +12%", potential_option_2: "공격력 +9%", potential_option_3: null, ...more,
+});
+const gear = parseGear({
+  item_equipment: [
+    row("무기", "제네시스 카드", 200, 22, { item_equipment_part: "카드" }),
+    row("모자", "에테르넬 시프반다나", 250, 17),
+    row("신발", "아케인셰이드 시프슈즈", 200, 18, { item_icon: "https://example.com/x.png" }),
+    row("반지1", "거대한 공포", 200, 17),
+    row("반지2", "가디언 엔젤 링", 160, 12),
+    row("보조무기", "헤르메스 카르트", 100, 0, { item_equipment_part: "카르트" }),
+    row("훈장", "합성 훈장", 0, 0, { potential_option_grade: null }),
+    row("망토", "합성 망토", 150, 12, { starforce_scroll_flag: "사용" }),
+  ],
+});
+const slots = (list: { slot: string }[]) => list.map(({ slot }) => slot);
+
+test("착용 장비 응답을 읽고 넥슨이 아닌 그림은 버린다", () => {
+  expect(gear[0]).toMatchObject({ slot: "무기", level: 200, star: 22, scroll: false, potential: { grade: "레전드리", lines: ["공격력 +12%", "공격력 +9%"] }, additional: null });
+  expect(gear[2]!.icon).toBeNull();
+  expect(gear[6]!.potential).toBeNull();
+  expect(() => parseGear({})).toThrow();
+  expect(parsePower({ final_stat: [{ stat_name: "전투력", stat_value: "123456789" }] })).toBe(123456789);
+  expect(parsePower({ final_stat: [] })).toBeNull();
+  expect(parseProfile({ character_name: "예시", world_name: "루나", character_class: "팬텀", character_level: 280, character_guild_name: null })).toEqual({ name: "예시", world: "루나", job: "팬텀", level: 280, guild: null });
+  expect(["푸른노을", "AbC12", "a", "이름 띄움", "<b>"].map(isNickname)).toEqual([true, true, false, false, false]);
+});
+
+test("말한 장비를 착용 장비와 목록에서 찾는다", () => {
+  expect(slots(wornItems(gear, "지금 낀 무기"))).toEqual(["무기"]);
+  expect(slots(wornItems(gear, "거공"))).toEqual(["반지1"]);
+  expect(slots(wornItems(gear, "반지"))).toEqual(["반지1", "반지2"]);
+  expect(slots(wornItems(gear, "앜신"))).toEqual(["신발"]);
+  expect(slots(wornItems(gear, "에테 모자"))).toEqual(["모자"]);
+  expect(wornItems(gear, "앜장")).toEqual([]);
+  expect(namedEquipment("앜모")).toMatchObject({ name: "아케인셰이드 모자", table: "6-200" });
+  expect(namedEquipment("앱솔 신발")).toMatchObject({ name: "앱솔랩스 신발", table: "10-160" });
+  expect(namedEquipment("160제 벨트")!.table).toBe("13-160");
+  expect(namedEquipment("아무거나")).toBeNull();
+  expect(toEquipment(gear[1]!)!.name).toBe("에테르넬 모자");
+  expect(toEquipment(gear[6]!)).toBeNull();
+  expect(gear.map((x) => gearBlock(x) === null)).toEqual([false, true, true, true, true, false, false, false]);
+});
+
+test("낀 장비로 물은 잠재능력은 실제 장비로 바꿔 읽는다", () => {
+  expect(mentionsWorn("지금 낀 무기 공30 얼마")).toBe(true);
+  expect(mentionsWorn("미트라 공30")).toBe(false);
+  const reply = interpret(spellWorn("지금 낀 모자 쿨4초", gear));
+  expect(reply.kind === "plans" && reply.plans[0]!.item.name).toBe("에테르넬 모자");
+  expect(spellWorn("지금 낀 벨트 힘30", gear)).toBe("지금 낀 벨트 힘30");
+  expect(withoutStars("에테 장갑 쌍크에 18성이면 총 얼마")).toBe("에테 장갑 쌍크 총 얼마");
+  expect(withoutStars("에테 모자 쿨4초랑 22성 다 하면 얼마")).toBe("에테 모자 쿨4초 다 하면 얼마");
+  expect(withoutStars("앜장 쌍크 17에서 22성까지 노작 5억")).toBe("앜장 쌍크");
+  const both = interpret(withoutStars("앜장 22성이랑 쌍크 얼마"));
+  expect(both.kind === "plans" && both.plans[0]!.goals[0]![0]).toMatchObject({ stat: "크", value: 2 });
+});
+
+test("이벤트는 기간으로 나누고 썬데이는 가장 가까운 것을 고른다", () => {
+  const now = Date.parse("2026-12-27T12:00:00+09:00");
+  const DAY = 86_400_000;
+  const notice = (id: number, title: string, start: number, end: number): Notice => ({ id, title, url: "", start: now + start * DAY, end: now + end * DAY });
+  const list = [notice(1, "[출석] - 가까운 마감", -5, 3), notice(2, "먼 마감", -5, 30), notice(3, "시작 전", 2, 5), notice(4, "썬데이 메이플", 6.5, 7.4), notice(5, "스페셜 썬데이 메이플", -0.5, 0.4), notice(6, "끝남", -9, -1)];
+  const got = (view: "마감" | "진행중" | "예정" | "찾기", find?: string) => answerEvents({ tool: "이벤트", view, find }, list, now).groups.flatMap((g) => g.items.map((x) => x.id));
+  expect(got("마감")).toEqual([5, 1]);
+  expect(got("진행중")).toEqual([5, 1, 2]);
+  expect(got("예정")).toEqual([3, 4]);
+  expect(got("찾기", "먼 마감")).toEqual([2]);
+  expect(answerEvents({ tool: "이벤트", view: "찾기", find: "선데이" }, list, now).sunday!.id).toBe(5);
+  expect([null, now - 3_600_000, now - 7 * 3_600_000, now - DAY].map((at) => eventsReady(at, now))).toEqual([false, true, false, false]);
+});
+
+test("확장한 도구의 칸도 정해진 값만 받는다", () => {
+  const heroes: Hero[] = [{ id: "a", name: "별빛산책", world: "루나", job: "팬텀", level: 280, account: 0 }];
+  const read = (answer: object) => readRoute(answer, heroes);
+  expect(read({ 도구: "정보", 보기: "전투력", 캐릭터: "푸른노을" })).toEqual({ tool: "정보", query: { tool: "정보", view: "전투력", name: "푸른노을" } });
+  expect(read({ 도구: "정보", 보기: "전투력", 캐릭터: "캐릭터1" })).toMatchObject({ query: { hero: "a" } });
+  expect(read({ 도구: "정보", 보기: "전투력", 캐릭터: "이름 띄움" })).toMatchObject({ missing: "이름 띄움" });
+  const star: StarQuery = { tool: "스타포스", view: "비용", item: "앜망토", from: 18, to: 21, spare: 7e8 };
+  expect(read({ 도구: "스타포스", 보기: "비용", 장비: "앜망토", 시작: 18, 목표: 21, 노작: "7억", 예산: null })).toEqual({ tool: "스타포스", query: star });
+  expect(read({ 도구: "스타포스", 보기: "비용", 장비: "앜망토", 시작: -1, 목표: 99, 노작: "많이" })).toEqual({ tool: "스타포스", query: { tool: "스타포스", view: "비용", item: "앜망토" } });
+  expect(read({ 도구: "함께", 장비: "에테 장갑", 목표: 18 })).toEqual({ tool: "함께", query: { tool: "스타포스", view: "비용", item: "에테 장갑", to: 18 } });
+  expect(read(JSON.parse(writeRoute(star, heroes)))).toEqual({ tool: "스타포스", query: star });
+  expect(read({ 도구: "이벤트", 보기: "찾기", 찾기: "썬데이" })).toEqual({ tool: "이벤트", query: { tool: "이벤트", view: "찾기", find: "썬데이" } });
+  expect(read({ 도구: "이벤트", 보기: "전부" })).toBeNull();
+});

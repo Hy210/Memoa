@@ -1,48 +1,44 @@
+import { isNickname } from "../gear";
 import type { Hero } from "../types";
+import type { EventQuery } from "./events";
+import { meso } from "./reader";
 import type { RecordQuery } from "./records";
-
-/** 질문을 어느 도구에 보낼지만 고르게 하는 지시문. 답의 숫자는 코드가 기록으로 계산한다. */
-export const routerPrompt = `당신은 메이플스토리 비서 앱의 접수원이다. 질문에 답하지 말고, 어느 도구에 보낼지 골라 JSON 하나만 출력한다.
-칸: {"도구","보기","캐릭터","주차","찾기"}
-도구와 보기:
-- 숙제: 주간 보스, 월간 보스, 길드 콘텐츠, 주간 퀘스트, 에픽 던전을 했는지. 보기는 "남은것"(무엇이 남았나), "캐릭터별"(누가 덜 했나, 누가 다 했나), "확인"(특정 보스나 콘텐츠를 했나)
-- 수익: 보스 결정으로 번 메소. 보기는 "합계", "비교"(다른 주와), "캐릭터별"(누가 많이), "남은금액"(남은 보스를 잡으면 얼마, 비싼 남은 보스)
-- 이벤트: 게임 이벤트 일정. 보기는 "마감"(곧 끝나는 것), "진행중", "예정"(앞으로 시작), "찾기"(특정 이벤트)
-- 강화: 장비 잠재능력 옵션을 띄우는 비용이나 확률. 보기는 null
-- 복합: 답하려면 위 도구가 둘 이상 필요함. 보기는 null
-- 기타: 위 도구로 답할 수 없음. 스타포스, 장비 시세, 보스 공략, 직업 추천, 잡담. 보기는 null
-캐릭터: 질문에 나온 "캐릭터1" 같은 이름. 없으면 null
-주차: "이번주" 또는 "지난주". 말하지 않았으면 null
-찾기: 질문에 나온 보스, 콘텐츠, 이벤트 이름. 없으면 null
-직전 질문이 있고 새 질문이 짧게 이어지면 바뀐 칸만 고치고 나머지는 그대로 옮긴다. 주제가 바뀌면 직전은 무시한다.
-예시
-질문: 나 숙제 뭐뭐 남음
-{"도구":"숙제","보기":"남은것","캐릭터":null,"주차":null,"찾기":null}
-질문: 캐릭터2 카링 잡았던가
-{"도구":"숙제","보기":"확인","캐릭터":"캐릭터2","주차":null,"찾기":"카링"}
-질문: 저번주 결정 총 얼마 나왔지
-{"도구":"수익","보기":"합계","캐릭터":null,"주차":"지난주","찾기":null}
-질문: 다음에 열리는 이벤트 있나
-{"도구":"이벤트","보기":"예정","캐릭터":null,"주차":null,"찾기":null}
-질문: 트왈마 덱27 띄우려면 얼마 깨짐
-{"도구":"강화","보기":null,"캐릭터":null,"주차":null,"찾기":null}`;
-
-/** 직전 질문과 그때 고른 칸(JSON) */
-export interface RouterLast {
-  question: string;
-  answer: string;
-}
-export const routerInput = (question: string, last: RouterLast | null) =>
-  (last ? `직전 질문: ${last.question}\n직전 답: ${last.answer}\n` : "직전 질문: 없음\n") + "질문: " + question;
 
 const VIEWS = {
   숙제: ["남은것", "캐릭터별", "확인"],
   수익: ["합계", "비교", "캐릭터별", "남은금액"],
+  이벤트: ["마감", "진행중", "예정", "찾기"],
+  정보: ["전투력", "장비", "요약"],
+  스타포스: ["비용", "복구"],
 } as const;
 
+export interface StarQuery {
+  tool: "스타포스";
+  view: "비용" | "복구";
+  /** 내 캐릭터. 없으면 도우미에서 고른 캐릭터 */
+  hero?: string;
+  /** 다른 사람의 닉네임 */
+  name?: string;
+  /** 질문에 나온 장비 */
+  item?: string;
+  from?: number;
+  to?: number;
+  spare?: number;
+  budget?: number;
+}
+export interface PersonQuery {
+  tool: "정보";
+  view: "전투력" | "장비" | "요약";
+  hero?: string;
+  name?: string;
+  find?: string;
+}
+export type AssistantQuery = RecordQuery | EventQuery | StarQuery | PersonQuery;
+
 export type Route =
-  | { tool: "숙제" | "수익"; query: RecordQuery; /** 내 캐릭터에서 찾지 못한 이름 */ missing?: string }
-  | { tool: "이벤트" | "강화" | "복합" | "기타" };
+  | { tool: AssistantQuery["tool"]; query: AssistantQuery; /** 내 캐릭터에서 찾지 못한 이름 */ missing?: string }
+  | { tool: "함께"; query: StarQuery; missing?: string }
+  | { tool: "강화" | "복합" | "기타" };
 
 /** 캐릭터 이름 대신 AI에 보내는 이름. 이어지는 질문에서도 같은 번호를 쓴다. */
 const label = (heroes: readonly Hero[], id: string) => `캐릭터${heroes.findIndex((hero) => hero.id === id) + 1}`;
@@ -65,32 +61,73 @@ export function maskNames(question: string, heroes: readonly Hero[], lead?: Hero
     );
 }
 
+const won = (value: number | undefined) => (value === undefined ? null : value / 1e8 + "억");
+
 /** 이어지는 질문에서 AI에 알려 줄 직전 칸 */
-export const writeRoute = (query: RecordQuery | null, heroes: readonly Hero[]): string =>
-  JSON.stringify({
+export function writeRoute(query: AssistantQuery | null, heroes: readonly Hero[]): string {
+  const hero = query && "hero" in query && query.hero ? label(heroes, query.hero) : null;
+  return JSON.stringify({
     도구: query?.tool ?? "강화",
     보기: query?.view ?? null,
-    캐릭터: query?.hero ? label(heroes, query.hero) : null,
+    캐릭터: hero ?? (query && "name" in query ? (query.name ?? null) : null),
     주차: query?.tool === "수익" ? query.week : null,
-    찾기: query?.find ?? null,
+    찾기: query && "find" in query ? (query.find ?? null) : null,
+    ...(query?.tool === "스타포스" && {
+      장비: query.item ?? null,
+      시작: query.from ?? null,
+      목표: query.to ?? null,
+      노작: won(query.spare),
+      예산: won(query.budget),
+    }),
   });
+}
+
+const star = (value: unknown) => (typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 30 ? value : undefined);
+const short = (value: unknown, max: number) => (typeof value === "string" && value.trim() ? value.trim().slice(0, max) : undefined);
 
 /** AI가 고른 칸을 확인한다. 목록에 없는 도구나 보기는 받지 않는다. */
 export function readRoute(answer: unknown, heroes: readonly Hero[]): Route | null {
   if (!answer || typeof answer !== "object") return null;
-  const { 도구: tool, 보기: view, 캐릭터: name, 주차: week, 찾기: find } = answer as Record<string, unknown>;
-  if (tool === "이벤트" || tool === "강화" || tool === "복합" || tool === "기타") return { tool };
-  if (tool !== "숙제" && tool !== "수익") return null;
-  if (!(VIEWS[tool] as readonly unknown[]).includes(view)) return null;
-  const hero = typeof name === "string" ? heroes.find((_, index) => name.replace(/\s/g, "") === `캐릭터${index + 1}`) : undefined;
-  const base = {
-    week: week === "지난주" && view !== "비교" ? ("지난주" as const) : ("이번주" as const),
-    ...(hero && { hero: hero.id }),
-    ...(typeof find === "string" && find.trim() && { find: find.trim().slice(0, 30) }),
-  };
+  const row = answer as Record<string, unknown>;
+  const { 도구: tool, 주차: week } = row;
+  if (tool === "강화" || tool === "복합" || tool === "기타") return { tool };
+  const both = tool === "함께";
+  const view = both ? "비용" : row["보기"];
+  const views = (VIEWS as Record<string, readonly unknown[]>)[both ? "스타포스" : String(tool)];
+  if (!views?.includes(view)) return null;
+
+  const said = short(row["캐릭터"], 20);
+  const hero = said && heroes.find((_, index) => said.replace(/\s/g, "") === `캐릭터${index + 1}`);
+  const find = short(row["찾기"], 30);
+  if (tool === "이벤트") return { tool, query: { tool, view, ...(find && { find }) } as EventQuery };
+  // 내 캐릭터가 아니면 닉네임으로 조회할 수 있는 도구에서만 이름을 넘긴다.
+  const who = hero ? { hero: hero.id } : said && isNickname(said) && !/^캐릭터\d+$/.test(said) ? { name: said } : {};
+  const missing = said && !hero && !("name" in who) ? { missing: said } : {};
+  if (tool === "정보") return { tool, query: { tool, view, ...who, ...(find && { find }) } as PersonQuery, ...missing };
+  if (tool === "스타포스" || both) {
+    const values = {
+      item: short(row["장비"], 30) ?? find,
+      from: star(row["시작"]),
+      to: star(row["목표"]),
+      spare: meso(row["노작"]) ?? undefined,
+      budget: meso(row["예산"]) ?? undefined,
+    };
+    const query = { tool: "스타포스", view, ...who, ...Object.fromEntries(Object.entries(values).filter(([, x]) => x !== undefined)) } as StarQuery;
+    return both ? { tool: "함께", query, ...missing } : { tool: "스타포스", query, ...missing };
+  }
   return {
-    tool,
-    query: { ...base, tool, view } as RecordQuery,
-    ...(typeof name === "string" && name.trim() && !hero && { missing: name.trim().slice(0, 20) }),
+    tool: tool as "숙제" | "수익",
+    query: {
+      week: week === "지난주" && view !== "비교" ? "지난주" : "이번주",
+      ...(hero && { hero: hero.id }),
+      ...(find && { find }),
+      tool,
+      view,
+    } as RecordQuery,
+    ...(said && !hero && { missing: said }),
   };
 }
+
+/** 잠재능력 규칙이 읽을 수 있게 스타포스 부분을 뺀다. */
+export const withoutStars = (question: string): string =>
+  question.replace(/((이랑|랑|하고|에다가?|에|과|와|,|\+)\s*)?(\d+\s*(에서|부터)\s*)?\d+\s*성\s*(까지|이랑|하고|이면|으로|에다|에|도|을)?|스타포스|노작\s*(값)?\s*[\d.]+\s*(천)?\s*(억|조)/g, " ").replace(/\s+/g, " ").trim();

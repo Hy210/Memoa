@@ -7,3 +7,4 @@ export * from "./guild";
 export * from "./noble";
 export * from "./crystals";
 export * from "./events";
+export * from "./gear";

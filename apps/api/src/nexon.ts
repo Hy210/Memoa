@@ -10,6 +10,9 @@ export const PATHS = {
   events: "notice-event",
   basic: (ocid: string) => `character/basic?ocid=${encodeURIComponent(ocid)}`,
   notice: (id: number) => `notice-event/detail?notice_id=${id}`,
+  person: (name: string) => `id?character_name=${encodeURIComponent(name)}`,
+  stat: (ocid: string) => `character/stat?ocid=${encodeURIComponent(ocid)}`,
+  gear: (ocid: string) => `character/item-equipment?ocid=${encodeURIComponent(ocid)}`,
   schedule: (ocid: string) => `scheduler/character-state?ocid=${encodeURIComponent(ocid)}`,
 };
 
@@ -33,6 +36,8 @@ function retryAfter(header: string | null, now: number): number {
 const ERRORS: Record<string, FailureCode> = {
   OPENAPI00002: "credential",
   OPENAPI00003: "not_found",
+  // 없는 닉네임이나 지워진 캐릭터
+  OPENAPI00004: "not_found",
   OPENAPI00005: "credential",
   OPENAPI00009: "preparing",
   OPENAPI00010: "maintenance",

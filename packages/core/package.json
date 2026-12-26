@@ -3,5 +3,5 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts", "./assistant": "./src/assistant/index.ts", "./assistant/prompt": "./src/assistant/prompt.ts", "./assistant/router": "./src/assistant/router.ts" }
+  "exports": { ".": "./src/index.ts", "./assistant": "./src/assistant/index.ts", "./assistant/prompt": "./src/assistant/prompt.ts", "./assistant/router": "./src/assistant/router-prompt.ts" }
 }

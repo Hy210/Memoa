@@ -8,7 +8,7 @@ import { NexonError } from "../nexon";
 import { keys, pushEndpoint } from "../push";
 import { seal } from "../vault";
 
-function failureOf(error: unknown): NexonFailure | undefined {
+export function failureOf(error: unknown): NexonFailure | undefined {
   if (error instanceof NexonError) return { code: error.code, retryAt: error.retryAt };
   return error instanceof InvalidResponseError ? { code: "invalid_response", retryAt: null } : undefined;
 }

@@ -1,5 +1,5 @@
 import type { ConnectOutcome, RefreshOutcome, RefreshTarget } from "@memoa/contracts";
-import { formatKstSeconds, isFresh } from "@memoa/core";
+import { eventsReady, formatKstSeconds, isFresh } from "@memoa/core";
 import { useRef, useState } from "react";
 import { mergePatch, type Patch, type Provider, type Snapshot } from "./provider";
 import { describe, refreshAll } from "./refresh";
@@ -16,6 +16,7 @@ export function useDashboard(provider: Provider, initial: Snapshot, notice: stri
 
   /** 저장은 누른 순서대로 하나씩 보낸다. 응답이 뒤바뀌어 이전 값이 다시 보이지 않게 한다. */
   const saving = useRef<Promise<unknown>>(Promise.resolve());
+  const refreshing = useRef<Promise<boolean> | null>(null);
   function save(work: () => Promise<Patch>): Promise<boolean> {
     const result = saving.current.then(() => attempt(async () => apply(await work())));
     saving.current = result;
@@ -62,6 +63,20 @@ export function useDashboard(provider: Provider, initial: Snapshot, notice: stri
     refreshHero(id: string) {
       if (live && snapshot.connected && !isFresh("hero", snapshot.weeks[id]?.fetchedAt, provider.now()))
         void fetching(async () => describe(await fetchOne({ kind: "hero", id })));
+    },
+    /** 도우미가 이벤트로 답하기 전에 부른다. 화면 안내는 바꾸지 않는다. */
+    freshEvents(): Promise<boolean> {
+      if (!live || !snapshot.connected || eventsReady(snapshot.eventsAt, provider.now())) return Promise.resolve(true);
+      // 여러 카드가 함께 물어도 한 번만 조회한다
+      refreshing.current ??= fetchOne({ kind: "events" })
+        .then(({ status }) => status !== "failed", (error: unknown) => {
+          if (isSignedOut(error)) onSignedOut();
+          return false;
+        })
+        .finally(() => {
+          refreshing.current = null;
+        });
+      return refreshing.current;
     },
     loadWeek: (week: string) => save(() => live!.loadWeek(week)),
     saveTracked: (ids: ReadonlySet<string>) => save(() => provider.saveTracked([...ids])),

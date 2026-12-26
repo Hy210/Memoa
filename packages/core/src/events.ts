@@ -1,3 +1,4 @@
+import { kstDayStart } from "./time";
 import type { Notice } from "./types";
 
 export const isSunday = (notice: Notice): boolean =>
@@ -47,3 +48,6 @@ export function countdown(notice: Pick<Notice, "start" | "end">, now: number): s
     : "1분 미만";
   return left + (upcoming ? " 후 시작" : " 남음");
 }
+
+/** 도우미가 그대로 답해도 될 만큼 새로운 이벤트 기록인지. 아니면 먼저 갱신한다. */
+export const eventsReady = (at: number | null, now: number): boolean => at !== null && at >= kstDayStart(now) && now - at < 6 * 3_600_000;

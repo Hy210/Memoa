@@ -28,6 +28,8 @@ export function serverProvider(): Provider {
       routeQuestion: (question, last) => read<import("@memoa/contracts").ReadingAnswer>("POST", "/assistant/route", { question, last }),
       readQuestion: (question, last) => read<import("@memoa/contracts").ReadingAnswer>("POST", "/assistant/read", { question, last }),
       sundayImage: async (id) => (await read<NoticeImage>("POST", "/sunday", { id })).image,
+      person: (who, need) => read<import("@memoa/contracts").Person>("POST", "/person", { ...who, need }),
+      sundayBenefits: async (id, parts) => (await read<import("@memoa/contracts").SundayBenefits>("POST", "/assistant/sunday", { id, parts })).benefits,
       look: async (id) => {
         const today = kstDayStart(now());
         if (day !== today) looks.clear();

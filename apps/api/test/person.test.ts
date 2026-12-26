@@ -1,0 +1,108 @@
+import { expect, test } from "vitest";
+import { createApp } from "../src/app";
+import type { Bindings, Runtime } from "../src/env";
+import { COOKIE, openSession } from "../src/session";
+import { seal } from "../src/vault";
+import { openDatabase } from "./setup";
+
+async function setup() {
+  const store = await openDatabase();
+  const db = store.db;
+  const clock = { now: Date.parse("2026-12-27T12:00:00+09:00") };
+  const env: Bindings = { DB: db, KEY_SECRET: btoa("x".repeat(32)) };
+  await db.prepare("INSERT INTO users VALUES ('owner')").run();
+  await db.prepare("INSERT INTO connections(id,user_id,credential) VALUES ('a','owner',?)").bind(await seal(env.KEY_SECRET!, "a", "test")).run();
+  for (const [id, tracked] of [["h", 1], ["other", 0]])
+    await db.prepare("INSERT INTO heroes(connection_id,id,ocid,name,world,job,level,tracked,listed_at,listed) VALUES ('a',?1,'o-'||?1,'예시','루나','팬텀',200,?2,0,1)").bind(id, tracked).run();
+  const calls: string[] = [];
+  let answer: (path: string) => Response = () => new Response(null, { status: 404 });
+  const runtime: Runtime = {
+    now: () => clock.now,
+    sleep: async (ms) => void (clock.now += ms),
+    mock: async () => { throw new Error(); },
+    transport: async (request) => {
+      const path = decodeURIComponent(request.url.split("/v1/")[1]!);
+      calls.push(path);
+      return answer(path);
+    },
+  };
+  const cookie = `${COOKIE}=${await openSession(db, "owner", null, clock.now)}`;
+  const app = createApp(runtime);
+  const post = (path: string, input: object) =>
+    app.request("https://example.com/api" + path, { method: "POST", headers: { cookie, "Sec-Fetch-Site": "same-origin" }, body: JSON.stringify(input) }, env);
+  return { store, db, env, calls, clock, post, reply: (next: typeof answer) => void (answer = next) };
+}
+
+const basic = { character_name: "푸른노을", world_name: "루나", character_class: "비숍", character_level: 281, character_guild_name: "아침숲" };
+
+test("내 캐릭터는 id로, 다른 사람은 닉네임으로 필요한 정보만 조회한다", async () => {
+  const { store, calls, clock, post, reply } = await setup();
+  try {
+    reply((path) =>
+      path.startsWith("id?") ? Response.json({ ocid: "secret-ocid" })
+      : path.startsWith("character/basic") ? Response.json(basic)
+      : path.startsWith("character/stat") ? Response.json({ final_stat: [{ stat_name: "전투력", stat_value: "150000000" }] })
+      : Response.json({ item_equipment: [] }));
+    const mine = await (await post("/person", { id: "h", need: "power" })).json();
+    expect(mine).toMatchObject({ power: 150000000, profile: { name: "푸른노을", guild: "아침숲" } });
+    expect(calls).toEqual(["character/basic?ocid=o-h", "character/stat?ocid=o-h"]);
+    calls.length = 0;
+    const text = await (await post("/person", { name: "푸른노을", need: "gear" })).text();
+    expect(text).not.toContain("secret-ocid");
+    expect(calls).toEqual(["id?character_name=푸른노을", "character/basic?ocid=secret-ocid", "character/item-equipment?ocid=secret-ocid"]);
+    calls.length = 0;
+    // 다시 물으면 저장된 것을 쓰고 새로 필요한 것만 조회한다
+    await post("/person", { name: "푸른노을", need: "power" });
+    expect(calls).toEqual(["character/stat?ocid=secret-ocid"]);
+    calls.length = 0;
+    clock.now += 11 * 60_000;
+    await post("/person", { name: "푸른노을", need: "power" });
+    expect(calls).toEqual(["character/basic?ocid=secret-ocid", "character/stat?ocid=secret-ocid"]);
+
+    for (const input of [{ id: "h", need: "all" }, { need: "power" }, { name: "a b", need: "power" }, { name: "<script>", need: "power" }])
+      expect((await post("/person", input)).status).toBe(400);
+    // 추적하지 않는 내 캐릭터는 조회하지 않는다
+    calls.length = 0;
+    expect((await post("/person", { id: "other", need: "power" })).status).toBe(503);
+    expect(calls).toEqual([]);
+    reply(() => Response.json({ error: { name: "OPENAPI00004" } }, { status: 400 }));
+    expect(await (await post("/person", { name: "없는사람", need: "power" })).json()).toMatchObject({ nexon: { code: "not_found" } });
+  } finally {
+    await store.close();
+  }
+}, 30_000);
+
+test("썬데이 혜택은 저장된 공지만 한 번 읽고 날짜가 다르면 버린다", async () => {
+  const { store, db, env, clock, post } = await setup();
+  try {
+    const start = Date.parse("2026-12-27T00:00:00+09:00");
+    const events = [{ id: 7, title: "스페셜 썬데이 메이플", url: "", start, end: start + 86_400_000 }, { id: 8, title: "출석부", url: "", start, end: start + 1 }];
+    await db.prepare("INSERT INTO cache(connection_id,resource,data,fetched_at,reservation,retry_at) VALUES ('a','events',?,?,'t',0)").bind(JSON.stringify(events), clock.now).run();
+    let text = '{"날짜":"2026-12-20","혜택":["다른 날 혜택"]}';
+    let runs = 0;
+    env.AI = {
+      run: async (_m, { messages }) => {
+        runs++;
+        expect(messages).toHaveLength(1);
+        expect(messages[0]!.content).toHaveLength(3);
+        return { choices: [{ message: { content: text } }], usage: { neurons: 16 } };
+      },
+    };
+    const parts = ["QUJD", "REVG"];
+    expect(await (await post("/assistant/sunday", { id: 7 })).json()).toEqual({ benefits: null });
+    expect((await post("/assistant/sunday", { id: 8, parts })).status).toBe(404);
+    for (const bad of [[], ["<svg>"], Array(9).fill("QUJD"), ["A".repeat(200_004)], "QUJD"]) expect((await post("/assistant/sunday", { id: 7, parts: bad })).status).toBe(400);
+    expect(runs).toBe(0);
+    expect(await (await post("/assistant/sunday", { id: 7, parts })).json()).toEqual({ benefits: null });
+    text = '```json\n{"날짜":"2026-12-27","혜택":["스타포스 10성 이하에서 강화 시 1+1"," ",3]}\n```';
+    const read = { benefits: ["스타포스 10성 이하에서 강화 시 1+1"] };
+    expect(await (await post("/assistant/sunday", { id: 7, parts })).json()).toEqual(read);
+    expect(await (await post("/assistant/sunday", { id: 7, parts })).json()).toEqual(read);
+    expect(await (await post("/assistant/sunday", { id: 7 })).json()).toEqual(read);
+    expect(runs).toBe(2);
+    // 큰 본문은 이 경로에서만 받는다
+    expect((await post("/person", { name: "가나", need: "power", pad: "x".repeat(70_000) })).status).toBe(400);
+  } finally {
+    await store.close();
+  }
+}, 30_000);

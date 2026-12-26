@@ -17,7 +17,7 @@ const BENEFITS = 0.72;
 
 const official = (url: string) => url.startsWith("https://");
 
-function SundayNotice({ notice, load, onClose, onExpired }: { notice: Notice; load(id: number): Promise<string | null>; onClose(): void; onExpired(): void }) {
+export function SundayNotice({ notice, load, onClose, onExpired }: { notice: Notice; load(id: number): Promise<string | null>; onClose(): void; onExpired(): void }) {
   const dialog = useModal();
   const sheet = useRef<HTMLDivElement>(null);
   /** undefined는 찾는 중, null은 그림을 보여 줄 수 없음 */

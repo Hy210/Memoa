@@ -43,6 +43,10 @@ export interface Provider {
     sundayImage(id: number): Promise<string | null>;
     /** 캐릭터의 실제 모습(PNG). 서버가 하루에 한 번만 새로 받는다. 없으면 null */
     look?(id: string): Promise<Blob | null>;
+    /** 캐릭터 공개 정보. 내 캐릭터는 id, 다른 사람은 닉네임으로 찾는다 */
+    person?(who: { id: string } | { name: string }, need: "power" | "gear" | "profile"): Promise<import("@memoa/contracts").Person>;
+    /** 썬데이 공지의 혜택. 그림 조각을 보내면 AI가 읽고 서버가 저장한다 */
+    sundayBenefits?(id: number, parts?: string[]): Promise<string[] | null>;
     loadWeek(week: string): Promise<Patch>;
     plan(): Promise<RefreshPlan>;
     refresh(target: RefreshTarget): Promise<RefreshResult>;

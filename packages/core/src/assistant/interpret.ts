@@ -16,7 +16,7 @@ const ask = (message: string, choices: string[] = []): Reply => ({ kind: "ask", 
 const examples = ["미트라 윗잠 공30%", "앜장 쌍크", "거공 드메", "에테뚝 쿨4초"];
 export const unsupported: Extract<Reply, { kind: "ask" }> = {
   kind: "ask",
-  message: "지금은 잠재능력 목표만 계산해요. 등업과 할인, 다른 큐브, 내 장비 조회는 지원하지 않아요.",
+  message: "지금은 잠재능력 목표만 계산해요. 등업과 할인, 다른 큐브는 지원하지 않아요.",
   choices: examples,
   final: true,
 };

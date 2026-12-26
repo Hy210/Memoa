@@ -1,4 +1,4 @@
-import type { ConnectResult, Device, DeviceCode, NoticeImage, RefreshResult, RefreshTarget } from "@memoa/contracts";
+import type { ConnectResult, Device, DeviceCode, NoticeImage, Person, RefreshResult, RefreshTarget } from "@memoa/contracts";
 import type { Context } from "hono";
 import { getCookie } from "hono/cookie";
 import { connect, disconnect, keyOf } from "../connection";
@@ -6,7 +6,9 @@ import { readDashboard, readRevenueWeek, saveParty, saveTracked } from "../dashb
 import { deviceCode, listDevices, removeDevice } from "../devices";
 import type { Runtime } from "../env";
 import { body, fail, type App, type Env } from "../http";
-import { guildRoutes } from "./guild";
+import { failureOf, guildRoutes } from "./guild";
+import { findPerson } from "../person";
+import { isNickname } from "@memoa/core";
 import { heroLook } from "../look";
 import { sundayImage } from "../notice";
 import { assistantRoutes } from "../assistant";
@@ -115,6 +117,20 @@ export function recordRoutes(app: App, runtime: Runtime) {
     const image = await heroLook(c.env, runtime, c.var.connection, c.req.param("id"));
     if (!image) return c.body(null, 204);
     return c.body(Uint8Array.from(atob(image), (char) => char.charCodeAt(0)), 200, { "Content-Type": "image/png", "X-Content-Type-Options": "nosniff" });
+  });
+
+  /** 내 캐릭터는 id, 다른 사람은 닉네임으로 찾는다. */
+  app.post("/person", async (c) => {
+    if (c.var.connection.mock) return fail(c, "forbidden");
+    const { id, name, need } = await body(c);
+    if (need !== "power" && need !== "gear" && need !== "profile") return fail(c, "bad_request");
+    const who = typeof id === "string" ? { id } : typeof name === "string" && isNickname(name) ? { name } : null;
+    if (!who) return fail(c, "bad_request");
+    try {
+      return c.json<Person>(await findPerson(c.env, runtime, c.var.connection, who, need));
+    } catch (error) {
+      return fail(c, "unavailable", failureOf(error));
+    }
   });
 
   app.post("/refresh/plan", async (c) => c.json(await planAll(c.env.DB, c.var.connection, runtime.now())));

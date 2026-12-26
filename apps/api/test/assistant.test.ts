@@ -104,7 +104,7 @@ test("규칙이 못 읽은 질문은 로그인 사용자만 AI로 해석하고 �
       DB: db,
       AI: {
         run: async (_m, { messages }) => {
-          sent.push(messages[1]!.content);
+          sent.push(messages[1]!.content as string);
           return { choices: [{ message: { content } }], usage: { neurons: 13 } };
         },
       },
@@ -227,7 +227,7 @@ test("도구 선택은 질문과 직전 칸만 AI로 보내고 형식이 다르�
       DB: db,
       AI: {
         run: async (_m, { messages }) => {
-          sent.push(messages[1]!.content);
+          sent.push(messages[1]!.content as string);
           return { choices: [{ message: { content: '{"도구":"수익","보기":"합계"}' } }], usage: { neurons: 5 } };
         },
       },
