@@ -300,8 +300,9 @@ test("도우미는 AI와 규칙이 같으면 계산하고 다르면 고르게 �
 test("도우미는 대표 캐릭터에 맞는 장비를 보여 주고 목록에 없는 장비도 계산", async ({ page }) => {
   await page.goto("/#/assistant");
   await expect(page.locator(".assist-welcome")).toContainText("별빛산책님, 무엇을 도와드릴까요?");
-  await page.getByRole("button", { name: "장비 골라서 계산" }).click();
-  const form = page.getByRole("dialog", { name: "장비 골라서 계산" });
+  await page.getByRole("button", { name: "강화", exact: true }).click();
+  await page.getByRole("button", { name: /^잠재능력/ }).click();
+  const form = page.getByRole("dialog", { name: "잠재능력 계산" });
   const press = (name) => form.getByRole("button", { name, exact: true }).click();
   const back = async () => {
     const button = form.getByRole("button", { name: "장비 바꾸기" });
@@ -426,7 +427,8 @@ test("도우미는 윗잠과 에디의 큐브를 따로 고르고 개수로 계�
   await expect(latest).toContainText("직전 조건에 큐브만 바꿈");
   await expect(latest).toContainText("블랙 큐브 평균");
   // 장비 고르기 창도 같은 선택을 쓴다.
-  await page.getByRole("button", { name: "장비 골라서 계산" }).click();
+  await page.getByRole("button", { name: "강화", exact: true }).click();
+  await page.getByRole("button", { name: /^잠재능력/ }).click();
   const form = page.getByRole("dialog");
   await expect(form.locator("output")).toContainText("블랙 큐브 평균");
   await form.getByRole("button", { name: /^윗잠 재설정 방법/ }).click();
@@ -600,25 +602,60 @@ test("도우미는 오래된 이벤트를 갱신하고 썬데이 혜택을 스�
   await expect(latest).toContainText("가까운 마감");
   await send("지금 낀 무기 22성 얼마야?");
   await expect(latest).toContainText("22성으로 고정되어");
-  await latest.getByLabel("장비", { exact: true }).selectOption("@신발");
-  await expect(latest.locator("h3")).toHaveText("아케인셰이드 시프슈즈 17성 → 18성");
-  await latest.getByLabel("목표").selectOption("22");
-  await expect(latest.locator(".star-event")).toContainText("21성 이하 파괴 30% 감소");
-  const cost = latest.locator(".record-key strong").last();
-  const eventCost = parseFloat((await cost.textContent()).replace(/,/g, ""));
-  await latest.getByText("강화 설정").click();
-  await latest.getByLabel("이벤트", { exact: true }).selectOption("없음");
-  await expect.poll(async () => parseFloat((await cost.textContent()).replace(/,/g, ""))).toBeGreaterThan(eventCost);
-  await latest.getByLabel("노작값").fill("5");
+  // 채팅 대신 강화 창에서 고치고, 게임 장비창에서 눌러 고른다
+  await latest.getByRole("button", { name: "조건 바꾸기" }).click();
+  const form = page.getByRole("dialog", { name: "스타포스 계산" });
+  const back = form.getByRole("button", { name: "장비 바꾸기" });
+  if (await back.isVisible()) await back.click();
+  await expect(form.getByRole("button", { name: /^무기 제네시스/ })).toBeDisabled();
+  await form.getByRole("button", { name: /^신발 아케인셰이드/ }).click();
+  await expect(form.locator(".chosen")).toContainText("지금 17성");
+  await form.getByRole("button", { name: "22성", exact: true }).click();
+  await expect(form.locator(".star-event")).toContainText("21성 이하 파괴 30% 감소");
+  const cost = form.locator("footer strong");
+  const amount = async () => parseFloat((await cost.textContent()).replace(/,/g, ""));
+  const eventCost = await amount();
+  await form.getByLabel("이벤트", { exact: true }).selectOption("없음");
+  await expect.poll(amount).toBeGreaterThan(eventCost);
+  await form.getByLabel("노작값").fill("5");
+  expect(await page.locator(".exchange").count()).toBe(2);
+  await form.getByRole("button", { name: "자세히 보기" }).click();
+  await expect(form).toHaveCount(0);
+  await expect(page.locator(".exchange")).toHaveCount(2);
+  await expect(latest.locator("h3")).toHaveText("아케인셰이드 시프슈즈 17성 → 22성");
+  await expect(latest.locator("select")).toHaveCount(0);
   await latest.getByRole("button", { name: "흔적 복구 비교" }).click();
   await expect(latest).toContainText("20성에서 터지면");
   expect(asked).toEqual([0, 2]);
   expect(refreshed).toHaveLength(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  // 설정은 이 기기에 남는다
+
+  // 강화 메뉴에서 들어가면 끼지 않은 장비도 고를 수 있고, 설정은 이 기기에 남는다
   await page.reload();
-  await page.getByRole("button", { name: "스타포스", exact: true }).click();
-  await expect(latest.locator(".star-settings")).toContainText("이벤트 없음");
+  await page.getByRole("button", { name: "강화", exact: true }).click();
+  await page.getByRole("button", { name: /^스타포스/ }).click();
+  await form.getByRole("button", { name: "다른 장비" }).click();
+  await form.getByRole("button", { name: "거대한 공포" }).click();
+  await expect(form.getByLabel("이벤트", { exact: true })).toHaveValue("없음");
+  await form.getByRole("button", { name: "17성", exact: true }).click();
+  await form.getByRole("button", { name: "자세히 보기" }).click();
+  await expect(latest.locator("h3")).toHaveText("거대한 공포 0성 → 17성");
+  await page.getByRole("button", { name: "강화", exact: true }).click();
+  await page.getByRole("button", { name: /^스타포스/ }).click();
+  await form.getByRole("button", { name: "다른 장비" }).click();
+  await form.getByRole("button", { name: "부위와 레벨로 고르기" }).click();
+  await form.getByLabel("장비 부위").selectOption("13");
+  await form.getByLabel("착용 레벨").fill("150");
+  await expect(form.locator(".chosen")).toContainText("150레벨");
+  // 잠재능력 창도 같은 장비창을 쓴다
+  await form.getByRole("button", { name: "← 강화" }).click();
+  await page.getByRole("button", { name: /^잠재능력/ }).click();
+  const potential = page.getByRole("dialog", { name: "잠재능력 계산" });
+  await potential.getByRole("button", { name: /^신발 아케인셰이드/ }).click();
+  await expect(potential.locator(".chosen")).toContainText("아케인셰이드 시프슈즈");
+  await expect(potential).toContainText("지금 윗잠: LUK +12% / LUK +9%");
+  await potential.getByRole("button", { name: "자세히 보기" }).click();
+  await expect(latest.locator("article")).toContainText("아케인셰이드 신발");
 });
 
 test("도우미는 캐릭터를 바꾸고 다른 사람의 정보와 복합 계산에 답한다", async ({ page }) => {
@@ -739,7 +776,8 @@ test("도우미 대화, 수동 설정, AI 없이도 조건 선택", async ({ pag
   await expect(latest).toContainText("추천 없이");
   await latest.getByText("하나라도").click();
   await expect(latest).toContainText("또는");
-  await page.getByRole("button", { name: "장비 골라서 계산" }).click();
+  await page.getByRole("button", { name: "강화", exact: true }).click();
+  await page.getByRole("button", { name: /^잠재능력/ }).click();
   if (await page.getByRole("button", { name: "장비 바꾸기" }).isVisible())
     await page.getByRole("button", { name: "장비 바꾸기" }).click();
   await page.getByRole("button", { name: "거대한 공포" }).click();

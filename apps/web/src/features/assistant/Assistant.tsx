@@ -19,6 +19,7 @@ import {
   type Plan,
   type Relation,
   type Reply,
+  type StarQuery,
 } from "@memoa/core/assistant";
 import type { AiUsage } from "@memoa/contracts";
 import type { Hero } from "@memoa/core";
@@ -36,6 +37,8 @@ import { planLabel, PotentialCard, solve, type Answer } from "./PotentialCard";
 import { RecordCard } from "./RecordCard";
 import { examples, guide, help, shortcutOf } from "./shortcuts";
 import { StarCard } from "./StarCard";
+import { StarDialog } from "./StarDialog";
+import { EnhanceMenu } from "./EnhanceMenu";
 import { loadPerson, useSettings, type ToolSource } from "./tools";
 import "./assistant.css";
 
@@ -43,7 +46,7 @@ type Props = {
   /** 대표 캐릭터. 처음에 고른 상태로 연다 */
   lead?: Hero;
   look?: LoadLook;
-  records: Omit<ToolSource, "me">;
+  records: Omit<ToolSource, "me" | "look">;
   feedback?: NonNullable<Provider["live"]>["feedback"];
   suggest?: NonNullable<Provider["live"]>["suggest"];
   aiUsage?: NonNullable<Provider["live"]>["aiUsage"];
@@ -67,6 +70,9 @@ type Turn = {
   thinking?: boolean;
   before?: Plan;
 };
+/** 열려 있는 강화 창. turn이 있으면 그 답의 조건을 바꾼다 */
+type Enhance =
+  { kind: "메뉴" } | { kind: "잠재능력"; item?: Equipment } | { kind: "스타포스"; query?: StarQuery; turn?: number };
 // 휴대폰에서는 예시 질문까지 한 화면에 들어오게 작게 보여 준다
 const SCALE = matchMedia("(max-width: 719px)").matches ? 1 : 2;
 const labels = { 비교: "각각 비교", 대안: "하나라도", 동시: "모두 충족", 변경: "뒤 조건으로 변경" };
@@ -133,14 +139,14 @@ export default function Assistant({
 }: Props) {
   const [picked, setPicked] = useState<string>();
   const hero = records.heroes.find(({ id }) => id === picked) ?? lead;
-  const source: ToolSource = { ...records, me: hero };
+  const source: ToolSource = { ...records, look, me: hero };
   const gear = hero ? gearOf(hero.job) : null;
   const [settings, saveSettings] = useSettings();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [chosen, setChosen] = useState<Chosen>({});
   const [last, setLast] = useState<Plan>();
   const [input, setInput] = useState("");
-  const [manual, setManual] = useState<boolean | Equipment>(false);
+  const [enhance, setEnhance] = useState<Enhance | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const id = useRef(0);
@@ -174,7 +180,7 @@ export default function Assistant({
     if (!question) return;
     const seq = ++id.current;
     setInput("");
-    setManual(false);
+    setEnhance(null);
     const taken = takeCube(question);
     const next = taken.cube ? pickCube(taken.cube.additional, taken.cube.id) : chosen;
     // 질문에 적은 큐브가 윗잠과 에디 중 어느 쪽인지도 정한다.
@@ -317,15 +323,24 @@ export default function Assistant({
     setTurns((old) => [...old.slice(-39), turn]);
   }
   const current = last && (last.additional ? chosen.additional : chosen.main);
-  function calculateStars() {
+  /** 창에서 고른 조건으로 새로 답하거나, 답 카드에서 열었으면 그 답을 고친다. */
+  function calculateStars(query: StarQuery, turn?: number) {
+    setEnhance(null);
+    if (turn !== undefined) {
+      setTurns((old) => old.map((x) => (x.id === turn ? { ...x, record: { query } } : x)));
+      return;
+    }
     const seq = ++id.current;
     setLast(undefined);
-    const query: AssistantQuery = { tool: "스타포스", view: "비용", ...(hero && { hero: hero.id }) };
-    setTurns((old) => [...old.slice(-39), { id: seq, question: "스타포스 계산", record: { query } }]);
+    const item = query.item?.replace(/^[@#]/, "") ?? "장비";
+    setTurns((old) => [
+      ...old.slice(-39),
+      { id: seq, question: `${item} ${query.from}성에서 ${query.to}성`, record: { query } },
+    ]);
   }
   function calculate(plan: Plan) {
     const seq = ++id.current;
-    setManual(false);
+    setEnhance(null);
     setLast(plan);
     setTurns((old) => [
       ...old.slice(-39),
@@ -347,7 +362,14 @@ export default function Assistant({
       setTurns((old) => old.map((x) => (x.id === turn.id ? { ...x, record: { query: next } } : x)));
     if (query.tool === "이벤트") return <EventCard query={query} source={source} onChange={onChange} />;
     if (query.tool === "정보")
-      return <PersonCard query={query} source={source} onChange={onChange} onPotential={setManual} />;
+      return (
+        <PersonCard
+          query={query}
+          source={source}
+          onChange={onChange}
+          onPotential={(item) => setEnhance({ kind: "잠재능력", item })}
+        />
+      );
     if (query.tool !== "스타포스")
       return <RecordCard query={query} missing={missing} source={source} onChange={onChange} />;
     const [only, more] = turn.answers ?? [];
@@ -356,8 +378,8 @@ export default function Assistant({
         query={query}
         source={source}
         settings={settings}
-        onSettings={saveSettings}
         onChange={onChange}
+        onEdit={() => setEnhance({ kind: "스타포스", query, turn: turn.id })}
         potential={only && !more && !only.plan.cube ? only.result?.mean : undefined}
       />
     );
@@ -389,7 +411,7 @@ export default function Assistant({
             setTurns([]);
             setLast(undefined);
             setInput("");
-            setManual(false);
+            setEnhance(null);
           }}
         >
           새 대화
@@ -492,8 +514,7 @@ export default function Assistant({
       <div className="composer">
         <div className="tools">
           <div className="suggestions">
-            <button onClick={() => setManual(true)}>장비 골라서 계산</button>
-            <button onClick={calculateStars}>스타포스</button>
+            <button onClick={() => setEnhance({ kind: "메뉴" })}>강화</button>
             {last && last.cube !== current && (
               <button onClick={() => calculate({ ...last, cube: current })}>{cubeName(current)}로 다시 계산</button>
             )}
@@ -537,14 +558,30 @@ export default function Assistant({
           <small>바로 읽지 못한 질문은 Cloudflare AI로 보내 해석해요. 저장된 내 기록은 보내지 않아요.</small>
         )}
       </div>
-      {manual && (
+      {enhance?.kind === "메뉴" && (
+        <EnhanceMenu onPick={(kind) => setEnhance({ kind })} onClose={() => setEnhance(null)} />
+      )}
+      {enhance?.kind === "잠재능력" && (
         <ManualDialog
-          last={typeof manual === "object" ? { item: manual, additional: false, goals: [] } : last}
+          last={enhance.item ? { item: enhance.item, additional: false, goals: [] } : last}
+          source={source}
           gear={gear}
           chosen={chosen}
           onCube={pickCube}
           onSubmit={calculate}
-          onClose={() => setManual(false)}
+          onBack={() => setEnhance({ kind: "메뉴" })}
+          onClose={() => setEnhance(null)}
+        />
+      )}
+      {enhance?.kind === "스타포스" && (
+        <StarDialog
+          start={enhance.query ?? { tool: "스타포스", view: "비용", ...(hero && { hero: hero.id }) }}
+          source={source}
+          settings={settings}
+          onSettings={saveSettings}
+          onSubmit={(query) => calculateStars(query, enhance.turn)}
+          onBack={() => setEnhance({ kind: "메뉴" })}
+          onClose={() => setEnhance(null)}
         />
       )}
     </main>

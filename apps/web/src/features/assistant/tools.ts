@@ -11,6 +11,7 @@ import {
   type StarSettings,
 } from "@memoa/core/assistant";
 import { useEffect, useState } from "react";
+import type { LoadLook } from "../../components/HeroLook";
 import type { Provider } from "../../provider";
 import { explain, isSignedOut } from "../../server/errors";
 
@@ -28,6 +29,8 @@ export interface ToolSource extends Records {
   person?: Live["person"];
   sundayImage?: Live["sundayImage"];
   sundayBenefits?: Live["sundayBenefits"];
+  /** 내 캐릭터의 실제 모습 */
+  look?: LoadLook;
   /** 도우미에서 고른 캐릭터 */
   me?: Hero;
   onExpired(): void;

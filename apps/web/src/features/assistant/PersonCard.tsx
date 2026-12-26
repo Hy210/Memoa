@@ -7,6 +7,8 @@ import {
   type Equipment,
   type PersonQuery,
 } from "@memoa/core/assistant";
+import { useState } from "react";
+import { GearWindow } from "./GearWindow";
 import { usePerson, type ToolSource } from "./tools";
 
 const views = [
@@ -47,39 +49,56 @@ interface Props {
   onPotential(item: Equipment): void;
 }
 
-function Gear({ gear, query, onChange, onPotential }: { gear: readonly GearItem[] } & Omit<Props, "source">) {
-  const found = query.find ? wornItems(gear, query.find) : gear;
+function Gear({ gear, query, onChange, onPotential, source, job }: { gear: readonly GearItem[]; job: string } & Props) {
+  const [slot, setSlot] = useState<string>();
+  const mine = query.name ? undefined : (source.heroes.find(({ id }) => id === query.hero) ?? source.me);
+  const found = query.find ? wornItems(gear, query.find) : gear.filter((item) => item.slot === slot);
   const who = { ...(query.hero && { hero: query.hero }), ...(query.name && { name: query.name }) };
-  if (!found.length)
-    return <p>{query.find ? `착용 장비에서 ‘${query.find}’을(를) 찾지 못했어요.` : "착용한 장비가 없어요."}</p>;
+  if (!gear.length) return <p>착용한 장비가 없어요.</p>;
+  if (query.find && !found.length) return <p>착용 장비에서 ‘{query.find}’을(를) 찾지 못했어요.</p>;
   return (
-    <ul className="gear">
-      {found.map((item) => {
-        const equipment = toEquipment(item);
-        return (
-          <li key={item.slot}>
-            <span className="item-icon">
-              {item.icon && <img src={item.icon} alt="" loading="lazy" referrerPolicy="no-referrer" />}
-            </span>
-            <div>
-              <span>
-                {item.name} {item.star > 0 && <b className="stars">★{item.star}</b>}
+    <>
+      {!query.find && (
+        <GearWindow
+          gear={gear}
+          owner={query.name ?? mine?.name ?? ""}
+          hero={mine}
+          job={job}
+          look={source.look}
+          slot={slot}
+          block={() => null}
+          onPick={(item) => setSlot(item.slot)}
+        />
+      )}
+      {!query.find && !slot && <p>장비를 누르면 옵션을 볼 수 있어요.</p>}
+      <ul className="gear">
+        {found.map((item) => {
+          const equipment = toEquipment(item);
+          return (
+            <li key={item.slot}>
+              <span className="item-icon">
+                {item.icon && <img src={item.icon} alt="" loading="lazy" referrerPolicy="no-referrer" />}
               </span>
-              <Lines label="윗잠" value={item.potential} />
-              <Lines label="에디" value={item.additional} />
-              <div className="suggestions">
-                {!gearBlock(item) && (
-                  <button onClick={() => onChange({ tool: "스타포스", view: "비용", ...who, item: "@" + item.slot })}>
-                    스타포스
-                  </button>
-                )}
-                {equipment && item.potential && <button onClick={() => onPotential(equipment)}>잠재능력</button>}
+              <div>
+                <span>
+                  {item.name} {item.star > 0 && <b className="stars">★{item.star}</b>}
+                </span>
+                <Lines label="윗잠" value={item.potential} />
+                <Lines label="에디" value={item.additional} />
+                <div className="suggestions">
+                  {!gearBlock(item) && (
+                    <button onClick={() => onChange({ tool: "스타포스", view: "비용", ...who, item: "@" + item.slot })}>
+                      스타포스
+                    </button>
+                  )}
+                  {equipment && item.potential && <button onClick={() => onPotential(equipment)}>잠재능력</button>}
+                </div>
               </div>
-            </div>
-          </li>
-        );
-      })}
-    </ul>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 
@@ -121,7 +140,14 @@ export function PersonCard({ query, source, onChange, onPotential }: Props) {
             </p>
           )}
           {query.view === "장비" && (
-            <Gear gear={loaded.value.gear ?? []} query={query} onChange={onChange} onPotential={onPotential} />
+            <Gear
+              gear={loaded.value.gear ?? []}
+              job={loaded.value.profile.job}
+              source={source}
+              query={query}
+              onChange={onChange}
+              onPotential={onPotential}
+            />
           )}
         </>
       )}

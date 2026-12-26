@@ -429,7 +429,7 @@
   align-items: center;
   gap: 6px;
 }
-/* 장비 골라서 계산: 왼쪽에서 장비, 오른쪽에서 목표를 고른다. */
+/* 잠재능력과 스타포스 창: 왼쪽에서 장비, 오른쪽에서 목표를 고른다. */
 .manual {
   width: min(960px, 100vw - 32px);
 }
@@ -455,7 +455,7 @@
   font-weight: 600;
   color: var(--sub);
 }
-.shelves > div {
+.shelves > .shelf {
   display: grid;
   grid-template-columns: 74px minmax(0, 1fr);
   align-items: center;
@@ -473,7 +473,7 @@
     align-content: start;
     column-gap: 16px;
   }
-  .shelves > div {
+  .shelves > * {
     grid-column: 1 / -1;
   }
   /* 두세 개뿐인 어깨장식, 장갑, 신발, 망토는 둘씩 나란히 둔다. */
@@ -483,15 +483,15 @@
     gap: 6px;
   }
 }
-.shelves > div:last-child {
+.shelves > .shelf:last-child {
   border: 0;
 }
-.shelves > div > div {
+.shelves > .shelf > div {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
 }
-.shelves button {
+.shelf button {
   display: grid;
   justify-items: center;
   align-content: center;
@@ -504,7 +504,7 @@
   font-size: 0.75rem;
   line-height: 1.25;
 }
-.shelves button.wide {
+.shelf button.wide {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -513,11 +513,11 @@
   border-color: var(--line);
   font-size: 0.85rem;
 }
-.shelves button:hover {
+.shelf button:hover {
   background: var(--raised);
 }
 .manual [aria-pressed="true"],
-.shelves button[aria-pressed="true"] {
+.shelf button[aria-pressed="true"] {
   border-color: var(--mint);
   background: #1f3142;
   color: var(--mint);
@@ -671,11 +671,11 @@
   .chosen .back {
     display: block;
   }
-  .shelves > div {
+  .shelves > .shelf {
     grid-template-columns: 62px minmax(0, 1fr);
     gap: 6px;
   }
-  .shelves button {
+  .shelf button {
     width: 66px;
   }
   .manual footer {
@@ -847,4 +847,158 @@
   min-width: 0;
   min-height: 40px;
   font-size: 0.94rem;
+}
+
+/* 강화 종류 고르기 */
+.manager.enhance {
+  width: min(460px, 100vw - 24px);
+  height: fit-content;
+  margin: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.enhance header h2 {
+  flex: 1;
+}
+.enhance-kinds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 16px;
+}
+.enhance-kinds button {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 20px 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+}
+.enhance-kinds button:hover {
+  border-color: var(--warm);
+}
+.enhance-kinds small {
+  color: var(--sub);
+}
+.enhance-kinds .stars {
+  font-size: 1.8rem;
+}
+.manual .record-gap {
+  color: var(--gold);
+  font-size: 0.85rem;
+}
+.manual .star-event {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--mint);
+}
+
+/* 게임 장비창 */
+.gear-window {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  max-width: 440px;
+  margin: 12px auto;
+  padding: 12px;
+  border-radius: 12px;
+  background: #dfe2ea;
+}
+.gear-slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid #aab0bf;
+  border-radius: 6px;
+  background: #c3c8d4;
+  color: #4a5163;
+  font-size: 0.62rem;
+  line-height: 1.15;
+  text-align: center;
+  word-break: keep-all;
+}
+.gear-slot.empty {
+  opacity: 0.6;
+}
+.gear-slot img {
+  max-width: 100%;
+  max-height: 100%;
+}
+.gear-slot b {
+  position: absolute;
+  right: 1px;
+  bottom: 0;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: #171a2bd9;
+  color: var(--gold);
+  font-size: 0.62rem;
+}
+.gear-slot.legendary {
+  border-color: #5fd13a;
+}
+.gear-slot.unique {
+  border-color: #f0b429;
+}
+.gear-slot.epic {
+  border-color: #a970e8;
+}
+.gear-slot.rare {
+  border-color: #4fb3e8;
+}
+.gear-slot:disabled {
+  opacity: 0.45;
+}
+button.gear-slot:not(:disabled):hover {
+  background: #eef0f5;
+}
+.gear-window .gear-slot[aria-pressed="true"] {
+  outline: 3px solid var(--warm);
+  outline-offset: 0;
+  background: #fff;
+  color: #171a2b;
+}
+.gear-hero {
+  position: relative;
+  grid-area: 1 / 3 / 5 / 6;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #232a45 center bottom / auto 70% no-repeat;
+}
+.gear-hero .look {
+  left: 50%;
+  top: calc(100% - 30px);
+}
+.gear-hero .avatar {
+  inset: 0;
+  width: auto;
+}
+.gear-hero small {
+  position: absolute;
+  inset: auto 0 6px;
+  overflow: hidden;
+  color: #fff;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px #000;
+}
+.manual .now {
+  display: block;
+  margin: 6px 0;
+  color: var(--sub);
+}
+.shelves > .sides {
+  margin: 10px 0;
+}
+/* 넥슨 아이콘은 크기가 제각각이라 칸을 넘지 않게 한다 */
+.item-icon img:not([srcset]) {
+  max-width: 100%;
+  max-height: 100%;
 }

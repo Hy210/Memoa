@@ -1,3 +1,4 @@
+import type { GearItem } from "@memoa/core";
 import { useState } from "react";
 import {
   customItem,
@@ -15,6 +16,7 @@ import {
   ratesOf,
   statNames,
   statsOf,
+  toEquipment,
   type CubeId,
   type Equipment,
   type Goal,
@@ -23,29 +25,10 @@ import {
 import { boxArt, itemArt, type Gear } from "../../artwork";
 import { Sprite } from "../../components/marks";
 import { useModal } from "../../dialog";
+import { GearPicker } from "./GearPicker";
+import { usePerson, type ToolSource } from "./tools";
 import { cubeName, CubePicker, type Chosen } from "./CubePicker";
 import { fmt, money } from "./format";
-
-const of =
-  (...ids: number[]) =>
-  (item: Equipment) =>
-    !item.set && ids.includes(partOf(item));
-const shelves = [
-  { name: "무기·보조·엠블렘", has: of(1, 2, 3) },
-  { name: "모자", has: of(6) },
-  { name: "상의·하의", has: of(7, 8, 9) },
-  { name: "어깨장식", has: of(14) },
-  { name: "장갑", has: of(11) },
-  { name: "신발", has: of(10) },
-  { name: "망토", has: of(12) },
-  { name: "칠흑", has: (item: Equipment) => item.set === "칠흑" },
-  { name: "여명", has: (item: Equipment) => item.set === "여명" },
-  { name: "그 외 장신구", has: of(13, 15, 16, 17, 18, 19, 20) },
-].map(({ name, has }) => ({
-  name,
-  half: ["어깨장식", "장갑", "신발", "망토"].includes(name),
-  items: items.filter(has).sort((a, b) => level(b) - level(a)),
-}));
 
 type Row = { stat: string; value: string; lines: boolean };
 const toRow = ({ stat, value, lines }: Goal): Row => ({ stat, value: String(value), lines });
@@ -58,15 +41,18 @@ const newRow = (stat: string): Row => ({
 
 interface Props {
   last?: Plan;
+  source: ToolSource;
   /** 대표 캐릭터의 직업군과 주스탯. 없으면 전사 그림과 모든 스탯을 보여 준다 */
   gear: Gear | null;
   chosen: Chosen;
   onCube(additional: boolean, id?: CubeId): void;
   onSubmit(plan: Plan): void;
+  /** 강화 종류를 다시 고른다 */
+  onBack(): void;
   onClose(): void;
 }
 
-export function ManualDialog({ last, gear, chosen, onCube, onSubmit, onClose }: Props) {
+export function ManualDialog({ last, source, gear, chosen, onCube, onSubmit, onBack, onClose }: Props) {
   const dialog = useModal();
   const firstRows = (item: Equipment, side: boolean, by: CubeId | undefined) =>
     (presets(item, side, gear?.stat, by)[0]?.goals ?? []).map(toRow);
@@ -82,6 +68,9 @@ export function ManualDialog({ last, gear, chosen, onCube, onSubmit, onClose }: 
   );
   // 좁은 화면에서는 장비와 목표를 한 단계씩 보여 준다.
   const [step, setStep] = useState<"item" | "goal">(last ? "goal" : "item");
+
+  const [worn, setWorn] = useState<GearItem | null>(null);
+  const loaded = usePerson(source, source.me ? { id: source.me.id } : null, "gear");
 
   const item = custom ? customItem(part, Number(lv)) : picked;
   const cube = cubeFor(additional);
@@ -107,7 +96,19 @@ export function ManualDialog({ last, gear, chosen, onCube, onSubmit, onClose }: 
     if (!filled || !estimate({ item: next, additional: side, goals: [goals], cube: by }))
       setRows(firstRows(next, side, by));
   }
+  /** 착용 장비를 고른다. 목록에 없으면 부위와 레벨로 바꿔 계산한다. */
+  function wear(next: GearItem) {
+    const target = toEquipment(next)!;
+    choose(target);
+    if (isCustom(target)) {
+      setCustom(true);
+      setPart(partOf(target));
+      setLv(String(level(target)));
+    }
+    setWorn(next);
+  }
   function choose(next: Equipment | null) {
+    setWorn(null);
     setCustom(!next);
     if (next) setPicked(next);
     // 다른 부위로 옮기면 그 장비에서 많이 찾는 목표부터 보여 준다.
@@ -137,54 +138,41 @@ export function ManualDialog({ last, gear, chosen, onCube, onSubmit, onClose }: 
         }}
       >
         <header>
-          <h2 id="manual-title">장비 골라서 계산</h2>
+          <button type="button" className="small" onClick={onBack}>
+            ← 강화
+          </button>
+          <h2 id="manual-title">잠재능력 계산</h2>
           <button type="button" className="small" onClick={onClose}>
             닫기
           </button>
         </header>
         <div className="manual-panes">
-          <section className="shelves" aria-label="장비">
-            {shelves.map((shelf) => (
-              <div key={shelf.name} role="group" aria-label={shelf.name} className={shelf.half ? "half" : undefined}>
-                <h3>{shelf.name}</h3>
-                <div>
-                  {shelf.items.map((x) => (
-                    <button
-                      key={x.name}
-                      type="button"
-                      aria-label={x.name}
-                      title={x.name}
-                      aria-pressed={!custom && x === picked}
-                      onClick={() => choose(x)}
-                    >
-                      <span className="item-icon">
-                        <Sprite src={itemArt(x, gear?.line)} />
-                      </span>
-                      {x.short}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
-            <div role="group" aria-label="목록에 없는 장비">
-              <h3>목록에 없는 장비</h3>
-              <div>
-                <button type="button" className="wide" aria-pressed={custom} onClick={() => choose(null)}>
-                  <span className="item-icon">
-                    <Sprite src={boxArt(part, Number(lv))} />
-                  </span>
-                  부위와 레벨로 고르기
-                </button>
-              </div>
-            </div>
-          </section>
+          <GearPicker
+            source={source}
+            loaded={loaded}
+            heroId={source.me?.id}
+            startOther={!!last}
+            slot={worn?.slot}
+            picked={custom ? undefined : picked.name}
+            custom={{ on: custom, part, level: Number(lv) }}
+            line={gear?.line}
+            has={() => true}
+            block={(x) => (toEquipment(x) ? null : "잠재능력을 계산할 수 없는 장비예요.")}
+            onWorn={wear}
+            onItem={(x) => choose(x)}
+            onCustom={() => choose(null)}
+          />
           <section className="target" aria-label="목표">
             <div className="chosen">
               <span className="item-icon">
-                <Sprite src={custom ? boxArt(part, Number(lv)) : itemArt(picked, gear?.line)} />
+                {worn?.icon ? (
+                  <img src={worn.icon} alt="" referrerPolicy="no-referrer" />
+                ) : (
+                  <Sprite src={custom ? boxArt(part, Number(lv)) : itemArt(picked, gear?.line)} />
+                )}
               </span>
               <div>
-                <strong>{custom ? "직접 고른 장비" : picked.name}</strong>
+                <strong>{worn?.name ?? (custom ? "직접 고른 장비" : picked.name)}</strong>
                 <small>
                   {item ? `${level(item)}레벨 ${parts.find((p) => p.id === partOf(item))!.name}` : "레벨 확인"}
                 </small>
@@ -193,7 +181,13 @@ export function ManualDialog({ last, gear, chosen, onCube, onSubmit, onClose }: 
                 장비 바꾸기
               </button>
             </div>
-            {custom && (
+            {worn && (worn.potential || worn.additional) && (
+              <small className="now">
+                지금 {additional ? "에디" : "윗잠"}:{" "}
+                {(additional ? worn.additional : worn.potential)?.lines.join(" / ") ?? "없음"}
+              </small>
+            )}
+            {custom && !worn && (
               <div className="custom-item">
                 <select
                   aria-label="장비 부위"

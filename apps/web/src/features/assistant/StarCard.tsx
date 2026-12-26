@@ -1,149 +1,31 @@
-import type { GearItem } from "@memoa/core";
-import {
-  estimateStars,
-  guards,
-  gearBlock,
-  items,
-  level,
-  maxStars,
-  mvpTiers,
-  namedEquipment,
-  partOf,
-  recovers,
-  restoreAdvice,
-  starBlock,
-  wornItems,
-  type StarPlan,
-  type StarQuery,
-  type StarStep,
-} from "@memoa/core/assistant";
-import { useMemo } from "react";
+import { namedEquipment, type StarQuery, type StarStep } from "@memoa/core/assistant";
 import { itemArt } from "../../artwork";
 import { Sprite } from "../../components/marks";
 import { fmt, money } from "./format";
-import { starEvents, usePerson, useStarEvent, type Settings, type ToolSource } from "./tools";
+import { useStars } from "./star";
+import type { Settings, ToolSource } from "./tools";
 
 const percent = (value: number) => `${Number((value * 100).toPrecision(3))}%`;
-const goals = [12, 15, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30];
-/** 목록 장비 가운데 스타포스를 올릴 수 있는 것 */
-const listed = items.filter((item) => ![2, 3].includes(partOf(item)) && !starBlock(item.name));
-
-interface Target {
-  key: string;
-  name: string;
-  level: number;
-  star: number;
-  worn?: GearItem;
-}
-const fromGear = (worn: GearItem): Target => ({
-  key: "@" + worn.slot,
-  name: worn.name,
-  level: worn.level,
-  star: worn.star,
-  worn,
-});
-
-/** 질문의 장비를 착용 장비에서 먼저 찾고, 없으면 목록과 부위로 찾는다. */
-function findTarget(said: string | undefined, gear: readonly GearItem[]): Target | null {
-  if (said?.startsWith("@")) {
-    const worn = gear.find(({ slot }) => slot === said.slice(1));
-    return worn ? fromGear(worn) : null;
-  }
-  const text = said?.replace(/^#/, "");
-  if (!text) return null;
-  const worn = said!.startsWith("#") ? [] : wornItems(gear, text);
-  // 반지처럼 여러 개면 아직 덜 올린 것부터 보여 준다
-  const [best] = worn.filter((item) => !gearBlock(item)).sort((a, b) => a.star - b.star);
-  if (best ?? worn[0]) return fromGear((best ?? worn[0])!);
-  const item = namedEquipment(text);
-  return item && { key: "#" + item.name, name: item.name, level: level(item), star: 0 };
-}
-
 const how = (step: StarStep) =>
   step.guard ? "파괴 방지" : step.restore === null ? "" : step.restore ? "터지면 그대로 복구" : "터지면 12성 복구";
-
-/** 억 단위로 적는 금액 */
-const Money = ({ label, value, onChange }: { label: string; value?: number; onChange(value?: number): void }) => (
-  <label>
-    {label}
-    <span>
-      <input
-        type="number"
-        inputMode="decimal"
-        min={0}
-        step="any"
-        value={value === undefined ? "" : value / 1e8}
-        onChange={(e) =>
-          onChange(
-            e.target.value === "" || Number(e.target.value) < 0 ? undefined : Math.round(Number(e.target.value) * 1e8),
-          )
-        }
-      />
-      억
-    </span>
-  </label>
-);
-
-function Choice<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: readonly (readonly [T, string])[];
-  onChange(value: T): void;
-}) {
-  return (
-    <label>
-      {label}
-      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)}>
-        {options.map(([key, text]) => (
-          <option key={key} value={key}>
-            {text}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-const same = <T extends string>(list: readonly T[]) => list.map((x) => [x, x] as const);
 
 interface Props {
   query: StarQuery;
   source: ToolSource;
   settings: Settings;
-  onSettings(change: Partial<Settings>): void;
   onChange(query: StarQuery): void;
+  /** 강화 창에서 이 답의 조건을 바꾼다 */
+  onEdit(): void;
   /** 함께 물어본 잠재능력의 평균 비용 */
   potential?: number;
 }
 
-export function StarCard({ query, source, settings, onSettings, onChange, potential }: Props) {
-  const mine = query.name ? undefined : (source.heroes.find(({ id }) => id === query.hero) ?? source.me);
-  const loaded = usePerson(source, query.name ? { name: query.name } : mine ? { id: mine.id } : null, "gear");
-  const gear = loaded?.state === "done" ? (loaded.value.gear ?? []) : [];
-  const { event, note, loading } = useStarEvent(source, settings.event);
-  const ready = gear.filter((item) => !gearBlock(item));
-  const target = findTarget(query.item, gear);
-  const top = target ? maxStars(target.level) : 0;
-  const from = Math.min(query.from ?? target?.star ?? 0, Math.max(0, top - 1));
-  const to = Math.min(
-    query.to && query.to > from ? query.to : (goals.find((x) => x > from && x >= 17) ?? from + 1),
-    top,
+export function StarCard({ query, source, settings, onChange, onEdit, potential }: Props) {
+  const { owner, loaded, target, top, from, to, block, result, advice, note, loading } = useStars(
+    query,
+    source,
+    settings,
   );
-  const block = target && (target.worn ? gearBlock(target.worn) : starBlock(target.name));
-  const plan: StarPlan | null =
-    target && !block && from < to
-      ? { name: target.name, level: target.level, from, to, spare: query.spare, budget: query.budget }
-      : null;
-  const key = JSON.stringify([plan, settings, event]);
-  // 모의 강화가 들어 있어 조건이 바뀔 때만 다시 계산한다
-  // oxlint-disable-next-line react-hooks/exhaustive-deps
-  const result = useMemo(() => plan && estimateStars(plan, settings, event), [key]);
-  // oxlint-disable-next-line react-hooks/exhaustive-deps
-  const advice = useMemo(() => (plan ? restoreAdvice(plan, settings, event) : []), [key]);
   const change = (next: Partial<StarQuery>) => onChange({ ...query, ...next });
   const waiting = loaded?.state === "loading";
   const title = target ? `${target.name} ${from}성 → ${to}성` : "스타포스";
@@ -164,10 +46,7 @@ export function StarCard({ query, source, settings, onSettings, onChange, potent
         <div>
           <small>
             {target
-              ? [
-                  target.worn ? `${query.name ?? mine?.name ?? ""} 착용` : "착용하지 않은 장비",
-                  `${target.level}제`,
-                ].join(" · ")
+              ? [target.worn ? `${owner} 착용` : "착용하지 않은 장비", `${target.level}제`].join(" · ")
               : "장비를 골라 주세요"}
           </small>
           <h3>{title}</h3>
@@ -178,8 +57,8 @@ export function StarCard({ query, source, settings, onSettings, onChange, potent
       {!target && !waiting && (
         <p>
           {query.item
-            ? `‘${query.item.replace(/^[@#]/, "")}’이(가) 어떤 장비인지 모르겠어요. 아래에서 골라 주세요.`
-            : "아래에서 장비를 골라 주세요."}
+            ? `‘${query.item.replace(/^[@#]/, "")}’이(가) 어떤 장비인지 모르겠어요. 장비를 직접 골라 주세요.`
+            : "장비를 골라 주세요."}
         </p>
       )}
       {block && <p>{block}</p>}
@@ -278,105 +157,8 @@ export function StarCard({ query, source, settings, onSettings, onChange, potent
         {note}
       </p>
 
-      <div className="star-form">
-        <label className="wide">
-          장비
-          <select
-            aria-label="장비"
-            value={target?.key ?? ""}
-            onChange={(e) => change({ item: e.target.value, from: undefined, to: undefined })}
-          >
-            {!target && <option value="">골라 주세요</option>}
-            {target &&
-              !ready.some((x) => "@" + x.slot === target.key) &&
-              !listed.some((x) => "#" + x.name === target.key) && <option value={target.key}>{target.name}</option>}
-            {ready.length > 0 && (
-              <optgroup label="착용 중">
-                {ready.map((item) => (
-                  <option key={item.slot} value={"@" + item.slot}>
-                    {item.name} ★{item.star}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-            <optgroup label="착용하지 않은 장비">
-              {listed.map((item) => (
-                <option key={item.name} value={"#" + item.name}>
-                  {item.name}
-                </option>
-              ))}
-            </optgroup>
-          </select>
-        </label>
-        {target && !block && top > 1 && (
-          <>
-            <label>
-              시작
-              <select aria-label="시작" value={from} onChange={(e) => change({ from: Number(e.target.value), to })}>
-                {Array.from({ length: top }, (_, star) => (
-                  <option key={star} value={star}>
-                    {star}성
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              목표
-              <select aria-label="목표" value={to} onChange={(e) => change({ from, to: Number(e.target.value) })}>
-                {Array.from({ length: top - from }, (_, index) => from + index + 1).map((star) => (
-                  <option key={star} value={star}>
-                    {star}성
-                  </option>
-                ))}
-              </select>
-            </label>
-          </>
-        )}
-        <Money label="노작값" value={query.spare} onChange={(spare) => change({ spare })} />
-        <Money label="예산" value={query.budget} onChange={(budget) => change({ budget })} />
-      </div>
-      <details className="star-settings">
-        <summary>
-          <b>강화 설정</b>
-          <small>
-            MVP {settings.mvp} · {starEvents[settings.event]}
-          </small>
-        </summary>
-        <div className="star-form">
-          <Choice
-            label="이벤트"
-            value={settings.event}
-            options={Object.entries(starEvents) as [Settings["event"], string][]}
-            onChange={(event) => onSettings({ event })}
-          />
-          <Choice
-            label="MVP 등급"
-            value={settings.mvp}
-            options={same(mvpTiers)}
-            onChange={(mvp) => onSettings({ mvp })}
-          />
-          <Choice
-            label="PC방·VIP 5%"
-            value={settings.pc ? "적용" : "안 함"}
-            options={same(["안 함", "적용"])}
-            onChange={(value) => onSettings({ pc: value === "적용" })}
-          />
-          <Choice
-            label="파괴 방지"
-            value={settings.guard}
-            options={same(guards)}
-            onChange={(guard) => onSettings({ guard })}
-          />
-          <Choice
-            label="파괴됐을 때"
-            value={settings.recover}
-            options={same(recovers)}
-            onChange={(recover) => onSettings({ recover })}
-          />
-        </div>
-        <small>MVP와 PC방 할인은 17성까지만 적용돼요. 설정은 이 기기에 저장돼요.</small>
-      </details>
       <div className="suggestions">
+        <button onClick={onEdit}>{target ? "조건 바꾸기" : "장비 고르기"}</button>
         <button aria-pressed={query.view === "비용"} onClick={() => change({ view: "비용" })}>
           비용
         </button>
