@@ -1,6 +1,8 @@
 import { kstDayStart } from "@memoa/core";
 import { guildService } from "./guild";
-import type { ConnectResult, NoticeImage, RefreshPlan, RefreshResult } from "@memoa/contracts";
+import type {
+  AiUsage, ConnectResult, NoticeImage, Person, ReadingAnswer, RefreshPlan, RefreshResult, RelationAnswer, SundayBenefits,
+} from "@memoa/contracts";
 import type { Patch, Provider, Snapshot } from "../provider";
 import { read, request } from "./request";
 
@@ -35,13 +37,13 @@ export function serverProvider(): Provider {
     live: {
       guild: guildService,
       feedback: async reason => void (await request("POST", "/assistant/feedback", { reason })),
-      suggest: phrase => read<import("@memoa/contracts").RelationAnswer>("POST", "/assistant/relation", { phrase }),
-      aiUsage: () => read<import("@memoa/contracts").AiUsage>("GET", "/assistant/usage"),
-      routeQuestion: (question, last) => read<import("@memoa/contracts").ReadingAnswer>("POST", "/assistant/route", { question, last }),
-      readQuestion: (question, last) => read<import("@memoa/contracts").ReadingAnswer>("POST", "/assistant/read", { question, last }),
+      suggest: phrase => read<RelationAnswer>("POST", "/assistant/relation", { phrase }),
+      aiUsage: () => read<AiUsage>("GET", "/assistant/usage"),
+      routeQuestion: (question, last) => read<ReadingAnswer>("POST", "/assistant/route", { question, last }),
+      readQuestion: (question, last) => read<ReadingAnswer>("POST", "/assistant/read", { question, last }),
       sundayImage: async (id) => (await read<NoticeImage>("POST", "/sunday", { id })).image,
-      person: (who, need) => read<import("@memoa/contracts").Person>("POST", "/person", { ...who, need }),
-      sundayBenefits: async (id, parts) => (await read<import("@memoa/contracts").SundayBenefits>("POST", "/assistant/sunday", { id, parts })).benefits,
+      person: (who, need) => read<Person>("POST", "/person", { ...who, need }),
+      sundayBenefits: async (id, parts) => (await read<SundayBenefits>("POST", "/assistant/sunday", { id, parts })).benefits,
       look: (id) => picture(id, () => request("GET", `/heroes/${encodeURIComponent(id)}/look`)),
       personLook: (name) => picture("@" + name, () => request("POST", "/person/look", { name })),
       loadWeek: async week => sync(await read<Patch>("GET", "/revenue/" + encodeURIComponent(week))),

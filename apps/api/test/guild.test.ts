@@ -54,7 +54,7 @@ test("길드 조회와 알림 등록, 중복 방지, 해제", async () => {
         calls++;
         const url = new URL(req.url);
         if (url.pathname.endsWith("/character/basic"))
-          return Response.json({ character_guild_name: "아침숲", world_name: "루나" });
+          return Response.json({ character_name: "예시", character_guild_name: "아침숲", world_name: "루나" });
         if (url.searchParams.has("page")) {
           await pageGate;
           if (failRanking) return new Response(null, { status: 503 });

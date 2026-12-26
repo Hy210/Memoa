@@ -27,9 +27,8 @@ import {
 } from "@memoa/core/assistant";
 import { boxArt, itemArt, type Gear } from "../../artwork";
 import { Sprite } from "../../components/marks";
-import { useModal } from "../../dialog";
+import { ChosenItem, EnhanceFrame } from "./EnhanceFrame";
 import { GearPicker } from "./GearPicker";
-import { GearTooltip } from "./GearTooltip";
 import { settled, solve } from "./PotentialCard";
 import { useMiracle, usePerson, type ToolSource } from "./tools";
 import { cubeName, CubePicker, type Chosen } from "./CubePicker";
@@ -60,7 +59,6 @@ interface Props {
 }
 
 export function ManualDialog({ last, source, gear, onSubmit, onBack, onClose }: Props) {
-  const dialog = useModal();
   // 직전 계산에 쓴 큐브에서 시작한다
   const [chosen, setChosen] = useState<Chosen>(last ? { [last.additional ? "additional" : "main"]: last.cube } : {});
   const firstRows = (item: Equipment, side: boolean, by: CubeId | undefined) =>
@@ -87,7 +85,6 @@ export function ManualDialog({ last, source, gear, onSubmit, onBack, onClose }: 
     last?.goals.length === 1 ? last.goals[0]!.map(toRow) : firstRows(first, additional, cubeFor(additional)),
   );
   // 좁은 화면에서는 장비와 목표를 한 단계씩 보여 준다.
-  const [shown, setShown] = useState(false);
   const [step, setStep] = useState<"item" | "goal">(last ? "goal" : "item");
 
   const [worn, setWorn] = useState<GearItem | null>(null);
@@ -162,277 +159,231 @@ export function ManualDialog({ last, source, gear, onSubmit, onBack, onClose }: 
   const free = stats.filter((stat) => !rows.some((row) => row.stat === stat));
 
   return (
-    <dialog
-      ref={dialog}
-      className="manager manual"
-      aria-labelledby="manual-title"
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
+    <EnhanceFrame
+      title="잠재능력 계산"
+      step={step}
+      picker={
+        <GearPicker
+          source={source}
+          loaded={loaded}
+          heroId={source.me?.id}
+          startOther={!!last}
+          slot={worn?.slot}
+          picked={custom ? undefined : picked.name}
+          custom={{ on: custom, part, level: Number(lv) }}
+          line={gear?.line}
+          has={() => true}
+          block={(x) => (toEquipment(x) ? null : "잠재능력을 계산할 수 없는 장비예요.")}
+          onWorn={wear}
+          onItem={(x) => choose(x)}
+          onCustom={() => choose(null)}
+        />
+      }
+      summary={
+        result ? (
+          <>
+            <small>{cube ? cubeName(cube) + " 평균" : "평균 비용"}</small>{" "}
+            <strong>{cube ? fmt(result.mean) + "개" : money(result.mean) + " 메소"}</strong>
+          </>
+        ) : (
+          <small>{problem}</small>
+        )
+      }
+      ready={!!result}
+      onSubmit={() => onSubmit(plan!)}
+      onBack={onBack}
+      onClose={onClose}
     >
-      <form
-        data-step={step}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (plan && result) onSubmit(plan);
-        }}
-      >
-        <header>
-          <button type="button" className="small" onClick={onBack}>
-            ← 강화
-          </button>
-          <h2 id="manual-title">잠재능력 계산</h2>
-          <button type="button" className="small" onClick={onClose}>
-            닫기
-          </button>
-        </header>
-        <div className="manual-panes">
-          <GearPicker
-            source={source}
-            loaded={loaded}
-            heroId={source.me?.id}
-            startOther={!!last}
-            slot={worn?.slot}
-            picked={custom ? undefined : picked.name}
-            custom={{ on: custom, part, level: Number(lv) }}
-            line={gear?.line}
-            has={() => true}
-            block={(x) => (toEquipment(x) ? null : "잠재능력을 계산할 수 없는 장비예요.")}
-            onWorn={wear}
-            onItem={(x) => choose(x)}
-            onCustom={() => choose(null)}
-          />
-          <section className="target" aria-label="목표">
-            <div className="chosen">
-              <span className="item-icon">
-                {worn?.icon ? (
-                  <img src={worn.icon} alt="" referrerPolicy="no-referrer" />
-                ) : (
-                  <Sprite src={custom ? boxArt(part, Number(lv)) : itemArt(picked, gear?.line)} />
-                )}
-              </span>
-              <div>
-                <strong>{worn?.name ?? (custom ? "직접 고른 장비" : picked.name)}</strong>
-                <small>
-                  {item ? `${level(item)}레벨 ${parts.find((p) => p.id === partOf(item))!.name}` : "레벨 확인"}
-                </small>
-              </div>
-              {worn && (
-                <button type="button" className="small" onClick={() => setShown(true)}>
-                  옵션 보기
-                </button>
-              )}
-              <button type="button" className="small back" onClick={() => setStep("item")}>
-                장비 바꾸기
-              </button>
-            </div>
-            {custom && !worn && (
-              <div className="custom-item">
-                <select
-                  aria-label="장비 부위"
-                  value={part}
-                  onChange={(e) => {
-                    const next = customItem(Number(e.target.value), Number(lv));
-                    setPart(Number(e.target.value));
-                    if (next) setRows(firstRows(next, additional, cubeFor(additional)));
-                  }}
-                >
-                  {parts.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-                <label>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    aria-label="착용 레벨"
-                    value={lv}
-                    onChange={(e) => {
-                      setLv(e.target.value);
-                      change(customItem(part, Number(e.target.value)), additional, cube);
-                    }}
-                  />
-                  레벨
-                </label>
-              </div>
-            )}
-            <div className="sides" role="group" aria-label="잠재 종류">
-              {[false, true].map((side) => (
-                <button
-                  key={String(side)}
-                  type="button"
-                  aria-pressed={additional === side}
-                  onClick={() => {
-                    setAdditional(side);
-                    if (worn) begin(gradeNow(worn, side));
-                    else setStack("");
-                    change(item, side, cubeFor(side));
-                  }}
-                >
-                  {side ? "에디셔널" : "윗잠"}
-                </button>
-              ))}
-            </div>
-            <CubePicker
-              additional={additional}
-              value={cube}
-              onChange={(id) => {
-                setChosen({ ...chosen, [additional ? "additional" : "main"]: id });
-                setStack("");
-                change(item, additional, id);
+      <ChosenItem
+        icon={<Sprite src={custom ? boxArt(part, Number(lv)) : itemArt(picked, gear?.line)} />}
+        name={worn?.name ?? (custom ? "직접 고른 장비" : picked.name)}
+        note={item ? `${level(item)}레벨 ${parts.find((p) => p.id === partOf(item))!.name}` : "레벨 확인"}
+        worn={worn}
+        onReselect={() => setStep("item")}
+      />
+      {custom && !worn && (
+        <div className="custom-item">
+          <select
+            aria-label="장비 부위"
+            value={part}
+            onChange={(e) => {
+              const next = customItem(Number(e.target.value), Number(lv));
+              setPart(Number(e.target.value));
+              if (next) setRows(firstRows(next, additional, cubeFor(additional)));
+            }}
+          >
+            {parts.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          <label>
+            <input
+              type="number"
+              inputMode="numeric"
+              aria-label="착용 레벨"
+              value={lv}
+              onChange={(e) => {
+                setLv(e.target.value);
+                change(customItem(part, Number(e.target.value)), additional, cube);
               }}
             />
-            <h3>지금 등급</h3>
-            <div className="chips" role="group" aria-label="지금 등급">
-              {[undefined, ...lower].map((grade) => (
-                <button key={grade ?? top} type="button" aria-pressed={from === grade} onClick={() => begin(grade)}>
-                  {grade ?? top}
-                </button>
-              ))}
-            </div>
-            {from && (
-              <div className="star-form">
-                <label>
-                  계산할 것
-                  <select
-                    aria-label="계산할 것"
-                    value={only ? "등업" : "옵션"}
-                    onChange={(e) => setOnly(e.target.value === "등업")}
-                  >
-                    <option value="옵션">등업하고 옵션까지</option>
-                    <option value="등업">{top}까지 등업만</option>
-                  </select>
-                </label>
-                {limit !== undefined && (
-                  <label>
-                    쌓인 천장 (최대 {limit})
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      aria-label="쌓인 천장"
-                      min={0}
-                      max={limit}
-                      placeholder="0"
-                      value={stack}
-                      onChange={(e) => setStack(e.target.value)}
-                    />
-                  </label>
-                )}
-                <label>
-                  미라클 타임
-                  <select
-                    aria-label="미라클 타임"
-                    value={miracle === undefined ? "자동" : miracle ? "적용" : "안 함"}
-                    onChange={(e) => setMiracle(e.target.value === "자동" ? undefined : e.target.value === "적용")}
-                  >
-                    <option value="자동">오늘 썬데이 자동</option>
-                    <option value="적용">적용</option>
-                    <option value="안 함">안 함</option>
-                  </select>
-                </label>
-              </div>
-            )}
-            {known && !(only && from) && (
-              <>
-                <h3>많이 찾는 목표</h3>
-                <div className="chips" role="group" aria-label="많이 찾는 목표">
-                  {presets(known, additional, gear?.stat, cube).map((preset) => (
-                    <button
-                      key={preset.label}
-                      type="button"
-                      aria-pressed={JSON.stringify(preset.goals) === JSON.stringify(goals)}
-                      onClick={() => setRows(preset.goals.map(toRow))}
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                </div>
-                <h3>옵션 직접 적기</h3>
-                <div className="goal-rows">
-                  {rows.map((row, i) => (
-                    <div key={i}>
-                      <select
-                        aria-label={`옵션 ${i + 1}`}
-                        value={row.stat}
-                        onChange={(e) => edit(i, newRow(e.target.value))}
-                      >
-                        {stats
-                          .filter((stat) => stat === row.stat || free.includes(stat))
-                          .map((stat) => (
-                            <option key={stat} value={stat}>
-                              {statNames[stat] ?? stat}
-                            </option>
-                          ))}
-                      </select>
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        aria-label={`수치 ${i + 1}`}
-                        value={row.value}
-                        onChange={(e) => edit(i, { value: e.target.value })}
-                      />
-                      {linesOnly(row.stat) || row.stat === "쿨" ? (
-                        <span className="unit">{row.lines ? "줄" : "초"} 이상</span>
-                      ) : (
-                        <select
-                          aria-label={`단위 ${i + 1}`}
-                          value={row.lines ? "줄" : "%"}
-                          onChange={(e) =>
-                            edit(i, { lines: e.target.value === "줄", value: e.target.value === "줄" ? "1" : "9" })
-                          }
-                        >
-                          <option value="%">% 이상</option>
-                          <option value="줄">줄 이상</option>
-                        </select>
-                      )}
-                      {rows.length > 1 && (
-                        <button
-                          type="button"
-                          className="small"
-                          aria-label={`옵션 ${i + 1} 빼기`}
-                          onClick={() => setRows(rows.filter((_, j) => j !== i))}
-                        >
-                          ×
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                  {rows.length < 3 && free[0] && (
-                    <button
-                      type="button"
-                      className="small"
-                      onClick={() =>
-                        setRows([...rows, newRow(free.find((stat) => stat === (gear?.stat ?? "힘")) ?? free[0]!)])
-                      }
-                    >
-                      + 함께 필요한 옵션
-                    </button>
-                  )}
-                </div>
-              </>
-            )}
-          </section>
+            레벨
+          </label>
         </div>
-        <footer>
-          <output aria-live="polite">
-            {result ? (
-              <>
-                <small>{cube ? cubeName(cube) + " 평균" : "평균 비용"}</small>{" "}
-                <strong>{cube ? fmt(result.mean) + "개" : money(result.mean) + " 메소"}</strong>
-              </>
-            ) : (
-              <small>{problem}</small>
-            )}
-          </output>
-          <button className="primary" disabled={!result}>
-            자세히 보기
+      )}
+      <div className="sides" role="group" aria-label="잠재 종류">
+        {[false, true].map((side) => (
+          <button
+            key={String(side)}
+            type="button"
+            aria-pressed={additional === side}
+            onClick={() => {
+              setAdditional(side);
+              if (worn) begin(gradeNow(worn, side));
+              else setStack("");
+              change(item, side, cubeFor(side));
+            }}
+          >
+            {side ? "에디셔널" : "윗잠"}
           </button>
-        </footer>
-      </form>
-      {shown && worn && <GearTooltip item={worn} onClose={() => setShown(false)} />}
-    </dialog>
+        ))}
+      </div>
+      <CubePicker
+        additional={additional}
+        value={cube}
+        onChange={(id) => {
+          setChosen({ ...chosen, [additional ? "additional" : "main"]: id });
+          setStack("");
+          change(item, additional, id);
+        }}
+      />
+      <h3>지금 등급</h3>
+      <div className="chips" role="group" aria-label="지금 등급">
+        {[undefined, ...lower].map((grade) => (
+          <button key={grade ?? top} type="button" aria-pressed={from === grade} onClick={() => begin(grade)}>
+            {grade ?? top}
+          </button>
+        ))}
+      </div>
+      {from && (
+        <div className="star-form">
+          <label>
+            계산할 것
+            <select
+              aria-label="계산할 것"
+              value={only ? "등업" : "옵션"}
+              onChange={(e) => setOnly(e.target.value === "등업")}
+            >
+              <option value="옵션">등업하고 옵션까지</option>
+              <option value="등업">{top}까지 등업만</option>
+            </select>
+          </label>
+          {limit !== undefined && (
+            <label>
+              쌓인 천장 (최대 {limit})
+              <input
+                type="number"
+                inputMode="numeric"
+                aria-label="쌓인 천장"
+                min={0}
+                max={limit}
+                placeholder="0"
+                value={stack}
+                onChange={(e) => setStack(e.target.value)}
+              />
+            </label>
+          )}
+          <label>
+            미라클 타임
+            <select
+              aria-label="미라클 타임"
+              value={miracle === undefined ? "자동" : miracle ? "적용" : "안 함"}
+              onChange={(e) => setMiracle(e.target.value === "자동" ? undefined : e.target.value === "적용")}
+            >
+              <option value="자동">오늘 썬데이 자동</option>
+              <option value="적용">적용</option>
+              <option value="안 함">안 함</option>
+            </select>
+          </label>
+        </div>
+      )}
+      {known && !(only && from) && (
+        <>
+          <h3>많이 찾는 목표</h3>
+          <div className="chips" role="group" aria-label="많이 찾는 목표">
+            {presets(known, additional, gear?.stat, cube).map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                aria-pressed={JSON.stringify(preset.goals) === JSON.stringify(goals)}
+                onClick={() => setRows(preset.goals.map(toRow))}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+          <h3>옵션 직접 적기</h3>
+          <div className="goal-rows">
+            {rows.map((row, i) => (
+              <div key={i}>
+                <select aria-label={`옵션 ${i + 1}`} value={row.stat} onChange={(e) => edit(i, newRow(e.target.value))}>
+                  {stats
+                    .filter((stat) => stat === row.stat || free.includes(stat))
+                    .map((stat) => (
+                      <option key={stat} value={stat}>
+                        {statNames[stat] ?? stat}
+                      </option>
+                    ))}
+                </select>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  aria-label={`수치 ${i + 1}`}
+                  value={row.value}
+                  onChange={(e) => edit(i, { value: e.target.value })}
+                />
+                {linesOnly(row.stat) || row.stat === "쿨" ? (
+                  <span className="unit">{row.lines ? "줄" : "초"} 이상</span>
+                ) : (
+                  <select
+                    aria-label={`단위 ${i + 1}`}
+                    value={row.lines ? "줄" : "%"}
+                    onChange={(e) =>
+                      edit(i, { lines: e.target.value === "줄", value: e.target.value === "줄" ? "1" : "9" })
+                    }
+                  >
+                    <option value="%">% 이상</option>
+                    <option value="줄">줄 이상</option>
+                  </select>
+                )}
+                {rows.length > 1 && (
+                  <button
+                    type="button"
+                    className="small"
+                    aria-label={`옵션 ${i + 1} 빼기`}
+                    onClick={() => setRows(rows.filter((_, j) => j !== i))}
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            ))}
+            {rows.length < 3 && free[0] && (
+              <button
+                type="button"
+                className="small"
+                onClick={() =>
+                  setRows([...rows, newRow(free.find((stat) => stat === (gear?.stat ?? "힘")) ?? free[0]!)])
+                }
+              >
+                + 함께 필요한 옵션
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </EnhanceFrame>
   );
 }

@@ -35,7 +35,8 @@ async function setup() {
   const app = createApp(runtime);
   const post = (path: string, input: object) =>
     app.request("https://example.com/api" + path, { method: "POST", headers: { cookie, "Sec-Fetch-Site": "same-origin" }, body: JSON.stringify(input) }, env);
-  return { store, db, env, calls, images, clock, post, reply: (next: typeof answer) => void (answer = next) };
+  const get = (path: string) => app.request("https://example.com/api" + path, { headers: { cookie } }, env);
+  return { get, store, db, env, calls, images, clock, post, reply: (next: typeof answer) => void (answer = next) };
 }
 
 const basic = { character_name: "푸른노을", world_name: "루나", character_class: "비숍", character_level: 281, character_guild_name: "아침숲" };
@@ -62,7 +63,11 @@ test("내 캐릭터는 id로, 다른 사람은 닉네임으로 필요한 정보�
     calls.length = 0;
     clock.now += 11 * 60_000;
     await post("/person", { name: "푸른노을", need: "power" });
-    expect(calls).toEqual(["character/basic?ocid=secret-ocid", "character/stat?ocid=secret-ocid"]);
+    // 기본 정보는 길드, 모습과 함께 15분 동안 쓴다
+    expect(calls).toEqual(["character/stat?ocid=secret-ocid"]);
+    clock.now += 5 * 60_000;
+    await post("/person", { name: "푸른노을", need: "profile" });
+    expect(calls.at(-1)).toBe("character/basic?ocid=secret-ocid");
 
     for (const input of [{ id: "h", need: "all" }, { need: "power" }, { name: "a b", need: "power" }, { name: "<script>", need: "power" }])
       expect((await post("/person", input)).status).toBe(400);
@@ -72,6 +77,23 @@ test("내 캐릭터는 id로, 다른 사람은 닉네임으로 필요한 정보�
     expect(calls).toEqual([]);
     reply(() => Response.json({ error: { name: "OPENAPI00004" } }, { status: 400 }));
     expect(await (await post("/person", { name: "없는사람", need: "power" })).json()).toMatchObject({ nexon: { code: "not_found" } });
+  } finally {
+    await store.close();
+  }
+}, 30_000);
+
+test("길드, 모습, 전투력이 기본 정보를 한 번만 조회해 함께 쓴다", async () => {
+  const { store, calls, images, post, reply, get } = await setup();
+  try {
+    reply((path) =>
+      path.startsWith("character/basic") ? Response.json({ ...basic, character_image: "https://open.api.nexon.com/static/maplestory/character/look/A" })
+      : path.startsWith("character/stat") ? Response.json({ final_stat: [] })
+      : Response.json({ ranking: [] }));
+    expect((await get("/heroes/h/look")).status).toBe(200);
+    await post("/person", { id: "h", need: "power" });
+    expect(await (await post("/guild", { id: "h" })).json()).toMatchObject({ name: "아침숲" });
+    expect(calls.filter((path) => path.startsWith("character/basic"))).toHaveLength(1);
+    expect(images).toHaveLength(1);
   } finally {
     await store.close();
   }

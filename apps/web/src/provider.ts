@@ -1,7 +1,8 @@
 import type { GuildRanking } from "@memoa/core";
-import type { GuildPopulation } from "@memoa/contracts";
+import type {
+  AiUsage, AssistantIssue, ConnectResult, Dashboard, DashboardPatch, ErrorCode, GuildPopulation, NexonFailure, Person, ReadingAnswer, RefreshPlan, RefreshResult, RefreshTarget, RelationAnswer,
+} from "@memoa/contracts";
 import { RECORD_TTL } from "@memoa/core";
-import type { ConnectResult, Dashboard, DashboardPatch, ErrorCode, NexonFailure, RefreshPlan, RefreshResult, RefreshTarget } from "@memoa/contracts";
 
 export type Snapshot = Dashboard;
 export type Patch = DashboardPatch;
@@ -31,14 +32,14 @@ export interface Provider {
   /** 예시 모드에는 없다. */
   live?: {
     guild: GuildService;
-    feedback?(reason: import("@memoa/contracts").AssistantIssue): Promise<void>;
-    suggest?(phrase: string): Promise<import("@memoa/contracts").RelationAnswer>;
+    feedback?(reason: AssistantIssue): Promise<void>;
+    suggest?(phrase: string): Promise<RelationAnswer>;
     /** 오늘 쓴 AI 사용량. AI를 쓸 수 없는 서버에서는 실패한다 */
-    aiUsage?(): Promise<import("@memoa/contracts").AiUsage>;
+    aiUsage?(): Promise<AiUsage>;
     /** 질문을 어느 도구로 답할지. 캐릭터 이름은 번호로 바꿔 보낸다 */
-    routeQuestion?(question: string, last: { question: string; answer: string } | null): Promise<import("@memoa/contracts").ReadingAnswer>;
+    routeQuestion?(question: string, last: { question: string; answer: string } | null): Promise<ReadingAnswer>;
     /** 규칙이 못 읽은 질문의 해석. last는 직전 계산 조건 */
-    readQuestion?(question: string, last: string | null): Promise<import("@memoa/contracts").ReadingAnswer>;
+    readQuestion?(question: string, last: string | null): Promise<ReadingAnswer>;
     /** 썬데이 메이플 공지의 그림 주소. 공지에 그림이 없으면 null */
     sundayImage(id: number): Promise<string | null>;
     /** 캐릭터의 실제 모습(PNG). 서버가 하루에 한 번만 새로 받는다. 없으면 null */
@@ -46,7 +47,7 @@ export interface Provider {
     /** 닉네임으로 찾은 다른 사람의 실제 모습 */
     personLook?(name: string): Promise<Blob | null>;
     /** 캐릭터 공개 정보. 내 캐릭터는 id, 다른 사람은 닉네임으로 찾는다 */
-    person?(who: { id: string } | { name: string }, need: "power" | "gear" | "profile"): Promise<import("@memoa/contracts").Person>;
+    person?(who: { id: string } | { name: string }, need: "power" | "gear" | "profile"): Promise<Person>;
     /** 썬데이 공지의 혜택. 그림 조각을 보내면 AI가 읽고 서버가 저장한다 */
     sundayBenefits?(id: number, parts?: string[]): Promise<string[] | null>;
     loadWeek(week: string): Promise<Patch>;

@@ -7,9 +7,9 @@ import { deviceCode, listDevices, removeDevice } from "../devices";
 import type { Runtime } from "../env";
 import { body, fail, type App, type Env } from "../http";
 import { failureOf, guildRoutes } from "./guild";
-import { findPerson, personLook } from "../person";
+import { findPerson } from "../person";
 import { isNickname } from "@memoa/core";
-import { heroLook } from "../look";
+import { lookOf } from "../look";
 import { sundayImage } from "../notice";
 import { assistantRoutes } from "../assistant";
 import { planAll, refresh } from "../refresh";
@@ -117,13 +117,13 @@ export function recordRoutes(app: App, runtime: Runtime) {
     image
       ? c.body(Uint8Array.from(atob(image), (char) => char.charCodeAt(0)), 200, { "Content-Type": "image/png", "X-Content-Type-Options": "nosniff" })
       : c.body(null, 204);
-  app.get("/heroes/:id/look", async (c) => picture(c, await heroLook(c.env, runtime, c.var.connection, c.req.param("id"))));
+  app.get("/heroes/:id/look", async (c) => picture(c, await lookOf(c.env, runtime, c.var.connection, { id: c.req.param("id") })));
 
   app.post("/person/look", async (c) => {
     if (c.var.connection.mock) return fail(c, "forbidden");
     const { name } = await body(c);
     if (typeof name !== "string" || !isNickname(name)) return fail(c, "bad_request");
-    return picture(c, await personLook(c.env, runtime, c.var.connection, name));
+    return picture(c, await lookOf(c.env, runtime, c.var.connection, { name }));
   });
 
   /** 내 캐릭터는 id, 다른 사람은 닉네임으로 찾는다. */

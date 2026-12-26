@@ -28,7 +28,7 @@ test("캐릭터 그림은 한국 날짜로 하루 한 번만 받고 실패하면
       mock: async () => { throw new Error(); },
       transport: async (request) => {
         calls.push(request.url);
-        if (request.url.includes("/character/basic")) return Response.json({ character_image: address });
+        if (request.url.includes("/character/basic")) return Response.json({ character_name: "예시", world_name: "루나", character_image: address });
         expect(request.headers.get("x-nxopen-api-key")).toBeNull();
         return picture();
       },

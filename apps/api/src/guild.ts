@@ -9,8 +9,9 @@ import {
   type GuildRanking,
 } from "@memoa/core";
 import { lookups } from "./calls";
+import { basicOf } from "./look";
 import type { Bindings, Connection, Runtime } from "./env";
-import { NexonError, PATHS } from "./nexon";
+import { NexonError } from "./nexon";
 
 async function guildSource(env: Bindings, runtime: Runtime, connection: Connection, id: string) {
   const { DB: db } = env;
@@ -25,7 +26,7 @@ async function guildSource(env: Bindings, runtime: Runtime, connection: Connecti
   const load = <T>(resource: string, path: (ocid: string) => string, parse: (data: unknown) => T, ttl = 900_000) =>
     read({ resource, hero: id, path, parse, ttl });
 
-  return { world, date, load };
+  return { world, date, load, read };
 }
 
 export async function guildRanking(
@@ -35,16 +36,11 @@ export async function guildRanking(
   id: string,
   flagOnly = false,
 ): Promise<GuildRanking | null> {
-  const { world, date, load } = await guildSource(env, runtime, connection, id);
-  const name = await load("membership:" + id, PATHS.basic, (data) => {
-    const basic = data as { character_guild_name?: string | null; world_name?: string };
-    if (
-      basic.world_name !== world ||
-      (basic.character_guild_name !== null && typeof basic.character_guild_name !== "string")
-    )
-      throw new InvalidResponseError("membership");
-    return basic.character_guild_name || null;
-  });
+  const { world, date, load, read } = await guildSource(env, runtime, connection, id);
+  const { profile } = await basicOf(read, { id });
+  // 월드를 옮긴 직후처럼 명단과 기본 정보가 어긋나면 다른 월드의 길드를 보여 주지 않는다
+  if (profile.world !== world) throw new InvalidResponseError("membership");
+  const name = profile.guild;
   if (!name) return null;
   const score = (type: number) => {
     const params = new URLSearchParams({ date, world_name: world, guild_name: name, ranking_type: String(type) });
