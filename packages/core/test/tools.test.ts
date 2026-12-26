@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { eventsReady, isNickname, parseGear, parsePower, parseProfile, type Hero, type Notice } from "../src";
-import { answerEvents, gearBlock, interpret, mentionsWorn, namedEquipment, readRoute, spellWorn, toEquipment, withoutStars, wornItems, writeRoute, type StarQuery } from "../src/assistant";
+import { answerEvents, gearBlock, interpret, mentionsWorn, namedEquipment, readRoute, spellWorn, toEquipment, withoutCall, withoutStars, wornItems, writeRoute, type StarQuery } from "../src/assistant";
 
 const row = (slot: string, name: string, level: number, star: number, more = {}) => ({
   item_equipment_slot: slot, item_equipment_part: slot, item_name: name, item_icon: "https://open.api.nexon.com/static/maplestory/item/icon/A",
@@ -112,4 +112,9 @@ test("확장한 도구의 칸도 정해진 값만 받는다", () => {
   expect(read(JSON.parse(writeRoute(star, heroes)))).toEqual({ tool: "스타포스", query: star });
   expect(read({ 도구: "이벤트", 보기: "찾기", 찾기: "썬데이" })).toEqual({ tool: "이벤트", query: { tool: "이벤트", view: "찾기", find: "썬데이" } });
   expect(read({ 도구: "이벤트", 보기: "전부" })).toBeNull();
+});
+
+test("이름을 부르는 말만 빼고 질문을 읽는다", () => {
+  for (const call of ["모아야, ", "모아야 ", "모아 ", "안녕 모아야! ", "모아님~ "]) expect(withoutCall(call + "이번 주 뭐 남았어?"), call).toBe("이번 주 뭐 남았어?");
+  for (const question of ["모아야 할 돈이 얼마야", "모아야 돼?", "모아둔 메소로 미트라 공30", "미트라 공30 얼마 모아야됨?", "모아야"]) expect(withoutCall(question), question).toBe(question);
 });

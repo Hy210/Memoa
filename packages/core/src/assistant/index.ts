@@ -10,5 +10,5 @@ export * from "./records";
 export * from "./starforce";
 export * from "./worn";
 export * from "./events";
-export { maskNames, readRoute, writeRoute, type AssistantQuery, type PersonQuery, withoutStars, type Route, type StarQuery } from "./router";
+export { maskNames, readRoute, writeRoute, type AssistantQuery, type PersonQuery, withoutCall, withoutStars, type Route, type StarQuery } from "./router";
 export { grades, guarantee, takeGrade, type Grade } from "./grades";

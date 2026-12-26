@@ -11,6 +11,7 @@ import {
   takeCube,
   takeGrade,
   unsupported,
+  withoutCall,
   withoutStars,
   writePlan,
   writeRoute,
@@ -178,7 +179,7 @@ export default function Assistant({
     const seq = ++id.current;
     setInput("");
     setEnhance(null);
-    const taken = takeCube(question);
+    const taken = takeCube(withoutCall(question));
     // 등급 말은 코드가 먼저 떼어 내고 나머지만 규칙과 AI가 읽는다.
     const grade = takeGrade(taken.text, before ?? undefined, taken.cube?.id);
     if (grade.kind === "rest") taken.text = grade.text;
@@ -213,7 +214,7 @@ export default function Assistant({
       (query.tool === "정보" || query.tool === "스타포스") && !query.hero && !query.name && hero
         ? { ...query, hero: hero.id }
         : query;
-    const shortcut = shortcutOf(question);
+    const shortcut = shortcutOf(withoutCall(question));
     if (shortcut) {
       setLast(undefined);
       setTurns((old) => [...old.slice(-39), { id: seq, question, record: { query: mine(shortcut) } }]);
@@ -279,7 +280,7 @@ export default function Assistant({
         const prior = turns.findLast((t) => t.record || t.answers);
         void within(
           routeQuestion(
-            mask(question),
+            mask(withoutCall(question)),
             prior ? { question: mask(prior.question), answer: writeRoute(prior.record?.query ?? null, heroes) } : null,
           ),
           6000,
@@ -412,7 +413,7 @@ export default function Assistant({
     <main className="assistant">
       <div className="assist-title" title="대화는 이 화면을 나가면 지워져요.">
         <h2>
-          <Sprite src={art("Events/item")} /> 메모아 도우미
+          <Sprite src={art("Events/item")} /> 모아
         </h2>
         {records.heroes.length > 1 && (
           <select
@@ -454,6 +455,7 @@ export default function Assistant({
             ) : (
               <Sprite src={art("Events/quest")} />
             )}
+            <span className="assist-hello">안녕하세요, 모아예요!</span>
             <h2>{hero && `${hero.name}님, `}무엇을 도와드릴까요?</h2>
             <p>
               숙제와 수익, 이벤트, 강화 비용을 편하게 물어보세요.

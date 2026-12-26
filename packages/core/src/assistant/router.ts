@@ -128,6 +128,10 @@ export function readRoute(answer: unknown, heroes: readonly Hero[]): Route | nul
   };
 }
 
+/** ‘모아야, 이번 주 뭐 남았어?’에서 부르는 말을 뺀다. ‘모아야 할 돈’처럼 모은다는 말은 그대로 둔다. */
+export const withoutCall = (question: string): string =>
+  question.replace(/^\s*(?:안녕[,!~\s]*)?모아(?:야|님|씨)?(?:[,!~]+\s*|\s+)(?!하|할|한|돼|되|될|됨|된|둔|놓|서\s)(?=\S)/, "");
+
 /** 잠재능력 규칙이 읽을 수 있게 스타포스 부분을 뺀다. */
 export const withoutStars = (question: string): string =>
   question.replace(/((이랑|랑|하고|에다가?|에|과|와|,|\+)\s*)?(\d+\s*(에서|부터)\s*)?\d+\s*성\s*(까지|이랑|하고|이면|으로|에다|에|도|을)?|스타포스|노작\s*(값)?\s*[\d.]+\s*(천)?\s*(억|조)/g, " ").replace(/\s+/g, " ").trim();

@@ -744,6 +744,12 @@
   }
 }
 
+.assist-hello {
+  display: block;
+  margin-top: 10px;
+  color: var(--warm);
+  font-weight: 600;
+}
 /* 이벤트, 캐릭터 정보, 스타포스 답변 */
 .who-picker {
   min-width: 0;
