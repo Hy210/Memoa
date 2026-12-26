@@ -23,8 +23,8 @@
 .scene .moon { top: 10px; right: 73px; width: 63px; }
 .scene .town { right: 0; bottom: -34px; width: 440px; }
 .scene .portrait { right: 24px; top: 50%; height: calc(100% - 12px); max-height: 210px; translate: 0 -50%; }
-.banner:has(.look) { min-height: 180px; }
-.scene .look { right: 36px; bottom: 8px; }
+.banner:has(.look) { min-height: 190px; }
+.scene .look { left: calc(100% - 110px); top: calc(100% - 14px); }
 .banner h2 { font-size: 1.75rem; line-height: 1.25; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .meta { color: var(--soft); font-size: .9375rem; }
 .count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin-top: 8px; font-size: .9375rem; }

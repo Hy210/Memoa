@@ -55,8 +55,8 @@ type Turn = {
   thinking?: boolean;
   before?: Plan;
 };
-// 휴대폰에서는 예시 질문까지 한 화면에 들어오게 작게 보여 준다. 높이는 assistant.css의 .assist-hero와 같다
-const ROOM = { width: 280, height: matchMedia("(max-width: 719px)").matches ? 90 : 170 };
+// 휴대폰에서는 예시 질문까지 한 화면에 들어오게 작게 보여 준다
+const SCALE = matchMedia("(max-width: 719px)").matches ? 1 : 2;
 const examples = ["미트라 윗잠 공30% 메소로 하면 얼마야?", "거공 쌍드 아니면 드메", "에테뚝 쿨4초", "아케인 장갑 쌍크"];
 const percent = (n: number) => Number((100 * n).toPrecision(5)) + "%";
 const labels = { 비교: "각각 비교", 대안: "하나라도", 동시: "모두 충족", 변경: "뒤 조건으로 변경" };
@@ -361,7 +361,7 @@ export default function Assistant({ hero, look, suggest, aiUsage, readQuestion, 
           <div className="assist-welcome">
             {hero ? (
               <span className="assist-hero" aria-hidden="true">
-                <HeroLook id={hero.id} load={look} room={ROOM}>
+                <HeroLook id={hero.id} load={look} scale={SCALE}>
                   <Face job={hero.job} />
                 </HeroLook>
               </span>

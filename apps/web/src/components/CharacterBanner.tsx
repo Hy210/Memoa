@@ -45,8 +45,6 @@ interface Props {
   look: LoadLook | undefined;
 }
 
-const ROOM = { width: 200, height: 164 };
-
 export function CharacterBanner({ hero, weekly, state, revenue, look }: Props) {
   const progress = weekly && progressOf(weekly.bosses);
   const { role, portrait } = jobArt(hero.job);
@@ -57,7 +55,7 @@ export function CharacterBanner({ hero, weekly, state, revenue, look }: Props) {
         <img className="cloud" src={art("cloud")} alt="" />
         <img className="moon" src={art("moon")} alt="" />
         <img className="town" src={art("town")} alt="" />
-        <HeroLook id={hero.id} load={look} room={ROOM}>
+        <HeroLook id={hero.id} load={look} scale={2}>
           {portrait && <img className="portrait" key={portrait} src={portrait} alt="" />}
         </HeroLook>
       </div>
