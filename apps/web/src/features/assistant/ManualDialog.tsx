@@ -26,6 +26,7 @@ import { boxArt, itemArt, type Gear } from "../../artwork";
 import { Sprite } from "../../components/marks";
 import { useModal } from "../../dialog";
 import { GearPicker } from "./GearPicker";
+import { GearTooltip } from "./GearTooltip";
 import { usePerson, type ToolSource } from "./tools";
 import { cubeName, CubePicker, type Chosen } from "./CubePicker";
 import { fmt, money } from "./format";
@@ -67,6 +68,7 @@ export function ManualDialog({ last, source, gear, chosen, onCube, onSubmit, onB
     last?.goals.length === 1 ? last.goals[0]!.map(toRow) : firstRows(start, additional, cubeFor(additional)),
   );
   // 좁은 화면에서는 장비와 목표를 한 단계씩 보여 준다.
+  const [shown, setShown] = useState(false);
   const [step, setStep] = useState<"item" | "goal">(last ? "goal" : "item");
 
   const [worn, setWorn] = useState<GearItem | null>(null);
@@ -177,16 +179,15 @@ export function ManualDialog({ last, source, gear, chosen, onCube, onSubmit, onB
                   {item ? `${level(item)}레벨 ${parts.find((p) => p.id === partOf(item))!.name}` : "레벨 확인"}
                 </small>
               </div>
+              {worn && (
+                <button type="button" className="small" onClick={() => setShown(true)}>
+                  옵션 보기
+                </button>
+              )}
               <button type="button" className="small back" onClick={() => setStep("item")}>
                 장비 바꾸기
               </button>
             </div>
-            {worn && (worn.potential || worn.additional) && (
-              <small className="now">
-                지금 {additional ? "에디" : "윗잠"}:{" "}
-                {(additional ? worn.additional : worn.potential)?.lines.join(" / ") ?? "없음"}
-              </small>
-            )}
             {custom && !worn && (
               <div className="custom-item">
                 <select
@@ -339,6 +340,7 @@ export function ManualDialog({ last, source, gear, chosen, onCube, onSubmit, onB
           </button>
         </footer>
       </form>
+      {shown && worn && <GearTooltip item={worn} onClose={() => setShown(false)} />}
     </dialog>
   );
 }

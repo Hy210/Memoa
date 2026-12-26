@@ -1084,5 +1084,85 @@
   {
     "file": "Boxes/accessory200.png",
     "path": "Item/Consume/0283.img/02831040/info/iconRaw"
+  },
+  {
+    "file": "Tooltip/top.png",
+    "path": "UI/UIToolTip.img/Item/Equip/frame/common/top"
+  },
+  {
+    "file": "Tooltip/mid.png",
+    "path": "UI/UIToolTip.img/Item/Equip/frame/common/mid"
+  },
+  {
+    "file": "Tooltip/btm.png",
+    "path": "UI/UIToolTip.img/Item/Equip/frame/common/btm"
+  },
+  {
+    "file": "Tooltip/line.png",
+    "path": "UI/UIToolTip.img/Item/Equip/frame/common/line"
+  },
+  {
+    "file": "Tooltip/category-w.png",
+    "path": "UI/UIToolTip.img/Item/Equip/frame/common/category/w"
+  },
+  {
+    "file": "Tooltip/category-c.png",
+    "path": "UI/UIToolTip.img/Item/Equip/frame/common/category/c"
+  },
+  {
+    "file": "Tooltip/category-e.png",
+    "path": "UI/UIToolTip.img/Item/Equip/frame/common/category/e"
+  },
+  {
+    "file": "Tooltip/icon.png",
+    "path": "UI/UIToolTip.img/Item/Equip/itemIcon/base"
+  },
+  {
+    "file": "Tooltip/equipped.png",
+    "path": "UI/UIToolTip.img/Item/Equip/imgFont/atkPow/equipped"
+  },
+  {
+    "file": "Tooltip/star-star.png",
+    "path": "UI/UIToolTip.img/Item/Equip/textIcon/starForce/star"
+  },
+  {
+    "file": "Tooltip/star-empty.png",
+    "path": "UI/UIToolTip.img/Item/Equip/textIcon/starForce/empty"
+  },
+  {
+    "file": "Tooltip/star-blue.png",
+    "path": "UI/UIToolTip.img/Item/Equip/textIcon/starForce/blue"
+  },
+  {
+    "file": "Tooltip/title-rare.png",
+    "path": "UI/UIToolTip.img/Item/Equip/textIcon/potential/title/rare"
+  },
+  {
+    "file": "Tooltip/title-epic.png",
+    "path": "UI/UIToolTip.img/Item/Equip/textIcon/potential/title/epic"
+  },
+  {
+    "file": "Tooltip/title-unique.png",
+    "path": "UI/UIToolTip.img/Item/Equip/textIcon/potential/title/unique"
+  },
+  {
+    "file": "Tooltip/title-legendary.png",
+    "path": "UI/UIToolTip.img/Item/Equip/textIcon/potential/title/legendary"
+  },
+  {
+    "file": "Tooltip/detail-rare.png",
+    "path": "UI/UIToolTip.img/Item/Equip/textIcon/potential/detail/rare"
+  },
+  {
+    "file": "Tooltip/detail-epic.png",
+    "path": "UI/UIToolTip.img/Item/Equip/textIcon/potential/detail/epic"
+  },
+  {
+    "file": "Tooltip/detail-unique.png",
+    "path": "UI/UIToolTip.img/Item/Equip/textIcon/potential/detail/unique"
+  },
+  {
+    "file": "Tooltip/detail-legendary.png",
+    "path": "UI/UIToolTip.img/Item/Equip/textIcon/potential/detail/legendary"
   }
 ]

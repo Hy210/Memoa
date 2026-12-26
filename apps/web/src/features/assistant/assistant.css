@@ -796,24 +796,6 @@
 .record b.done {
   color: var(--mint);
 }
-.record .gear li {
-  justify-content: flex-start;
-  align-items: flex-start;
-}
-.gear .item-icon {
-  flex: none;
-}
-.gear div {
-  min-width: 0;
-}
-.gear small {
-  display: block;
-  overflow-wrap: anywhere;
-}
-.gear .suggestions {
-  margin-top: 4px;
-  padding: 4px 0;
-}
 .stars {
   color: var(--gold);
 }
@@ -989,11 +971,6 @@ button.gear-slot:not(:disabled):hover {
   white-space: nowrap;
   text-shadow: 0 1px 3px #000;
 }
-.manual .now {
-  display: block;
-  margin: 6px 0;
-  color: var(--sub);
-}
 .shelves > .sides {
   margin: 10px 0;
 }
@@ -1018,4 +995,165 @@ button.gear-slot:not(:disabled):hover {
 .person-look .avatar {
   inset: 0;
   width: auto;
+}
+
+/* 게임 장비 툴팁. 배경은 324px 너비의 게임 그림을 위, 가운데, 아래로 이어 붙인다 */
+.gear-tooltip {
+  width: 324px;
+  max-width: none;
+  max-height: calc(100dvh - 20px);
+  padding: 0;
+  overflow: hidden auto;
+  border: 0;
+  background: none;
+  color: #fff;
+  scrollbar-width: none;
+}
+.gear-tooltip::backdrop {
+  background: #080a1199;
+}
+.gear-detail {
+  box-sizing: border-box;
+  width: 324px;
+  max-width: 100%;
+  padding: 12px 14px 14px;
+  border-radius: 8px;
+  background:
+    var(--top) top / 324px 30px no-repeat,
+    var(--btm) bottom / 324px 12px no-repeat,
+    var(--mid) 0 30px / 324px 1px repeat-y,
+    #2b323a;
+  color: #fff;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+.gear-detail h3 {
+  margin: 4px 0 8px;
+  font-size: 0.95rem;
+  text-align: center;
+}
+.tip-stars {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 8px;
+  max-width: 190px;
+  margin: auto;
+}
+.tip-stars > span {
+  display: flex;
+}
+.tip-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tip-head > div {
+  display: grid;
+  justify-items: end;
+  align-content: center;
+  gap: 10px;
+}
+.tip-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 82px;
+  height: 82px;
+  background-size: 82px;
+}
+.tip-icon img {
+  max-width: 64px;
+  max-height: 64px;
+}
+.tip-category {
+  display: flex;
+  height: 14px;
+  font-size: 0.7rem;
+  line-height: 14px;
+}
+.tip-category > span {
+  background: var(--category) 0 0 / 1px 14px;
+}
+.gear-detail section {
+  margin-top: 8px;
+  padding-top: 8px;
+  background: var(--line) top center / 324px 3px no-repeat;
+}
+.gear-detail dl,
+.gear-detail p,
+.gear-detail h4 {
+  margin: 0;
+}
+.gear-detail h4 {
+  font-size: inherit;
+  font-weight: 600;
+}
+/* 답 카드 안에서 열려도 카드의 표 모양을 따르지 않는다 */
+.gear-detail dl {
+  display: block;
+  padding: 0;
+  border: 0;
+  font-size: inherit;
+}
+.gear-detail p {
+  font-size: inherit;
+}
+.gear-detail dl > div {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  gap: 6px;
+}
+.gear-detail dt,
+.gear-detail dd {
+  margin: 0;
+  color: inherit;
+  text-align: left;
+}
+.gear-detail dd small,
+.gear-detail .fact {
+  color: #a8b0bd;
+}
+.gear-detail .added {
+  color: #0ae3ad;
+}
+.gear-detail .scroll {
+  color: #aaaaff;
+}
+.gear-detail .star {
+  color: #ffcc00;
+}
+.gear-detail .legendary h4 {
+  color: #ccff00;
+}
+.gear-detail .unique h4 {
+  color: #ffcc00;
+}
+.gear-detail .epic h4 {
+  color: #b98cff;
+}
+.gear-detail .rare h4 {
+  color: #66ffff;
+}
+.gear-detail section img {
+  vertical-align: -1px;
+}
+.tip-actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 8px;
+}
+.tip-actions button {
+  flex: 1;
+  min-height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.tip-actions button:hover {
+  border-color: var(--warm);
+}
+.gear-found {
+  max-width: 324px;
+  margin: 10px 0;
 }

@@ -74,6 +74,6 @@ export async function findPerson(env: Bindings, runtime: Runtime, connection: Co
     load({ resource: `${key}:${part}`, hero, path: (mine) => path(found?.ocid ?? mine), parse, ttl: TTL });
   const profile = found?.profile ?? (await read("basic", PATHS.basic, parseProfile));
   if (need === "power") return { profile, power: await read("stat", PATHS.stat, parsePower) };
-  if (need === "gear") return { profile, gear: await read("gear", PATHS.gear, parseGear) };
+  if (need === "gear") return { profile, gear: await read("equipment", PATHS.gear, parseGear) };
   return { profile };
 }

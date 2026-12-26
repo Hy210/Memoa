@@ -1,4 +1,4 @@
-import type { GearItem, Potential } from "@memoa/core";
+import type { GearItem } from "@memoa/core";
 import {
   gearBlock,
   toEquipment,
@@ -8,6 +8,7 @@ import {
   type PersonQuery,
 } from "@memoa/core/assistant";
 import { useState } from "react";
+import { GearDetail, GearTooltip } from "./GearTooltip";
 import { GearWindow } from "./GearWindow";
 import { PersonLook } from "./PersonLook";
 import { usePerson, type ToolSource } from "./tools";
@@ -32,16 +33,6 @@ export function power(value: number): string {
   );
 }
 
-const Lines = ({ label, value }: { label: string; value: Potential | null }) =>
-  value && (
-    <small>
-      <b>
-        {label} {value.grade}
-      </b>{" "}
-      {value.lines.join(" / ")}
-    </small>
-  );
-
 interface Props {
   query: PersonQuery;
   source: ToolSource;
@@ -50,55 +41,66 @@ interface Props {
 }
 
 function Gear({ gear, query, onChange, onPotential, source, job }: { gear: readonly GearItem[]; job: string } & Props) {
-  const [slot, setSlot] = useState<string>();
+  const [open, setOpen] = useState<{ item: GearItem; at: DOMRect }>();
   const mine = query.name ? undefined : (source.heroes.find(({ id }) => id === query.hero) ?? source.me);
-  const found = query.find ? wornItems(gear, query.find) : gear.filter((item) => item.slot === slot);
   const who = { ...(query.hero && { hero: query.hero }), ...(query.name && { name: query.name }) };
+  /** 이 장비로 강화를 계산한다 */
+  const actions = (item: GearItem) => {
+    const equipment = toEquipment(item);
+    return (
+      <>
+        {!gearBlock(item) && (
+          <button
+            type="button"
+            onClick={() => onChange({ tool: "스타포스", view: "비용", ...who, item: "@" + item.slot })}
+          >
+            스타포스
+          </button>
+        )}
+        {equipment && item.potential && (
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(undefined);
+              onPotential(equipment);
+            }}
+          >
+            잠재능력
+          </button>
+        )}
+      </>
+    );
+  };
   if (!gear.length) return <p>착용한 장비가 없어요.</p>;
-  if (query.find && !found.length) return <p>착용 장비에서 ‘{query.find}’을(를) 찾지 못했어요.</p>;
+  if (query.find) {
+    const found = wornItems(gear, query.find);
+    if (!found.length) return <p>착용 장비에서 ‘{query.find}’을(를) 찾지 못했어요.</p>;
+    return found.map((item) => (
+      <div key={item.slot} className="gear-found">
+        <GearDetail item={item} />
+        <div className="tip-actions">{actions(item)}</div>
+      </div>
+    ));
+  }
   return (
     <>
-      {!query.find && (
-        <GearWindow
-          gear={gear}
-          owner={query.name ?? mine?.name ?? ""}
-          source={source}
-          id={mine?.id}
-          name={query.name}
-          job={job}
-          slot={slot}
-          block={() => null}
-          onPick={(item) => setSlot(item.slot)}
-        />
+      <GearWindow
+        gear={gear}
+        owner={query.name ?? mine?.name ?? ""}
+        source={source}
+        id={mine?.id}
+        name={query.name}
+        job={job}
+        slot={open?.item.slot}
+        block={() => null}
+        onPick={(item, at) => setOpen({ item, at })}
+      />
+      <small>장비를 누르면 옵션을 볼 수 있어요.</small>
+      {open && (
+        <GearTooltip item={open.item} at={open.at} onClose={() => setOpen(undefined)}>
+          {actions(open.item)}
+        </GearTooltip>
       )}
-      {!query.find && !slot && <p>장비를 누르면 옵션을 볼 수 있어요.</p>}
-      <ul className="gear">
-        {found.map((item) => {
-          const equipment = toEquipment(item);
-          return (
-            <li key={item.slot}>
-              <span className="item-icon">
-                {item.icon && <img src={item.icon} alt="" loading="lazy" referrerPolicy="no-referrer" />}
-              </span>
-              <div>
-                <span>
-                  {item.name} {item.star > 0 && <b className="stars">★{item.star}</b>}
-                </span>
-                <Lines label="윗잠" value={item.potential} />
-                <Lines label="에디" value={item.additional} />
-                <div className="suggestions">
-                  {!gearBlock(item) && (
-                    <button onClick={() => onChange({ tool: "스타포스", view: "비용", ...who, item: "@" + item.slot })}>
-                      스타포스
-                    </button>
-                  )}
-                  {equipment && item.potential && <button onClick={() => onPotential(equipment)}>잠재능력</button>}
-                </div>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
     </>
   );
 }

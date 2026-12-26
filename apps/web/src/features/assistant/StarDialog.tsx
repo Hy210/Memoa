@@ -15,6 +15,7 @@ import { Sprite } from "../../components/marks";
 import { useModal } from "../../dialog";
 import { money } from "./format";
 import { GearPicker } from "./GearPicker";
+import { GearTooltip } from "./GearTooltip";
 import { listed, useStars } from "./star";
 import { starEvents, type Settings, type ToolSource } from "./tools";
 
@@ -85,6 +86,7 @@ export function StarDialog({ start, source, settings, onSettings, onSubmit, onBa
   const dialog = useModal();
   const [query, setQuery] = useState(start);
   // 좁은 화면에서는 장비와 목표를 한 단계씩 보여 준다.
+  const [shown, setShown] = useState(false);
   const [step, setStep] = useState<"item" | "goal">(start.item ? "goal" : "item");
   const [part, setPart] = useState(slots[0]!.id);
   const [lv, setLv] = useState("160");
@@ -172,6 +174,11 @@ export function StarDialog({ start, source, settings, onSettings, onSubmit, onBa
                     [`${target.level}레벨`, target.worn ? `지금 ${target.star}성` : "착용하지 않은 장비"].join(" · ")}
                 </small>
               </div>
+              {target?.worn && (
+                <button type="button" className="small" onClick={() => setShown(true)}>
+                  옵션 보기
+                </button>
+              )}
               <button type="button" className="small back" onClick={() => setStep("item")}>
                 장비 바꾸기
               </button>
@@ -289,6 +296,7 @@ export function StarDialog({ start, source, settings, onSettings, onSubmit, onBa
           </button>
         </footer>
       </form>
+      {shown && target?.worn && <GearTooltip item={target.worn} onClose={() => setShown(false)} />}
     </dialog>
   );
 }

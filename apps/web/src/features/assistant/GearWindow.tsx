@@ -46,7 +46,7 @@ interface Props {
   slot?: string;
   /** 고를 수 없는 이유. 없으면 고를 수 있다 */
   block(item: GearItem): string | null;
-  onPick(item: GearItem): void;
+  onPick(item: GearItem, at: DOMRect): void;
 }
 
 /** 게임 장비창처럼 착용 장비를 늘어놓고 눌러서 고르게 한다. */
@@ -70,7 +70,7 @@ export function GearWindow({ gear, owner, source, id, name, job, slot, block, on
             title={[item.name, item.star && `★${item.star}`, reason].filter(Boolean).join(" · ")}
             aria-pressed={slot === name}
             disabled={!!reason}
-            onClick={() => onPick(item)}
+            onClick={(event) => onPick(item, event.currentTarget.getBoundingClientRect())}
           >
             {item.icon ? (
               <img src={item.icon} alt="" loading="lazy" referrerPolicy="no-referrer" />

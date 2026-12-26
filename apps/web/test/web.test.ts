@@ -83,6 +83,9 @@ test("화면과 매핑에서 사용하지 않는 게임 리소스가 늘지 않�
   for (const { id } of cubes) used.add(art("Cubes/" + id));
   for (const { id } of parts) for (const lv of [120, 160, 200, 250]) used.add(itemArt(customItem(id, lv)!));
   used.add(eventIcon(""));
+  // 장비 툴팁은 부분과 등급으로 경로를 만든다.
+  for (const part of ["title", "detail"]) for (const grade of ["rare", "epic", "unique", "legendary"]) used.add(art(`Tooltip/${part}-${grade}`));
+  for (const name of ["top", "mid", "btm", "line", "star-star", "star-empty", "star-blue", "category-c", "icon"]) used.add(art("Tooltip/" + name));
   const unused = sources.filter(({file}) => {
     const key = file.replace(/\.(png|webp)$/, "");
     return !used.has(art(key)) && !source.includes('"' + key + '"') && !source.includes("/assets/" + file);

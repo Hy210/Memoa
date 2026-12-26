@@ -537,6 +537,14 @@ const gearRow = (slot, name, level, star, more = {}) => ({
   scroll: false,
   potential: { grade: "레전드리", lines: ["LUK +12%", "LUK +9%"] },
   additional: null,
+  stats: [{ name: "LUK", percent: false, total: 213, base: 40, added: 60, scroll: 57, star: 56 }],
+  upgraded: 8,
+  upgradable: 0,
+  cuts: null,
+  soul: null,
+  exceptional: 0,
+  ring: 0,
+  expires: null,
   ...more,
 });
 
@@ -653,7 +661,13 @@ test("도우미는 오래된 이벤트를 갱신하고 썬데이 혜택을 스�
   const potential = page.getByRole("dialog", { name: "잠재능력 계산" });
   await potential.getByRole("button", { name: /^신발 아케인셰이드/ }).click();
   await expect(potential.locator(".chosen")).toContainText("아케인셰이드 시프슈즈");
-  await expect(potential).toContainText("지금 윗잠: LUK +12% / LUK +9%");
+  await potential.getByRole("button", { name: "옵션 보기" }).click();
+  const shown = page.getByRole("dialog", { name: "아케인셰이드 시프슈즈 옵션" });
+  await expect(shown).toContainText("LUK +12%");
+  await page.keyboard.press("Escape");
+  // 툴팁만 닫히고 강화 창은 남는다
+  await expect(shown).toHaveCount(0);
+  await expect(potential).toBeVisible();
   await potential.getByRole("button", { name: "자세히 보기" }).click();
   await expect(latest.locator("article")).toContainText("아케인셰이드 신발");
 });
@@ -740,9 +754,22 @@ test("도우미는 캐릭터를 바꾸고 다른 사람의 정보와 복합 계�
   await expect(latest.locator(".person-look .look")).toBeVisible();
   await latest.getByRole("button", { name: "장비", exact: true }).click();
   await expect(latest.locator(".gear-hero .look")).toBeVisible();
+  await latest.getByRole("button", { name: /^장갑 에테르넬/ }).click();
+  const tip = page.getByRole("dialog", { name: "에테르넬 메이지글러브 옵션" });
+  await expect(tip).toContainText("+213 (40 +60 +57 +56)");
+  await expect(tip).toContainText("잠재능력 : 레전드리");
+  await expect(tip.getByRole("img", { name: "스타포스 17성" })).toBeVisible();
+  const box = await tip.boundingBox();
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize().width);
+  expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize().height);
+  // 바깥을 누르면 닫힌다
+  await page.mouse.click(3, 3);
+  await expect(tip).toHaveCount(0);
+  await expect(latest.locator(".gear-detail")).toHaveCount(0);
   expect(pictures).toEqual([{ name: "푸른노을" }]);
   await send("푸른노을 무기 보여줘");
-  await expect(latest.locator(".gear li")).toHaveCount(1);
+  await expect(latest.locator(".gear-detail")).toHaveCount(1);
   await latest.getByRole("button", { name: "스타포스" }).click();
   await expect(latest.locator("h3")).toHaveText("아케인셰이드 스태프 18성 → 19성");
   await expect(latest).toContainText("푸른노을 착용");

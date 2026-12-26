@@ -16,11 +16,22 @@ TARGET = Path("apps/web/src/assets")
 KEEP = {"arcs", "winter", "snow", "meka", "sos", "shop"}
 SPRITES = ["Bosses/*.png", "Events/*.png", "Jobs/*.png", "Scheduler/*.png", "Gauge/light.png", "meso.png"]
 
-# MapleAssets sheet 출력 폴더에서 월드 선택과 길드 탭 아이콘을 추가한다.
+# MapleAssets 출력 폴더에서 월드 선택, 길드 탭, 장비 툴팁 그림을 추가한다.
 GUILD_TABS = {
     f"UI/UITotalMenu.img/quickMenu/menu/{number}/{state}/0": f"Guild/{name}-{variant}.png"
     for number, name in [(0, "character"), (26, "guild")]
     for state, variant in [("mouseOver", "active"), ("pressed", "inactive")]
+}
+# 장비 툴팁의 배경과 아이콘. 제네시스와 데스티니 배경, 에디 아이콘은 이것과 같은 그림이라 넣지 않는다
+EQUIP = "UI/UIToolTip.img/Item/Equip/"
+TOOLTIP = {
+    **{f"{EQUIP}frame/common/{part}": f"Tooltip/{part}.png" for part in ("top", "mid", "btm", "line")},
+    **{f"{EQUIP}frame/common/category/{part}": f"Tooltip/category-{part}.png" for part in "wce"},
+    **{f"{EQUIP}textIcon/starForce/{part}": f"Tooltip/star-{part}.png" for part in ("star", "empty", "blue")},
+    **{f"{EQUIP}textIcon/potential/{part}/{grade}": f"Tooltip/{part}-{grade}.png"
+       for part in ("title", "detail") for grade in ("rare", "epic", "unique", "legendary")},
+    f"{EQUIP}itemIcon/base": "Tooltip/icon.png",
+    f"{EQUIP}imgFont/atkPow/equipped": "Tooltip/equipped.png",
 }
 if len(sys.argv) == 2:
     folder = Path(sys.argv[1])
@@ -31,8 +42,8 @@ if len(sys.argv) == 2:
         number = node.removeprefix("UI/Login.img/CharSelect/selectedWorld/icon/")
         if number.isdecimal() and int(number) <= 57:
             file = f"World/{number}.png"
-        elif node in GUILD_TABS:
-            file = GUILD_TABS[node]
+        elif node in GUILD_TABS or node in TOOLTIP:
+            file = GUILD_TABS.get(node) or TOOLTIP[node]
         else:
             continue
         (TARGET / file).parent.mkdir(exist_ok=True)

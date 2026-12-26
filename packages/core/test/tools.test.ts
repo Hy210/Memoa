@@ -32,6 +32,30 @@ test("착용 장비 응답을 읽고 넥슨이 아닌 그림은 버린다", () =
   expect(["푸른노을", "AbC12", "a", "이름 띄움", "<b>"].map(isNickname)).toEqual([true, true, false, false, false]);
 });
 
+test("장비 옵션을 출처별로 나누고 없는 값은 만들지 않는다", () => {
+  const [item] = parseGear({
+    item_equipment: [
+      row("신발", "합성 신발", 200, 17, {
+        item_total_option: { str: "0", luk: "213", attack_power: "41", all_stat: "6", max_hp: "없음" },
+        item_base_option: { base_equipment_level: 200, luk: "40", attack_power: "9", all_stat: "0" },
+        item_add_option: { luk: "60", all_stat: "6" },
+        item_etc_option: { luk: "57" },
+        item_starforce_option: { luk: "56", attack_power: "32" },
+        scroll_upgrade: "8", scroll_upgradeable_count: "0", cuttable_count: "5", soul_name: null,
+        item_exceptional_option: { exceptional_upgrade: 1 }, special_ring_level: 0, date_expire: null,
+      }),
+    ],
+  });
+  expect(item!.stats).toEqual([
+    { name: "LUK", percent: false, total: 213, base: 40, added: 60, scroll: 57, star: 56 },
+    { name: "공격력", percent: false, total: 41, base: 9, added: 0, scroll: 0, star: 32 },
+    { name: "올스탯", percent: true, total: 6, base: 0, added: 6, scroll: 0, star: 0 },
+  ]);
+  expect(item).toMatchObject({ upgraded: 8, upgradable: 0, cuts: 5, soul: null, exceptional: 1, ring: 0, expires: null });
+  const [bare] = parseGear({ item_equipment: [row("훈장", "합성 훈장", 0, 0, { cuttable_count: "255", soul_name: "위대한 합성의 소울", soul_option: "공격력 +3%" })] });
+  expect(bare).toMatchObject({ stats: [], cuts: null, soul: { name: "위대한 합성의 소울", option: "공격력 +3%" } });
+});
+
 test("말한 장비를 착용 장비와 목록에서 찾는다", () => {
   expect(slots(wornItems(gear, "지금 낀 무기"))).toEqual(["무기"]);
   expect(slots(wornItems(gear, "거공"))).toEqual(["반지1"]);

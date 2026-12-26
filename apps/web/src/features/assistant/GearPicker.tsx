@@ -98,7 +98,7 @@ export function GearPicker({
           job={loaded.value.profile.job}
           slot={slot}
           block={block}
-          onPick={onWorn}
+          onPick={(item) => onWorn(item)}
         />
       )}
       {!showWorn && (
