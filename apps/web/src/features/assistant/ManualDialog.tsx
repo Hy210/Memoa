@@ -45,16 +45,16 @@ interface Props {
   source: ToolSource;
   /** 대표 캐릭터의 직업군과 주스탯. 없으면 전사 그림과 모든 스탯을 보여 준다 */
   gear: Gear | null;
-  chosen: Chosen;
-  onCube(additional: boolean, id?: CubeId): void;
   onSubmit(plan: Plan): void;
   /** 강화 종류를 다시 고른다 */
   onBack(): void;
   onClose(): void;
 }
 
-export function ManualDialog({ last, source, gear, chosen, onCube, onSubmit, onBack, onClose }: Props) {
+export function ManualDialog({ last, source, gear, onSubmit, onBack, onClose }: Props) {
   const dialog = useModal();
+  // 직전 계산에 쓴 큐브에서 시작한다
+  const [chosen, setChosen] = useState<Chosen>(last ? { [last.additional ? "additional" : "main"]: last.cube } : {});
   const firstRows = (item: Equipment, side: boolean, by: CubeId | undefined) =>
     (presets(item, side, gear?.stat, by)[0]?.goals ?? []).map(toRow);
   const cubeFor = (side: boolean) => (side ? chosen.additional : chosen.main);
@@ -239,7 +239,7 @@ export function ManualDialog({ last, source, gear, chosen, onCube, onSubmit, onB
               additional={additional}
               value={cube}
               onChange={(id) => {
-                onCube(additional, id);
+                setChosen({ ...chosen, [additional ? "additional" : "main"]: id });
                 change(item, additional, id);
               }}
             />

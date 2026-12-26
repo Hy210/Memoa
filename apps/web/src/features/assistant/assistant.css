@@ -720,20 +720,7 @@
   .tools {
     gap: 5px;
   }
-  .tools > .cube-picker > button {
-    flex-direction: column;
-    gap: 0;
-    width: 52px;
-    padding: 2px;
-    border-color: transparent;
-    background: none;
-    font-size: 0;
-    text-align: center;
-  }
   /* 두 메뉴 모두 화면 오른쪽 끝에 맞춘다. */
-  .tools > .cube-picker {
-    position: static;
-  }
   .tools {
     position: relative;
   }

@@ -14,7 +14,6 @@ import {
   writePlan,
   writeRoute,
   type AssistantQuery,
-  type CubeId,
   type Equipment,
   type Plan,
   type Relation,
@@ -29,7 +28,6 @@ import { HeroLook, type LoadLook } from "../../components/HeroLook";
 import { Face, Sprite } from "../../components/marks";
 import { art, gearOf } from "../../artwork";
 import { AiGauge } from "./AiGauge";
-import { cubeName, CubePicker, type Chosen } from "./CubePicker";
 import { ManualDialog } from "./ManualDialog";
 import { EventCard } from "./EventCard";
 import { PersonCard } from "./PersonCard";
@@ -143,7 +141,6 @@ export default function Assistant({
   const gear = hero ? gearOf(hero.job) : null;
   const [settings, saveSettings] = useSettings();
   const [turns, setTurns] = useState<Turn[]>([]);
-  const [chosen, setChosen] = useState<Chosen>({});
   const [last, setLast] = useState<Plan>();
   const [input, setInput] = useState("");
   const [enhance, setEnhance] = useState<Enhance | null>(null);
@@ -170,11 +167,6 @@ export default function Assistant({
     const hidden = el.getBoundingClientRect().top - (el.lastElementChild?.getBoundingClientRect().top ?? Infinity);
     if (hidden > 0) el.scrollTop -= hidden;
   }, [turns]);
-  function pickCube(additional: boolean, cube?: CubeId) {
-    const next = { ...chosen, [additional ? "additional" : "main"]: cube };
-    setChosen(next);
-    return next;
-  }
   function send(raw: string, relation?: Relation, before: Plan | undefined | null = last) {
     const question = raw.trim();
     if (!question) return;
@@ -182,13 +174,13 @@ export default function Assistant({
     setInput("");
     setEnhance(null);
     const taken = takeCube(question);
-    const next = taken.cube ? pickCube(taken.cube.additional, taken.cube.id) : chosen;
-    // 질문에 적은 큐브가 윗잠과 에디 중 어느 쪽인지도 정한다.
+    /** 질문에 적은 큐브를 쓴다. 적지 않았으면 같은 장비를 이어 물을 때만 직전 큐브를 잇고, 아니면 메소로 계산한다. */
     const apply = (plans: Plan[]) =>
       solve(
         plans.map((plan) => {
-          const additional = taken.cube?.additional ?? plan.additional;
-          return { ...plan, additional, cube: additional ? next.additional : next.main };
+          if (taken.cube) return { ...plan, additional: taken.cube.additional, cube: taken.cube.id };
+          const same = before?.item.name === plan.item.name && before.additional === plan.additional;
+          return { ...plan, cube: same ? before.cube : undefined };
         }),
       );
     if (taken.cube && !taken.text && before) {
@@ -322,7 +314,6 @@ export default function Assistant({
     }
     setTurns((old) => [...old.slice(-39), turn]);
   }
-  const current = last && (last.additional ? chosen.additional : chosen.main);
   /** 창에서 고른 조건으로 새로 답하거나, 답 카드에서 열었으면 그 답을 고친다. */
   function calculateStars(query: StarQuery, turn?: number) {
     setEnhance(null);
@@ -515,22 +506,18 @@ export default function Assistant({
         <div className="tools">
           <div className="suggestions">
             <button onClick={() => setEnhance({ kind: "메뉴" })}>강화</button>
-            {last && last.cube !== current && (
-              <button onClick={() => calculate({ ...last, cube: current })}>{cubeName(current)}로 다시 계산</button>
-            )}
+            {last?.cube && <button onClick={() => calculate({ ...last, cube: undefined })}>메소로 다시 계산</button>}
             {last &&
               [
-                ...(current ? [] : ["500억 안에?"]),
+                ...(last.cube ? [] : ["500억 안에?"]),
                 last.additional ? "윗잠으로" : "에디로",
-                ...(last.budget && !current ? ["예산 초기화"] : []),
+                ...(last.budget && !last.cube ? ["예산 초기화"] : []),
               ].map((x) => (
                 <button key={x} onClick={() => send(x)}>
                   {x}
                 </button>
               ))}
           </div>
-          <CubePicker additional={false} value={chosen.main} onChange={(id) => pickCube(false, id)} />
-          <CubePicker additional value={chosen.additional} onChange={(id) => pickCube(true, id)} />
         </div>
         <form
           className="ask-form"
@@ -566,8 +553,6 @@ export default function Assistant({
           last={enhance.item ? { item: enhance.item, additional: false, goals: [] } : last}
           source={source}
           gear={gear}
-          chosen={chosen}
-          onCube={pickCube}
           onSubmit={calculate}
           onBack={() => setEnhance({ kind: "메뉴" })}
           onClose={() => setEnhance(null)}
