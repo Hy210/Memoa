@@ -250,10 +250,7 @@ export default function Assistant({
           </div>
         </div>
         <AskForm ref={form} placeholder={last ? "그럼 33퍼는?" : "이번 주 뭐 남았어?"} onSend={(text) => send(text)} />
-        <small>주스탯 %는 올스탯 포함 · 질문을 누르면 수정할 수 있어요.</small>
-        {routeQuestion && (
-          <small>바로 읽지 못한 질문은 Cloudflare AI로 보내 해석해요. 저장된 내 기록은 보내지 않아요.</small>
-        )}
+        <small>질문을 누르면 수정할 수 있어요{routeQuestion && " · 못 읽은 질문은 외부 AI로 보내요"}</small>
       </div>
       {enhance?.kind === "메뉴" && (
         <EnhanceMenu onPick={(kind) => setEnhance({ kind })} onClose={() => setEnhance(null)} />

@@ -249,14 +249,19 @@ test("도우미는 AI와 규칙이 같으면 계산하고 다르면 고르게 �
     await input.fill(q);
     await input.press("Enter");
   };
-  await expect(page.locator(".composer")).toContainText("Cloudflare AI로 보내");
+  await expect(page.locator(".composer")).toContainText("외부 AI로 보내");
+  // 안내는 휴대폰에서도 한 줄이다
+  const notes = page.locator(".composer > small");
+  await expect(notes).toHaveCount(1);
+  expect((await notes.boundingBox()).height).toBeLessThan(26);
   await expect(page.locator(".assist-welcome")).not.toContainText("AI 예시");
   const gauge = page.getByRole("button", { name: /^오늘 남은 AI 사용량/ });
   await expect(gauge).toHaveAccessibleName("오늘 남은 AI 사용량 98%");
   await gauge.click();
   const detail = page.locator(".ai-gauge [role=status]");
   await expect(detail).toContainText("8,900 / 9,000");
-  await expect(detail).toContainText("Cloudflare 계정 전체");
+  await expect(detail).toContainText("계정 전체의 AI 사용량");
+  await expect(page.locator("body")).not.toContainText("Cloudflare");
   const edge = await detail.boundingBox();
   expect(edge.x).toBeGreaterThanOrEqual(0);
   expect(edge.x + edge.width).toBeLessThanOrEqual(page.viewportSize().width);

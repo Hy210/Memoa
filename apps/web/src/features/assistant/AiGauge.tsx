@@ -45,7 +45,7 @@ export function AiGauge({ usage }: { usage: AiUsage }) {
           </span>
           <small>
             {usage.account
-              ? "Cloudflare 계정 전체의 사용량이에요. 집계가 조금 늦을 수 있어요."
+              ? "계정 전체의 AI 사용량이에요. 집계가 조금 늦을 수 있어요."
               : "계정 사용량을 확인하지 못해 메모아에서 쓴 양만 셌어요."}{" "}
             매일 오전 9시에 다시 채워지고, 다 써도 규칙 계산은 계속 돼요.
           </small>
