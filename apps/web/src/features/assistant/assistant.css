@@ -1141,3 +1141,28 @@ button.gear-slot:not(:disabled):hover {
   max-width: 324px;
   margin: 10px 0;
 }
+/* 등업 단계 */
+.rank-steps {
+  margin: 10px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+.rank-steps li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  font-size: 0.94rem;
+}
+.rank-steps small {
+  display: block;
+}
+.rank-steps b {
+  flex: none;
+}
+.potential-result .suggestions button[aria-pressed="true"] {
+  border-color: var(--mint);
+  color: var(--mint);
+}

@@ -152,7 +152,7 @@ function climb(plan: StarPlan, settings: StarSettings, event: StarEvent): StarSt
 }
 
 /** 같은 조건에는 언제나 같은 결과가 나오게 난수를 고정한다. */
-function dice(seed: number) {
+export function dice(seed: number) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0;
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);

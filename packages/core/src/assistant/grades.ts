@@ -1,0 +1,155 @@
+import { findClues } from "./clues";
+import { cubeOf, type CubeId } from "./cubes";
+import { level, type Equipment } from "./equipment";
+import type { Plan } from "./potential";
+
+export const grades = ["레어", "에픽", "유니크", "레전드리"] as const;
+export type Grade = (typeof grades)[number];
+export const rankOf = (grade: Grade) => grades.indexOf(grade);
+
+/** 1회 재설정 비용(만 메소). 줄은 1~159, 160~199, 200~249, 250~300레벨, 칸은 레어부터 */
+const prices = {
+  main: [
+    [400, 1600, 3400, 4000],
+    [425, 1700, 3612.5, 4250],
+    [450, 1800, 3825, 4500],
+    [500, 2000, 4250, 5000],
+  ],
+  additional: [
+    [975, 2730, 6630, 7800],
+    [1037.5, 2905, 7055, 8300],
+    [1100, 3080, 7480, 8800],
+    [1225, 3430, 8330, 9800],
+  ],
+};
+export function resetPrice(item: Equipment, additional: boolean, grade: Grade): number {
+  const l = level(item);
+  return prices[additional ? "additional" : "main"][l < 160 ? 0 : l < 200 ? 1 : l < 250 ? 2 : 3]![rankOf(grade)]! * 10000;
+}
+
+/** 다음 등급으로 오를 확률(%)과 보장 횟수. 보장이 없는 큐브는 limits가 없다 */
+interface Rise {
+  odds: number[];
+  limits?: number[];
+}
+const rises: Record<"meso" | "mesoAddi" | "black" | "addi" | "gold" | "silver" | "bronze", Rise> = {
+  meso: { odds: [15.0000001275, 3.5, 1.4], limits: [10, 42, 107] },
+  black: { odds: [15.0000001275, 3.5, 1.4], limits: [10, 42, 107] },
+  mesoAddi: { odds: [2.381, 0.9804, 0.7], limits: [62, 152, 214] },
+  addi: { odds: [4.7619, 1.9608, 0.7], limits: [31, 76, 214] },
+  gold: { odds: [7.9994, 1.6959, 0.1996] },
+  silver: { odds: [4.7619, 1.1858] },
+  bronze: { odds: [0.4] },
+};
+
+export interface RankStep {
+  from: Grade;
+  to: Grade;
+  p: number;
+  /** 연달아 실패한 횟수가 이만큼 쌓이면 다음은 반드시 오른다. 보장이 없으면 없다 */
+  limit?: number;
+  cost: number;
+  /** 평균 횟수 */
+  tries: number;
+}
+
+/** 시작 등급에서 목표 등급까지의 등업 단계. 그 큐브로 오를 수 없으면 null */
+export function rankSteps(item: Equipment, additional: boolean, start: Grade, end: Grade, cube?: CubeId, miracle = false): RankStep[] | null {
+  const by = cubeOf(cube);
+  const top = by?.grade ?? "레전드리";
+  if (rankOf(start) >= rankOf(end) || rankOf(end) > rankOf(top as Grade)) return null;
+  const { odds, limits } = rises[by ? by.table : additional ? "mesoAddi" : "meso"];
+  return grades.slice(rankOf(start), rankOf(end)).map((from, index) => {
+    const at = rankOf(start) + index;
+    const p = (odds[at]! / 100) * (miracle ? 2 : 1);
+    const limit = limits?.[at];
+    return {
+      from,
+      to: grades[at + 1]!,
+      p,
+      limit,
+      cost: by ? 1 : resetPrice(item, additional, from),
+      tries: (limit === undefined ? 1 : 1 - (1 - p) ** (limit + 1)) / p,
+    };
+  });
+}
+
+const names: Record<string, Grade> = { 레어: "레어", 에픽: "에픽", 유니크: "유니크", 유닉: "유니크", 레전드리: "레전드리", 레전더리: "레전드리", 레전: "레전드리" };
+const low = "레어|에픽|유니크|유닉";
+const legend = "레전드리|레전더리|레전";
+const from = "\\s*(?:등급)?\\s*(?:에서는|에서|부터|인데|짜리|템인데|템|상태인데|상태)\\s*(?:시작하면|시작해서|시작)?";
+const START = new RegExp(`(${low})${from}`);
+const TOP = new RegExp(`(?:${legend})\\s*(?:등급)?\\s*(?:기준으로|기준|에서는|에서|부터|인데|상태인데|상태)`);
+const go = "가는데|가는거|가는|가려면|가면|가고\\s*싶은데|올리는데|올리는|올리려면|올리면|만드는|만들려면|찍는|찍으려면|찍으면|띄우는|띄우려면|하는|하려면|하면|등업|승급";
+const END = new RegExp(`(${low}|${legend})\\s*(?:등급)?\\s*(?:(?:까지|으로|로)\\s*(?:${go})?|${go}|가(?=\\s|$))`);
+const RISE = /(?:등급\s*업|등업|승급|등급\s*상승)\s*(?:비용|비|값)?\s*(?:도|까지|은|는|을|를)?\s*(?:포함된\s*거야|포함된\s*거|포함하면|포함해서|포함해줘|포함한|포함|합쳐서|합치면|더하면|더해서)?/;
+const MIRACLE = /미라클\s*(?:타임)?\s*(?:때는|때|에는|에|이면|면|기준으로|기준|적용하면|적용)?/;
+
+export type GradeReading =
+  /** 등급 말이 없다 */
+  | { kind: "none" }
+  | { kind: "plans"; plans: Plan[] }
+  | { kind: "ask"; message: string; choices: string[] }
+  /** 등급 말을 떼어 낸 나머지 질문. 조건은 이 질문에서 읽는다 */
+  | { kind: "rest"; text: string; start?: Grade; miracle?: boolean; /** 레전드리에서 시작한다고 말했다 */ reset?: boolean };
+
+/**
+ * 질문에서 등업에 관한 말을 떼어 낸다. AI에 보내기 전에 코드가 읽으므로 잠재능력 해석은 그대로 쓴다.
+ * last는 직전 계산 조건이다.
+ */
+export function takeGrade(question: string, last?: Plan): GradeReading {
+  let text = question.normalize("NFKC");
+  const take = (pattern: RegExp) => {
+    const found = text.match(pattern);
+    if (found) text = text.replace(found[0], " ");
+    return found;
+  };
+  const miracle = take(MIRACLE) ? true : undefined;
+  const start = names[take(START)?.[1] ?? ""];
+  const reset = !start && !!take(TOP);
+  const end = names[take(END)?.[1] ?? ""];
+  const rise = !!take(RISE);
+  text = text.replace(/\s+/g, " ").trim();
+  if (!start && !reset && !end && !rise && !(miracle && last?.start)) return { kind: "none" };
+
+  const clues = findClues(text, last);
+  const item = clues.items[0] ?? last?.item;
+  const moved = clues.items.length > 0 && clues.items[0] !== last?.item;
+  const begin = start ?? (reset || moved ? undefined : last?.start);
+  if (start && end && rankOf(start) >= rankOf(end))
+    return { kind: "ask", message: "시작 등급이 목표 등급보다 낮아야 해요.", choices: ["에픽에서 레전드리까지", "유니크에서 레전드리까지"] };
+  if ((end || rise) && !begin && !reset) {
+    const until = end ?? "레전드리";
+    const lower = grades.slice(0, rankOf(until)).toReversed();
+    const about = !text || (last && !clues.items.length && !clues.goals.length);
+    return {
+      kind: "ask",
+      message:
+        about && last && !end
+          ? "직전 답은 이미 레전드리 등급일 때 옵션만 띄우는 비용이에요. 등업 비용은 들어 있지 않아요. 지금 등급을 고르면 등업까지 더해 드릴게요."
+          : "등업 비용은 지금 등급에 따라 달라요. 지금 등급이 무엇인가요?",
+      choices: lower.length ? lower.map((grade) => (about && last && !end ? `${grade}에서 시작` : `${grade}에서 ${until}까지 ${text}`.trim())) : [],
+    };
+  }
+  if (clues.goals.length) {
+    if (end && end !== "레전드리")
+      return { kind: "ask", message: "옵션 목표는 레전드리 등급에서만 계산해요. 등업만 계산하거나 레전드리까지 올려 주세요.", choices: [`${begin ?? "에픽"}에서 ${end}까지 ${item?.name ?? ""}`.trim(), `${begin ?? "에픽"}에서 ${text}`] };
+    return { kind: "rest", text, start: begin, miracle, reset };
+  }
+  // 목표를 새로 말하지 않고 등급만 바꾸면 직전 목표에 등업을 더한다.
+  if (last && !moved && !end && (begin || reset) && (last.goals.length > 0 || begin)) {
+    const additional = clues.side ? clues.side === "에디" : last.additional;
+    if (reset && !last.goals.length) return { kind: "rest", text, reset };
+    return { kind: "plans", plans: [{ ...last, additional, budget: clues.dropBudget ? undefined : (clues.budget ?? last.budget), start: begin, miracle: miracle ?? last.miracle }] };
+  }
+  if (!begin) return { kind: "rest", text, miracle, reset };
+  const until = end ?? "레전드리";
+  if (!item)
+    return {
+      kind: "ask",
+      message: "등업 비용은 장비 레벨에 따라 달라요. 어느 장비인가요?",
+      choices: ["160제 모자", "200제 모자", "250제 모자"].map((name) => `${begin}에서 ${until}까지 ${name}${clues.side === "에디" ? " 에디" : ""}`),
+    };
+  const additional = clues.side ? clues.side === "에디" : !moved && (last?.additional ?? false);
+  return { kind: "plans", plans: [{ item, additional, goals: [], start: begin, end: until, budget: clues.budget, miracle }] };
+}

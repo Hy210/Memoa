@@ -9,6 +9,7 @@ import {
   readRoute,
   spellWorn,
   takeCube,
+  takeGrade,
   unsupported,
   withoutStars,
   writePlan,
@@ -31,13 +32,13 @@ import { AiGauge } from "./AiGauge";
 import { ManualDialog } from "./ManualDialog";
 import { EventCard } from "./EventCard";
 import { PersonCard } from "./PersonCard";
-import { planLabel, PotentialCard, solve, type Answer } from "./PotentialCard";
+import { planLabel, PotentialCard, settled, solve, type Answer } from "./PotentialCard";
 import { RecordCard } from "./RecordCard";
 import { examples, guide, help, shortcutOf } from "./shortcuts";
 import { StarCard } from "./StarCard";
 import { StarDialog } from "./StarDialog";
 import { EnhanceMenu } from "./EnhanceMenu";
-import { loadPerson, useSettings, type ToolSource } from "./tools";
+import { loadPerson, useMiracle, useSettings, type ToolSource } from "./tools";
 import "./assistant.css";
 
 type Props = {
@@ -153,6 +154,10 @@ export default function Assistant({
     },
     [],
   );
+  const miracle = useMiracle(
+    source,
+    turns.some((t) => t.answers?.some(({ plan }) => plan.start)),
+  );
   const [usage, setUsage] = useState<AiUsage>();
   const refreshUsage = useCallback(() => {
     // 게이지는 참고용이라 실패하면 마지막 값을 그대로 둔다.
@@ -174,13 +179,23 @@ export default function Assistant({
     setInput("");
     setEnhance(null);
     const taken = takeCube(question);
+    // 등급 말은 코드가 먼저 떼어 내고 나머지만 규칙과 AI가 읽는다.
+    const grade = takeGrade(taken.text, before ?? undefined);
+    if (grade.kind === "rest") taken.text = grade.text;
     /** 질문에 적은 큐브를 쓴다. 적지 않았으면 같은 장비를 이어 물을 때만 직전 큐브를 잇고, 아니면 메소로 계산한다. */
     const apply = (plans: Plan[]) =>
       solve(
         plans.map((plan) => {
-          if (taken.cube) return { ...plan, additional: taken.cube.additional, cube: taken.cube.id };
-          const same = before?.item.name === plan.item.name && before.additional === plan.additional;
-          return { ...plan, cube: same ? before.cube : undefined };
+          const additional = taken.cube?.additional ?? plan.additional;
+          const same = before?.item.name === plan.item.name && before.additional === additional;
+          const next = { ...plan, additional, cube: taken.cube?.id ?? (same ? before.cube : undefined) };
+          if (grade.kind === "plans") return next;
+          const kept = same && !(grade.kind === "rest" && grade.reset);
+          return {
+            ...next,
+            start: (grade.kind === "rest" ? grade.start : undefined) ?? (kept ? before.start : undefined),
+            miracle: (grade.kind === "rest" ? grade.miracle : undefined) ?? (kept ? before.miracle : undefined),
+          };
         }),
       );
     if (taken.cube && !taken.text && before) {
@@ -200,7 +215,12 @@ export default function Assistant({
       setTurns((old) => [...old.slice(-39), { id: seq, question, record: { query: mine(shortcut) } }]);
       return;
     }
-    const reply = interpret(taken.text, before ?? undefined, relation);
+    const reply: Reply =
+      grade.kind === "plans"
+        ? grade
+        : grade.kind === "ask"
+          ? { ...grade, final: true }
+          : interpret(taken.text, before ?? undefined, relation);
     const turn: Turn = { id: seq, question, before: before ?? undefined };
     const finish = (change: Partial<Turn>) => {
       setTurns((old) => old.map((t) => (t.id === seq ? { ...t, thinking: false, status: undefined, ...change } : t)));
@@ -246,7 +266,8 @@ export default function Assistant({
           else settle(text, null, failure(e), extra);
         }
       };
-      if (routeQuestion && question.length <= 160) {
+      if (grade.kind === "ask") turn.ask = reply;
+      else if (routeQuestion && question.length <= 160) {
         turn.thinking = true;
         turn.status = "질문을 해석하고 있어요.";
         const { heroes } = records;
@@ -329,6 +350,14 @@ export default function Assistant({
       { id: seq, question: `${item} ${query.from}성에서 ${query.to}성`, record: { query } },
     ]);
   }
+  /** 그 답만 미라클 타임을 켜거나 끄고 다시 계산한다 */
+  function changeMiracle(turn: Turn, index: number, on: boolean) {
+    const answers = turn.answers!.map((answer, i) =>
+      i === index ? solve([{ ...answer.plan, miracle: on }])[0]! : answer,
+    );
+    setTurns((old) => old.map((x) => (x.id === turn.id ? { ...x, answers } : x)));
+    if (answers.length === 1 && id.current === turn.id) setLast(answers[0]!.plan);
+  }
   function calculate(plan: Plan) {
     const seq = ++id.current;
     setEnhance(null);
@@ -371,7 +400,7 @@ export default function Assistant({
         settings={settings}
         onChange={onChange}
         onEdit={() => setEnhance({ kind: "스타포스", query, turn: turn.id })}
-        potential={only && !more && !only.plan.cube ? only.result?.mean : undefined}
+        potential={only && !more && !only.plan.cube ? settled(only, miracle).result?.mean : undefined}
       />
     );
   }
@@ -451,7 +480,13 @@ export default function Assistant({
             </button>
             {t.record && tool(t, t.record.query, t.record.missing)}
             {t.answers?.map((answer, j) => (
-              <PotentialCard key={j} answer={answer} line={gear?.line} />
+              <PotentialCard
+                key={j}
+                answer={answer}
+                line={gear?.line}
+                miracle={miracle}
+                onMiracle={(on) => changeMiracle(t, j, on)}
+              />
             ))}
             {(t.answers?.length ?? 0) > 1 && <small>비교 전 조건을 유지해요.</small>}
             {t.ask && (

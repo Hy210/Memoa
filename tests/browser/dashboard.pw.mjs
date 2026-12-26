@@ -387,6 +387,69 @@ test("실제 캐릭터는 무기 크기와 관계없이 같은 배율로 보여 
   }
 });
 
+test("도우미는 레어, 에픽, 유니크에서 시작하는 등업 비용까지 계산한다", async ({ page }) => {
+  await page.route("**/api/person", (route) =>
+    route.fulfill({
+      json: {
+        profile: { name: "별빛산책", world: "루나", job: "팬텀", level: 280, guild: null },
+        gear: [gearRow("신발", "아케인셰이드 시프슈즈", 200, 17, { potential: { grade: "에픽", lines: ["LUK +6%"] } })],
+      },
+    }),
+  );
+  await page.goto("/#/assistant");
+  const latest = page.locator(".exchange").last();
+  const input = page.getByLabel("도우미에게 질문");
+  const send = async (q) => {
+    await input.fill(q);
+    await input.press("Enter");
+  };
+  await send("미트라 공30");
+  await expect(latest).toContainText("1,487");
+  await expect(latest).toContainText("등업 비용은 더하지 않았어요");
+  // 포함 여부를 물으면 답하고, 고른 등급에서 다시 계산한다
+  await send("등업 비용도 포함된거야?");
+  await expect(latest).toContainText("등업 비용은 들어 있지 않아요");
+  await latest.getByRole("button", { name: "유니크에서 시작" }).click();
+  await expect(latest).toContainText("유니크 → 레전드리");
+  await expect(latest).toContainText("등업까지");
+  await expect(latest).toContainText("107번 연속 실패하면 다음은 확정");
+  const total = async () => parseFloat((await latest.locator(".potential-key strong").textContent()).replace(/,/g, ""));
+  const plain = await total();
+  expect(plain).toBeGreaterThan(1487);
+  await latest.getByRole("button", { name: "미라클 타임 적용" }).click();
+  await expect(latest).toContainText("2.8%");
+  expect(await total()).toBeLessThan(plain);
+  await send("그럼 33퍼는?");
+  await expect(latest).toContainText("공격력 33%");
+  await expect(latest).toContainText("유니크 → 레전드리");
+  await send("거공 에디 레어에서 유니크까지");
+  await expect(latest.locator("h3")).toHaveText("등업");
+  await expect(latest.locator(".rank-steps li")).toHaveCount(2);
+  await expect(latest).not.toContainText("1회 성공 확률");
+  await send("미트라 레전 등업 얼마");
+  await expect(latest).toContainText("지금 등급이 무엇인가요?");
+
+  // 강화 창은 착용 장비의 지금 등급에서 시작한다
+  await page.getByRole("button", { name: "강화", exact: true }).click();
+  await page.getByRole("button", { name: /^잠재능력/ }).click();
+  const form = page.getByRole("dialog", { name: "잠재능력 계산" });
+  const back = form.getByRole("button", { name: "장비 바꾸기" });
+  if (await back.isVisible()) await back.click();
+  await form.getByRole("button", { name: "착용 중인 장비" }).click();
+  await form.getByRole("button", { name: /^신발 아케인셰이드/ }).click();
+  const grade = form.getByRole("group", { name: "지금 등급" });
+  // 직전 질문이 에디여서 에디로 열린다. 윗잠으로 바꾸면 윗잠의 등급을 따른다
+  await form.getByRole("button", { name: "윗잠", exact: true }).click();
+  await expect(grade.getByRole("button", { name: "에픽" })).toHaveAttribute("aria-pressed", "true");
+  await form.getByLabel("계산할 것").selectOption("등업");
+  await expect(form.getByRole("group", { name: "많이 찾는 목표" })).toHaveCount(0);
+  await form.getByRole("button", { name: "자세히 보기" }).click();
+  await expect(latest.locator("h3")).toHaveText("등업");
+  await expect(latest).toContainText("에픽 → 레전드리");
+  await expect(latest.locator(".rank-steps li")).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 test("도우미는 질문이나 강화 창에서 고른 큐브의 개수로 계산", async ({ page }) => {
   await page.goto("/#/assistant");
   const latest = page.locator(".exchange").last();

@@ -1,11 +1,12 @@
 import type { GearItem } from "@memoa/core";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   customItem,
   customLevels,
   estimate,
   fits,
   gradeOf,
+  grades,
   isCustom,
   items,
   level,
@@ -20,6 +21,7 @@ import {
   type CubeId,
   type Equipment,
   type Goal,
+  type Grade,
   type Plan,
 } from "@memoa/core/assistant";
 import { boxArt, itemArt, type Gear } from "../../artwork";
@@ -27,7 +29,8 @@ import { Sprite } from "../../components/marks";
 import { useModal } from "../../dialog";
 import { GearPicker } from "./GearPicker";
 import { GearTooltip } from "./GearTooltip";
-import { usePerson, type ToolSource } from "./tools";
+import { settled, solve } from "./PotentialCard";
+import { useMiracle, usePerson, type ToolSource } from "./tools";
 import { cubeName, CubePicker, type Chosen } from "./CubePicker";
 import { fmt, money } from "./format";
 
@@ -39,6 +42,10 @@ const newRow = (stat: string): Row => ({
   value: linesOnly(stat) ? "1" : stat === "쿨" ? "2" : "9",
   lines: linesOnly(stat),
 });
+
+/** 착용 장비의 지금 등급. 이미 레전드리거나 잠재능력이 없으면 없다 */
+const gradeNow = (gear: GearItem, additional: boolean): Grade | undefined =>
+  grades.find((grade) => grade !== "레전드리" && grade === (additional ? gear.additional : gear.potential)?.grade);
 
 interface Props {
   last?: Plan;
@@ -58,14 +65,19 @@ export function ManualDialog({ last, source, gear, onSubmit, onBack, onClose }: 
   const firstRows = (item: Equipment, side: boolean, by: CubeId | undefined) =>
     (presets(item, side, gear?.stat, by)[0]?.goals ?? []).map(toRow);
   const cubeFor = (side: boolean) => (side ? chosen.additional : chosen.main);
-  const start = last?.item ?? items[0]!;
+  const first = last?.item ?? items[0]!;
+  /** 지금 등급. 없으면 이미 가장 높은 등급이다 */
+  const [start, setStart] = useState<Grade | undefined>(last?.start);
+  /** 옵션 목표 없이 등업만 */
+  const [only, setOnly] = useState(!!last?.start && !last.goals.length);
+  const [miracle, setMiracle] = useState(last?.miracle);
   const [additional, setAdditional] = useState(last?.additional ?? false);
-  const [picked, setPicked] = useState(start);
-  const [custom, setCustom] = useState(isCustom(start));
-  const [part, setPart] = useState(isCustom(start) ? partOf(start) : 6);
-  const [lv, setLv] = useState(isCustom(start) ? String(level(start)) : "160");
+  const [picked, setPicked] = useState(first);
+  const [custom, setCustom] = useState(isCustom(first));
+  const [part, setPart] = useState(isCustom(first) ? partOf(first) : 6);
+  const [lv, setLv] = useState(isCustom(first) ? String(level(first)) : "160");
   const [rows, setRows] = useState<Row[]>(() =>
-    last?.goals.length === 1 ? last.goals[0]!.map(toRow) : firstRows(start, additional, cubeFor(additional)),
+    last?.goals.length === 1 ? last.goals[0]!.map(toRow) : firstRows(first, additional, cubeFor(additional)),
   );
   // 좁은 화면에서는 장비와 목표를 한 단계씩 보여 준다.
   const [shown, setShown] = useState(false);
@@ -79,9 +91,26 @@ export function ManualDialog({ last, source, gear, onSubmit, onBack, onClose }: 
   const known = item && fits(item, cube) && ratesOf(item, additional, cube) ? item : null;
   const stats = known ? statsOf(known, additional, cube) : [];
   const goals = rows.map(toGoal);
-  const plan: Plan | null = known && { item: known, additional, goals: [goals], cube };
-  const filled = goals.length > 0 && goals.every((g) => Number.isInteger(g.value) && g.value > 0);
-  const result = plan && filled ? estimate(plan) : null;
+  // 큐브마다 오를 수 있는 가장 높은 등급이 다르다
+  const top = gradeOf(cube) as Grade;
+  const lower = grades.slice(0, grades.indexOf(top)).toReversed();
+  const from = start && lower.includes(start) ? start : undefined;
+  const plan: Plan | null = known && {
+    item: known,
+    additional,
+    goals: only && from ? [] : [goals],
+    cube,
+    start: from,
+    ...(only && from && { end: top }),
+    miracle: from ? miracle : undefined,
+  };
+  const filled = (only && !!from) || (goals.length > 0 && goals.every((g) => Number.isInteger(g.value) && g.value > 0));
+  const today = useMiracle(source, !!from);
+  const key = JSON.stringify(plan);
+  // 등업은 모의 결과까지 구하므로 조건이 바뀔 때만 계산한다
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  const solved = useMemo(() => (plan && filled ? solve([plan])[0]! : null), [key, filled]);
+  const result = solved && settled(solved, today).result;
   const problem = !item
     ? `레벨은 ${customLevels.min}~${customLevels.max} 사이로 적어 주세요.`
     : !fits(item, cube)
@@ -108,6 +137,7 @@ export function ManualDialog({ last, source, gear, onSubmit, onBack, onClose }: 
       setLv(String(level(target)));
     }
     setWorn(next);
+    setStart(gradeNow(next, additional));
   }
   function choose(next: Equipment | null) {
     setWorn(null);
@@ -228,6 +258,7 @@ export function ManualDialog({ last, source, gear, onSubmit, onBack, onClose }: 
                   aria-pressed={additional === side}
                   onClick={() => {
                     setAdditional(side);
+                    if (worn) setStart(gradeNow(worn, side));
                     change(item, side, cubeFor(side));
                   }}
                 >
@@ -243,7 +274,42 @@ export function ManualDialog({ last, source, gear, onSubmit, onBack, onClose }: 
                 change(item, additional, id);
               }}
             />
-            {known && (
+            <h3>지금 등급</h3>
+            <div className="chips" role="group" aria-label="지금 등급">
+              {[undefined, ...lower].map((grade) => (
+                <button key={grade ?? top} type="button" aria-pressed={from === grade} onClick={() => setStart(grade)}>
+                  {grade ?? top}
+                </button>
+              ))}
+            </div>
+            {from && (
+              <div className="star-form">
+                <label>
+                  계산할 것
+                  <select
+                    aria-label="계산할 것"
+                    value={only ? "등업" : "옵션"}
+                    onChange={(e) => setOnly(e.target.value === "등업")}
+                  >
+                    <option value="옵션">등업하고 옵션까지</option>
+                    <option value="등업">{top}까지 등업만</option>
+                  </select>
+                </label>
+                <label>
+                  미라클 타임
+                  <select
+                    aria-label="미라클 타임"
+                    value={miracle === undefined ? "자동" : miracle ? "적용" : "안 함"}
+                    onChange={(e) => setMiracle(e.target.value === "자동" ? undefined : e.target.value === "적용")}
+                  >
+                    <option value="자동">오늘 썬데이 자동</option>
+                    <option value="적용">적용</option>
+                    <option value="안 함">안 함</option>
+                  </select>
+                </label>
+              </div>
+            )}
+            {known && !(only && from) && (
               <>
                 <h3>많이 찾는 목표</h3>
                 <div className="chips" role="group" aria-label="많이 찾는 목표">

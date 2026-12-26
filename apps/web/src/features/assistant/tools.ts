@@ -182,37 +182,54 @@ export interface AppliedEvent {
   loading: boolean;
 }
 
-/** 설정에서 고른 이벤트. 자동이면 지금 진행 중인 썬데이 공지의 혜택을 쓴다. */
-export function useStarEvent(source: ToolSource, mode: Settings["event"]): AppliedEvent {
+interface Today {
+  state: "off" | "checking" | "none" | "reading" | "unknown" | "ready";
+  benefits: readonly string[];
+}
+const waiting = (state: Today["state"]): Today => ({ state, benefits: [] });
+
+/** 지금 진행 중인 썬데이 메이플의 혜택. on이 아니면 확인하지 않는다 */
+function useToday(source: ToolSource, on: boolean): Today {
   const { events, now } = source;
   const [checked, setChecked] = useState(false);
-  const auto = mode === "자동";
   useEffect(() => {
-    if (!auto || checked) return;
+    if (!on || checked) return;
     let current = true;
     void source.freshEvents().then(() => current && setChecked(true));
     return () => {
       current = false;
     };
-  }, [auto, checked, source]);
-  const sunday = auto
-    ? events.find((notice) => isSunday(notice) && notice.start <= now && now < notice.end)
-    : undefined;
+  }, [on, checked, source]);
+  const sunday = on ? events.find((notice) => isSunday(notice) && notice.start <= now && now < notice.end) : undefined;
   const loaded = useBenefits(source, sunday);
+  if (!on) return waiting("off");
+  if (!checked) return waiting("checking");
+  if (!sunday) return waiting("none");
+  if (loaded?.state === "loading") return waiting("reading");
+  if (loaded?.state !== "done" || !loaded.value) return waiting("unknown");
+  return { state: "ready", benefits: loaded.value };
+}
+
+/** 오늘이 미라클 타임인지. 등업을 계산할 때만 확인한다 */
+export function useMiracle(source: ToolSource, on: boolean): boolean {
+  const today = useToday(source, on);
+  return today.benefits.some((line) => /미라클\s*타임/.test(line));
+}
+
+/** 설정에서 고른 이벤트. 자동이면 지금 진행 중인 썬데이 공지의 혜택을 쓴다. */
+export function useStarEvent(source: ToolSource, mode: Settings["event"]): AppliedEvent {
+  const today = useToday(source, mode === "자동");
+  const plain = (note: string, loading = false): AppliedEvent => ({ event: noEvent, note, loading });
   if (mode === "샤타") return { event: shining, note: "샤이닝 스타포스 기준", loading: false };
   if (mode === "비용") return { event: { ...noEvent, cost: true }, note: "강화 비용 30% 할인 기준", loading: false };
   if (mode === "파괴") return { event: { ...noEvent, destroy: true }, note: "파괴 확률 30% 감소 기준", loading: false };
-  if (mode === "없음") return { event: noEvent, note: "이벤트 없이 계산", loading: false };
-  if (!checked) return { event: noEvent, note: "오늘 이벤트를 확인하고 있어요.", loading: true };
-  if (!sunday) return { event: noEvent, note: "오늘은 썬데이 메이플이 없어요.", loading: false };
-  if (loaded?.state === "loading") return { event: noEvent, note: "오늘 썬데이 혜택을 읽고 있어요.", loading: true };
-  if (loaded?.state !== "done" || !loaded.value)
-    return {
-      event: noEvent,
-      note: "오늘 썬데이 혜택을 읽지 못해 이벤트 없이 계산했어요. 혜택을 직접 골라 주세요.",
-      loading: false,
-    };
-  const event = starEventOf(loaded.value);
+  if (today.state === "off") return plain("이벤트 없이 계산");
+  if (today.state === "checking") return plain("오늘 이벤트를 확인하고 있어요.", true);
+  if (today.state === "none") return plain("오늘은 썬데이 메이플이 없어요.");
+  if (today.state === "reading") return plain("오늘 썬데이 혜택을 읽고 있어요.", true);
+  if (today.state === "unknown")
+    return plain("오늘 썬데이 혜택을 읽지 못해 이벤트 없이 계산했어요. 혜택을 직접 골라 주세요.");
+  const event = starEventOf(today.benefits);
   const names = [
     event.cost && "비용 30% 할인",
     event.destroy && "21성 이하 파괴 30% 감소",

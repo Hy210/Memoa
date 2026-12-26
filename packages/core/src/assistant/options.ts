@@ -84,7 +84,7 @@ export function presets(item: Equipment, additional: boolean, stat?: string, cub
 }
 
 /** 직접 고른 조건을 다시 고쳐 물을 수 있는 짧은 질문으로 적는다. */
-export function phrase({ item, additional, goals, cube }: Plan): string {
+export function phrase({ item, additional, goals, cube, start, end }: Plan): string {
   const word = ({ stat, value, lines, exact }: Goal) =>
     stat === "공보" || stat === "마보"
       ? stat[0] + " 방무 빼고 " + value + "줄"
@@ -92,8 +92,11 @@ export function phrase({ item, additional, goals, cube }: Plan): string {
   const by = cubeOf(cube);
   return [
     ...(by ? [by.name + "로"] : []),
+    ...(start ? [start + "에서", ...(goals.length ? [] : [(end ?? "레전드리") + "까지"])] : []),
     item.name,
     additional ? "에디" : "윗잠",
     goals.map((g) => g.map(word).join(" ")).join(" 또는 "),
-  ].join(" ");
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
