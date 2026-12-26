@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from "react";
 
 export const ROUTES = [
-  { path: "home", label: "캐릭터 현황", icon: "Events/character" },
-  { path: "board", label: "보스 통합", icon: "Events/arena" },
-  { path: "guild", label: "길드", icon: "Events/guild" },
-  { path: "income", label: "결정 수익", icon: "meso" },
-  { path: "assistant", label: "도우미", icon: "Events/item" },
+  { path: "home", label: "캐릭터 현황", icon: "Events/character", beta: false },
+  { path: "board", label: "보스 통합", icon: "Events/arena", beta: false },
+  { path: "guild", label: "길드", icon: "Events/guild", beta: false },
+  { path: "income", label: "결정 수익", icon: "meso", beta: false },
+  { path: "assistant", label: "도우미", icon: "Events/item", beta: true },
 ] as const;
 export type Route = (typeof ROUTES)[number]["path"];
 

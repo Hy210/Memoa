@@ -5,6 +5,7 @@
 .topbar small { color: var(--warm); font-weight: 600; margin-left: 4px; }
 .pages { display: flex; gap: 4px; margin: -12px auto -12px 24px; }
 .pages a { display: flex; align-items: center; gap: 8px; min-height: 58px; padding: 0 14px; border-bottom: 3px solid transparent; color: var(--sub); font-weight: 600; text-decoration: none; }
+.pages .beta { padding: 2px 6px; border: 1px solid; border-radius: 99px; color: var(--warm); font-size: .6875rem; line-height: 1; }
 .pages a:hover { color: var(--text); }
 .pages a[aria-current] { border-color: var(--warm); color: var(--warm); }
 .controls { display: flex; align-items: center; gap: 10px; font-size: .8125rem; color: var(--sub); }

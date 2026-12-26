@@ -8,9 +8,9 @@ export const TopBar = ({ route, children }: { route: string; children: ReactNode
   <header className="topbar">
     <h1><img src={art("leaf")} alt="" />memoa <small>메모아</small></h1>
     <nav className="pages" aria-label="화면">
-      {ROUTES.map(({ path, label, icon }) => (
+      {ROUTES.map(({ path, label, icon, beta }) => (
         <a key={path} href={`#/${path}`} aria-current={route === path ? "page" : undefined}>
-          <Sprite src={art(icon)} />{label}
+          <Sprite src={art(icon)} />{label}{beta && <span className="beta">beta</span>}
         </a>
       ))}
     </nav>

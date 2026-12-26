@@ -14,7 +14,9 @@
 }
 @media (max-width: 959px) {
   .pages { margin-left: 8px; }
-  .pages a { flex-direction: column; justify-content: center; gap: 0; padding: 4px 8px; font-size: .8125rem; }
+  .pages a { position: relative; flex-direction: column; justify-content: center; gap: 0; padding: 4px 8px; font-size: .8125rem; }
+  .pages a:has(.beta) { min-width: 76px; }
+  .pages .beta { position: absolute; top: 4px; left: calc(50% + 8px); padding: 1px 3px; background: var(--panel); font-size: .625rem; }
   p.controls { flex-direction: column; align-items: flex-end; gap: 2px; }
   .guild-cards li { gap: 8px; padding: 10px; }
   .guild-cards .picture { width: 104px; }
