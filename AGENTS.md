@@ -8,3 +8,4 @@
 - 계산 규칙은 `packages/core`에 두고 화면에서 다시 계산하지 않는다.
 - 변경 후 `npm run typecheck`, `npm test`, `npm run build`를 통과시키고 화면은 390px, 768px, 1280px 이상에서 확인한다.
 - 검사를 통과한 작업은 브랜치 없이 `main`에 바로 커밋하고 푸시한다.
+- “테스트 페이지 띄워”라고 하면 `npm run dev:ai`(실제 넥슨 키와 Workers AI 사용)를 백그라운드로 켜고 `http://localhost:8787`을 크롬으로 연다. 앱 안 브라우저, 예시 모드, AI 없는 `dev:server`는 따로 요청할 때만 쓴다. 키는 사용자가 화면에 직접 넣는다.
