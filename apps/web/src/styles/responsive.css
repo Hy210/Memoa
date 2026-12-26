@@ -24,6 +24,7 @@
   .guild-cards b { font-size: 1.125rem; }
   .scene::after { background: linear-gradient(90deg, #171a2b 20%, #171a2bc0 60%, #171a2b40); }
   .scene .portrait { right: -10px; }
+  .scene .look { right: 12px; }
   [role="tab"] { grid-template-columns: minmax(0, 1fr); padding: 7px 4px 10px; text-align: center; }
   [role="tab"] img { display: none; }
 }

@@ -347,6 +347,36 @@ test("도우미는 대표 캐릭터에 맞는 장비를 보여 주고 목록에 
   await expect(card).not.toContainText("재추첨");
 });
 
+test("현황 배너와 도우미는 실제 캐릭터를 정수배로 보여 주고 없으면 일러스트를 쓴다", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".scene .portrait")).toBeVisible();
+  await expect(page.locator(".look")).toHaveCount(0);
+
+  // 96×96 안에 40×60만 칠한 합성 그림
+  const base64 = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 96, height: 96 });
+    canvas.getContext("2d").fillRect(30, 20, 40, 60);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  let calls = 0;
+  await page.route("**/api/heroes/h/look", (route) => {
+    calls++;
+    return route.fulfill({ contentType: "image/png", body: Buffer.from(base64, "base64") });
+  });
+  await page.reload();
+  const banner = page.locator(".scene .look");
+  await expect(banner).toBeVisible();
+  expect(await banner.evaluate((img) => [img.width, img.height])).toEqual([80, 120]);
+  await expect(page.locator(".scene .portrait")).toHaveCount(0);
+  await page.getByRole("link", { name: "도우미" }).click();
+  const greeting = page.locator(".assist-welcome .look");
+  await expect(greeting).toBeVisible();
+  const phone = page.viewportSize().width < 720;
+  expect(await greeting.evaluate((img) => [img.width, img.height])).toEqual(phone ? [40, 60] : [80, 120]);
+  expect(calls).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 test("도우미는 윗잠과 에디의 큐브를 따로 고르고 개수로 계산", async ({ page }) => {
   await page.goto("/#/assistant");
   const main = page.getByRole("button", { name: /^윗잠 재설정 방법/ });

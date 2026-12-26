@@ -7,6 +7,7 @@ import { deviceCode, listDevices, removeDevice } from "../devices";
 import type { Runtime } from "../env";
 import { body, fail, type App, type Env } from "../http";
 import { guildRoutes } from "./guild";
+import { heroLook } from "../look";
 import { sundayImage } from "../notice";
 import { assistantRoutes } from "../assistant";
 import { planAll, refresh } from "../refresh";
@@ -107,6 +108,13 @@ export function recordRoutes(app: App, runtime: Runtime) {
     if (!Number.isInteger(id)) return fail(c, "bad_request");
     const found = await sundayImage(c.env, runtime, c.var.connection, id as number);
     return found ? c.json<NoticeImage>(found) : fail(c, "unavailable");
+  });
+
+  /** 캐릭터의 실제 모습. 보여 줄 그림이 없으면 204 */
+  app.get("/heroes/:id/look", async (c) => {
+    const image = await heroLook(c.env, runtime, c.var.connection, c.req.param("id"));
+    if (!image) return c.body(null, 204);
+    return c.body(Uint8Array.from(atob(image), (char) => char.charCodeAt(0)), 200, { "Content-Type": "image/png", "X-Content-Type-Options": "nosniff" });
   });
 
   app.post("/refresh/plan", async (c) => c.json(await planAll(c.env.DB, c.var.connection, runtime.now())));

@@ -1,3 +1,4 @@
+import { kstDayStart } from "@memoa/core";
 import { guildService } from "./guild";
 import type { ConnectResult, NoticeImage, RefreshPlan, RefreshResult } from "@memoa/contracts";
 import type { Patch, Provider, Snapshot } from "../provider";
@@ -10,8 +11,12 @@ export function serverProvider(): Provider {
     offset = answer.now - Date.now();
     return answer;
   };
+  // 화면을 옮길 때마다 같은 그림을 다시 받지 않는다. 브라우저 저장소에는 남기지 않는다
+  const looks = new Map<string, Blob>();
+  let day = 0;
+  const now = () => Date.now() + offset;
   return {
-    now: () => Date.now() + offset,
+    now,
     load: async () => sync(await read<Snapshot>("GET", "/dashboard")),
     saveTracked: async (ids) => sync(await read<Patch>("PUT", "/tracked", { ids })),
     saveParty: async (week, heroId, name, size) => sync(await read<Patch>("PATCH", "/revenue/party", { week, heroId, name, size })),
@@ -22,6 +27,18 @@ export function serverProvider(): Provider {
       aiUsage: () => read<import("@memoa/contracts").AiUsage>("GET", "/assistant/usage"),
       readQuestion: (question, last) => read<import("@memoa/contracts").ReadingAnswer>("POST", "/assistant/read", { question, last }),
       sundayImage: async (id) => (await read<NoticeImage>("POST", "/sunday", { id })).image,
+      look: async (id) => {
+        const today = kstDayStart(now());
+        if (day !== today) looks.clear();
+        day = today;
+        const kept = looks.get(id);
+        if (kept) return kept;
+        const response = await request("GET", `/heroes/${encodeURIComponent(id)}/look`);
+        if (response.status === 204) return null;
+        const blob = await response.blob();
+        looks.set(id, blob);
+        return blob;
+      },
       loadWeek: async week => sync(await read<Patch>("GET", "/revenue/" + encodeURIComponent(week))),
       plan: () => read<RefreshPlan>("POST", "/refresh/plan"),
       refresh: async (target) => {
@@ -39,7 +56,10 @@ export function serverProvider(): Provider {
         await (await import("./auth")).registerDevice();
         return sync(await read<Snapshot>("GET", "/dashboard"));
       },
-      signOut: async () => void (await request("DELETE", "/session")),
+      signOut: async () => {
+        await request("DELETE", "/session");
+        looks.clear();
+      },
     },
   };
 }

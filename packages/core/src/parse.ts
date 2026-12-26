@@ -166,6 +166,14 @@ export function parseEvents(node: unknown): Notice[] {
     .sort((a, b) => a.end - b.end);
 }
 
+/** 캐릭터 기본 정보에서 코디를 반영한 모습의 주소. 넥슨 그림 주소가 아니면 쓰지 않는다. */
+export function lookImage(node: unknown): string {
+  const url = isRow(node) ? node["character_image"] : undefined;
+  if (typeof url !== "string" || !url.startsWith("https://open.api.nexon.com/static/maplestory/"))
+    throw new InvalidResponseError("캐릭터 그림 주소가 없습니다");
+  return url;
+}
+
 /** 공지 본문에서 첫 그림의 주소. 넥슨이 아닌 곳의 그림은 쓰지 않는다. 그림이 없으면 null */
 export function noticeImage(node: unknown): string | null {
   const contents = isRow(node) ? node["contents"] : undefined;

@@ -39,6 +39,8 @@ export interface Provider {
     readQuestion?(question: string, last: string | null): Promise<import("@memoa/contracts").ReadingAnswer>;
     /** 썬데이 메이플 공지의 그림 주소. 공지에 그림이 없으면 null */
     sundayImage(id: number): Promise<string | null>;
+    /** 캐릭터의 실제 모습(PNG). 서버가 하루에 한 번만 새로 받는다. 없으면 null */
+    look?(id: string): Promise<Blob | null>;
     loadWeek(week: string): Promise<Patch>;
     plan(): Promise<RefreshPlan>;
     refresh(target: RefreshTarget): Promise<RefreshResult>;

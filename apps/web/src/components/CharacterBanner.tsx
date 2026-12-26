@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import { art, jobArt } from "../artwork";
 import { meso, revenueNotes } from "../money";
 import { awayNote } from "../past";
+import { HeroLook, type LoadLook } from "./HeroLook";
 import { Sprite } from "./marks";
 
 function Gauge({ progress }: { progress: Progress }) {
@@ -41,9 +42,12 @@ interface Props {
   weekly: Weekly | undefined;
   state: WeekState;
   revenue: Revenue | null;
+  look: LoadLook | undefined;
 }
 
-export function CharacterBanner({ hero, weekly, state, revenue }: Props) {
+const ROOM = { width: 200, height: 164 };
+
+export function CharacterBanner({ hero, weekly, state, revenue, look }: Props) {
   const progress = weekly && progressOf(weekly.bosses);
   const { role, portrait } = jobArt(hero.job);
   return (
@@ -53,7 +57,9 @@ export function CharacterBanner({ hero, weekly, state, revenue }: Props) {
         <img className="cloud" src={art("cloud")} alt="" />
         <img className="moon" src={art("moon")} alt="" />
         <img className="town" src={art("town")} alt="" />
-        {portrait && <img className="portrait" key={portrait} src={portrait} alt="" />}
+        <HeroLook id={hero.id} load={look} room={ROOM}>
+          {portrait && <img className="portrait" key={portrait} src={portrait} alt="" />}
+        </HeroLook>
       </div>
       <p className="meta">{hero.world} · Lv.{hero.level} {hero.job}</p>
       <h2>{hero.name}</h2>

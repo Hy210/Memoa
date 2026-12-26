@@ -10,7 +10,7 @@ import {
 } from "@memoa/core";
 import { credentialOf, done, fetchNexon, refusal, reserve, type Call } from "./calls";
 import type { Bindings, Connection, Runtime } from "./env";
-import { NexonError } from "./nexon";
+import { NexonError, PATHS } from "./nexon";
 
 async function guildSource(env: Bindings, runtime: Runtime, connection: Connection, id: string) {
   const { DB: db } = env;
@@ -65,19 +65,15 @@ export async function guildRanking(
   flagOnly = false,
 ): Promise<GuildRanking | null> {
   const { world, date, load } = await guildSource(env, runtime, connection, id);
-  const name = await load(
-    "membership:" + id,
-    (ocid) => "character/basic?ocid=" + encodeURIComponent(ocid),
-    (data) => {
-      const basic = data as { character_guild_name?: string | null; world_name?: string };
-      if (
-        basic.world_name !== world ||
-        (basic.character_guild_name !== null && typeof basic.character_guild_name !== "string")
-      )
-        throw new InvalidResponseError("membership");
-      return basic.character_guild_name || null;
-    },
-  );
+  const name = await load("membership:" + id, PATHS.basic, (data) => {
+    const basic = data as { character_guild_name?: string | null; world_name?: string };
+    if (
+      basic.world_name !== world ||
+      (basic.character_guild_name !== null && typeof basic.character_guild_name !== "string")
+    )
+      throw new InvalidResponseError("membership");
+    return basic.character_guild_name || null;
+  });
   if (!name) return null;
   const score = (type: number) => {
     const params = new URLSearchParams({ date, world_name: world, guild_name: name, ranking_type: String(type) });

@@ -21,6 +21,7 @@ import type { AiUsage } from "@memoa/contracts";
 import type { Hero } from "@memoa/core";
 import type { Provider } from "../../provider";
 import { isSignedOut } from "../../server/errors";
+import { HeroLook, type LoadLook } from "../../components/HeroLook";
 import { Face, Sprite } from "../../components/marks";
 import { art, gearOf, itemArt } from "../../artwork";
 import { fmt, money } from "./format";
@@ -32,6 +33,7 @@ import "./assistant.css";
 type Props = {
   /** 대표 캐릭터 */
   hero?: Hero;
+  look?: LoadLook;
   feedback?: NonNullable<Provider["live"]>["feedback"];
   suggest?: NonNullable<Provider["live"]>["suggest"];
   aiUsage?: NonNullable<Provider["live"]>["aiUsage"];
@@ -53,6 +55,8 @@ type Turn = {
   thinking?: boolean;
   before?: Plan;
 };
+// 휴대폰에서는 예시 질문까지 한 화면에 들어오게 작게 보여 준다. 높이는 assistant.css의 .assist-hero와 같다
+const ROOM = { width: 280, height: matchMedia("(max-width: 719px)").matches ? 90 : 170 };
 const examples = ["미트라 윗잠 공30% 메소로 하면 얼마야?", "거공 쌍드 아니면 드메", "에테뚝 쿨4초", "아케인 장갑 쌍크"];
 const percent = (n: number) => Number((100 * n).toPrecision(5)) + "%";
 const labels = { 비교: "각각 비교", 대안: "하나라도", 동시: "모두 충족", 변경: "뒤 조건으로 변경" };
@@ -185,7 +189,7 @@ function Feedback({ feedback, onExpired }: Pick<Props, "feedback" | "onExpired">
     </details>
   );
 }
-export default function Assistant({ hero, suggest, aiUsage, readQuestion, feedback, onExpired }: Props) {
+export default function Assistant({ hero, look, suggest, aiUsage, readQuestion, feedback, onExpired }: Props) {
   const gear = hero ? gearOf(hero.job) : null;
   const [turns, setTurns] = useState<Turn[]>([]);
   const [chosen, setChosen] = useState<Chosen>({});
@@ -355,7 +359,15 @@ export default function Assistant({ hero, suggest, aiUsage, readQuestion, feedba
       <div ref={list} className="dialogue" role="log" aria-label="계산 대화">
         {!turns.length && (
           <div className="assist-welcome">
-            {hero ? <Face job={hero.job} /> : <Sprite src={art("Events/quest")} />}
+            {hero ? (
+              <span className="assist-hero" aria-hidden="true">
+                <HeroLook id={hero.id} load={look} room={ROOM}>
+                  <Face job={hero.job} />
+                </HeroLook>
+              </span>
+            ) : (
+              <Sprite src={art("Events/quest")} />
+            )}
             <h2>{hero && `${hero.name}님, `}무엇을 도와드릴까요?</h2>
             <p>
               장비와 목표를 적으면 레전드리 3줄 기준으로

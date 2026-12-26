@@ -97,6 +97,21 @@
   margin: clamp(20px, 10vh, 130px) auto 12px;
   text-align: center;
 }
+.assist-hero {
+  display: grid;
+  place-items: end center;
+}
+/* 실제 캐릭터를 받는 동안 글이 밀리지 않게 한다 */
+.assist-hero:empty,
+.assist-hero:has(.look) {
+  min-height: 170px;
+}
+@media (max-width: 719px) {
+  .assist-hero:empty,
+  .assist-hero:has(.look) {
+    min-height: 90px;
+  }
+}
 .assist-welcome .avatar {
   position: relative;
   inset: auto;
