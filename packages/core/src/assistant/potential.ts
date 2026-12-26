@@ -22,6 +22,8 @@ export interface Plan {
   end?: Grade;
   /** 미라클 타임. 등급 상승 확률만 2배가 된다 */
   miracle?: boolean;
+  /** 지금 등급에서 연달아 실패한 횟수. 등급과 재설정 방법마다 따로 쌓인다 */
+  stack?: number;
 }
 const index: Record<string, number | undefined> = rates.index;
 const tables = rates.tables as unknown as Record<string, number>[][];
@@ -131,7 +133,7 @@ function spread(steps: RankStep[], p: number, cost: number): number[] {
   const tries = (chance: number) => (chance >= 1 ? 1 : Math.ceil(Math.log1p(-roll()) / Math.log1p(-chance)) || 1);
   return Array.from({ length: RUNS }, () => {
     let total = 0;
-    for (const step of steps) total += Math.min(tries(step.p), (step.limit ?? Infinity) + 1) * step.cost;
+    for (const step of steps) total += Math.min(tries(step.p), step.most ?? Infinity) * step.cost;
     return total + (tries(p) - 1) * cost;
   }).sort((a, b) => a - b);
 }
@@ -168,7 +170,7 @@ export function estimate(plan: Plan): Estimate | null {
   const p = goals.length ? chance(plan) : 1;
   if (!p) return null;
   if (start) {
-    const steps = rankSteps(item, additional, start, goals.length ? top : (plan.end ?? top), cube, plan.miracle);
+    const steps = rankSteps(item, additional, start, goals.length ? top : (plan.end ?? top), cube, plan.miracle, plan.stack);
     if (!steps) return null;
     const mean = steps.reduce((sum, step) => sum + step.tries * step.cost, 0);
     // 마지막 등업에서 나온 옵션이 목표에 맞을 수도 있어 한 번을 뺀다.

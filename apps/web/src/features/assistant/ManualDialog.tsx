@@ -7,6 +7,7 @@ import {
   fits,
   gradeOf,
   grades,
+  guarantee,
   isCustom,
   items,
   level,
@@ -71,6 +72,12 @@ export function ManualDialog({ last, source, gear, onSubmit, onBack, onClose }: 
   /** 옵션 목표 없이 등업만 */
   const [only, setOnly] = useState(!!last?.start && !last.goals.length);
   const [miracle, setMiracle] = useState(last?.miracle);
+  /** 쌓인 천장. 등급이나 재설정 방법을 바꾸면 비운다 */
+  const [stack, setStack] = useState(last?.stack ? String(last.stack) : "");
+  function begin(grade: Grade | undefined) {
+    setStart(grade);
+    setStack("");
+  }
   const [additional, setAdditional] = useState(last?.additional ?? false);
   const [picked, setPicked] = useState(first);
   const [custom, setCustom] = useState(isCustom(first));
@@ -95,6 +102,7 @@ export function ManualDialog({ last, source, gear, onSubmit, onBack, onClose }: 
   const top = gradeOf(cube) as Grade;
   const lower = grades.slice(0, grades.indexOf(top)).toReversed();
   const from = start && lower.includes(start) ? start : undefined;
+  const limit = from && guarantee(additional, from, cube);
   const plan: Plan | null = known && {
     item: known,
     additional,
@@ -103,6 +111,7 @@ export function ManualDialog({ last, source, gear, onSubmit, onBack, onClose }: 
     start: from,
     ...(only && from && { end: top }),
     miracle: from ? miracle : undefined,
+    stack: from && limit ? Math.min(Math.max(0, Math.floor(Number(stack) || 0)), limit) || undefined : undefined,
   };
   const filled = (only && !!from) || (goals.length > 0 && goals.every((g) => Number.isInteger(g.value) && g.value > 0));
   const today = useMiracle(source, !!from);
@@ -137,7 +146,7 @@ export function ManualDialog({ last, source, gear, onSubmit, onBack, onClose }: 
       setLv(String(level(target)));
     }
     setWorn(next);
-    setStart(gradeNow(next, additional));
+    begin(gradeNow(next, additional));
   }
   function choose(next: Equipment | null) {
     setWorn(null);
@@ -258,7 +267,8 @@ export function ManualDialog({ last, source, gear, onSubmit, onBack, onClose }: 
                   aria-pressed={additional === side}
                   onClick={() => {
                     setAdditional(side);
-                    if (worn) setStart(gradeNow(worn, side));
+                    if (worn) begin(gradeNow(worn, side));
+                    else setStack("");
                     change(item, side, cubeFor(side));
                   }}
                 >
@@ -271,13 +281,14 @@ export function ManualDialog({ last, source, gear, onSubmit, onBack, onClose }: 
               value={cube}
               onChange={(id) => {
                 setChosen({ ...chosen, [additional ? "additional" : "main"]: id });
+                setStack("");
                 change(item, additional, id);
               }}
             />
             <h3>지금 등급</h3>
             <div className="chips" role="group" aria-label="지금 등급">
               {[undefined, ...lower].map((grade) => (
-                <button key={grade ?? top} type="button" aria-pressed={from === grade} onClick={() => setStart(grade)}>
+                <button key={grade ?? top} type="button" aria-pressed={from === grade} onClick={() => begin(grade)}>
                   {grade ?? top}
                 </button>
               ))}
@@ -295,6 +306,21 @@ export function ManualDialog({ last, source, gear, onSubmit, onBack, onClose }: 
                     <option value="등업">{top}까지 등업만</option>
                   </select>
                 </label>
+                {limit !== undefined && (
+                  <label>
+                    쌓인 천장 (최대 {limit})
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      aria-label="쌓인 천장"
+                      min={0}
+                      max={limit}
+                      placeholder="0"
+                      value={stack}
+                      onChange={(e) => setStack(e.target.value)}
+                    />
+                  </label>
+                )}
                 <label>
                   미라클 타임
                   <select

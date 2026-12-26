@@ -422,6 +422,16 @@ test("도우미는 레어, 에픽, 유니크에서 시작하는 등업 비용까
   await send("그럼 33퍼는?");
   await expect(latest).toContainText("공격력 33%");
   await expect(latest).toContainText("유니크 → 레전드리");
+  // 쌓인 천장은 등급과 재설정 방법이 같을 때만 이어진다
+  const before = await total();
+  await send("천장 50 쌓였어");
+  await expect(latest).toContainText("지금 50번 쌓임");
+  expect(await total()).toBeLessThan(before);
+  await send("그럼 30퍼는?");
+  await expect(latest).toContainText("지금 50번 쌓임");
+  await send("에픽에서는?");
+  await expect(latest).toContainText("에픽 → 레전드리");
+  await expect(latest).not.toContainText("쌓임");
   await send("거공 에디 레어에서 유니크까지");
   await expect(latest.locator("h3")).toHaveText("등업");
   await expect(latest.locator(".rank-steps li")).toHaveCount(2);
@@ -442,11 +452,26 @@ test("도우미는 레어, 에픽, 유니크에서 시작하는 등업 비용까
   await form.getByRole("button", { name: "윗잠", exact: true }).click();
   await expect(grade.getByRole("button", { name: "에픽" })).toHaveAttribute("aria-pressed", "true");
   await form.getByLabel("계산할 것").selectOption("등업");
+  const shown = async () => parseFloat((await form.locator("output strong").textContent()).replace(/,/g, ""));
+  const empty = await shown();
+  await form.getByLabel("쌓인 천장").fill("42");
+  await expect.poll(shown).toBeLessThan(empty);
+  // 등급을 바꾸면 비우고, 보장이 없는 큐브에는 칸이 없다
+  await grade.getByRole("button", { name: "유니크" }).click();
+  await expect(form.getByLabel("쌓인 천장")).toHaveValue("");
+  await grade.getByRole("button", { name: "에픽" }).click();
+  await form.getByRole("button", { name: /^윗잠 재설정 방법/ }).click();
+  await form.getByRole("button", { name: /^골드/ }).click();
+  await expect(form.getByLabel("쌓인 천장")).toHaveCount(0);
+  await form.getByRole("button", { name: /^윗잠 재설정 방법/ }).click();
+  await form.getByRole("button", { name: /^메소/ }).click();
+  await form.getByLabel("쌓인 천장").fill("42");
   await expect(form.getByRole("group", { name: "많이 찾는 목표" })).toHaveCount(0);
   await form.getByRole("button", { name: "자세히 보기" }).click();
   await expect(latest.locator("h3")).toHaveText("등업");
   await expect(latest).toContainText("에픽 → 레전드리");
   await expect(latest.locator(".rank-steps li")).toHaveCount(2);
+  await expect(latest).toContainText("지금 42번 쌓임");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 

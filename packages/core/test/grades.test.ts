@@ -63,6 +63,44 @@ test("등업 비용을 더하고 마지막 등업에서 바로 뜬 경우를 센
   expect(estimate(plan({ start: "유니크", cube: "silver" }))).toBeNull();
 });
 
+test("쌓인 천장은 시작 등급에만 반영한다", () => {
+  const steps = (stack: number, cube?: "gold") => rankSteps(mitra, false, "에픽", "레전드리", cube, false, stack)!;
+  expect(steps(40).map(({ stack, most }) => [stack, most])).toEqual([[40, 3], [undefined, 108]]);
+  // 다 쌓았으면 다음은 확정이고, 더 크게 적어도 넘지 않는다
+  for (const stack of [42, 999]) expect(steps(stack)[0]).toMatchObject({ stack: 42, most: 1, tries: expect.closeTo(1, 9) });
+  expect(steps(40)[0]!.tries).toBeCloseTo(1 + 0.965 + 0.965 ** 2, 9);
+  expect(steps(20, "gold")[0]).toMatchObject({ stack: undefined, most: undefined });
+  const only = (stack?: number) => estimate(plan({ goals: [], start: "유니크", stack }))!;
+  expect(only(50).mean).toBeLessThan(only().mean);
+  expect(only(107)).toMatchObject({ mean: expect.closeTo(38_250_000, 0), p90: 38_250_000 });
+});
+
+test("쌓인 천장을 질문에서 읽는다", () => {
+  const last = plan({ start: "유니크" });
+  const stackOf = (question: string, before?: Plan, cube?: "white") => {
+    const reading = takeGrade(question, before, cube);
+    return reading.kind === "plans" || reading.kind === "rest" ? reading.stack : reading.kind;
+  };
+  for (const question of ["천장 50 쌓였어", "천장 50번 쌓였는데?", "50번 쌓였어", "천장이 50이면", "지금 50스택", "보장 횟수 50회 쌓임", "천장 57 남았어", "천장까지 57번 남았는데"])
+    expect(stackOf(question, last), question).toBe(50);
+  expect(takeGrade("천장 50 쌓였어", last)).toMatchObject({ kind: "plans", plans: [{ start: "유니크", goals: attack }] });
+  expect(takeGrade("미트라 유니크에서 천장 50 쌓였는데 공30 얼마")).toMatchObject({ kind: "rest", start: "유니크", stack: 50, text: "미트라 공30 얼마" });
+  expect(takeGrade("거공 유니크에서 레전 천장 80")).toMatchObject({ kind: "plans", stack: 80, plans: [{ start: "유니크", end: "레전드리", goals: [] }] });
+  // 남은 횟수는 윗잠과 에디, 큐브마다 다른 보장 횟수로 바꾼다
+  expect(stackOf("거공 에디 에픽에서 레전까지 천장 10 남았어")).toBe(142);
+  expect(stackOf("거공 에디 에픽에서 레전까지 천장 10 남았어", undefined, "white")).toBe(66);
+  // 등급을 모르면 묻고, 고른 답을 다시 읽을 수 있다
+  const asked = takeGrade("천장 50 쌓였어", plan());
+  expect(asked).toMatchObject({ kind: "ask", message: expect.stringContaining("등급마다 따로"), choices: ["유니크에서 시작, 천장 50", "에픽에서 시작, 천장 50", "레어에서 시작, 천장 50"] });
+  expect(takeGrade("유니크에서 시작, 천장 50", plan())).toMatchObject({ kind: "plans", stack: 50, plans: [{ start: "유니크" }] });
+  expect(takeGrade("유니크에서 시작, 천장 50 남음", plan())).toMatchObject({ stack: 57 });
+  // 캐릭터 이름에 든 말은 천장이 아니다
+  for (const question of ["미트라 공30 얼마", "힙스택 22성 얼마", "힙스택 신발 17에서 22성"]) expect(takeGrade(question), question).toEqual({ kind: "none" });
+  expect(takeGrade("유니크에서 레전 천장 50 쌓였어")).toMatchObject({ kind: "ask", choices: expect.arrayContaining(["유니크에서 레전드리까지 200제 모자, 천장 50"]) });
+  expect(takeGrade("유니크에서 레전드리까지 200제 모자, 천장 50")).toMatchObject({ kind: "plans", stack: 50 });
+  expect(takeGrade(phrase(plan({ start: "유니크", stack: 50 })))).toMatchObject({ kind: "rest", start: "유니크", stack: 50 });
+});
+
 test("등급을 말한 질문을 읽고 나머지는 기존 규칙에 맡긴다", () => {
   const read = (question: string, last?: Plan) => takeGrade(question, last);
   const only = (question: string, last?: Plan) => {

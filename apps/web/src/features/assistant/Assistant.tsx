@@ -180,7 +180,7 @@ export default function Assistant({
     setEnhance(null);
     const taken = takeCube(question);
     // 등급 말은 코드가 먼저 떼어 내고 나머지만 규칙과 AI가 읽는다.
-    const grade = takeGrade(taken.text, before ?? undefined);
+    const grade = takeGrade(taken.text, before ?? undefined, taken.cube?.id);
     if (grade.kind === "rest") taken.text = grade.text;
     /** 질문에 적은 큐브를 쓴다. 적지 않았으면 같은 장비를 이어 물을 때만 직전 큐브를 잇고, 아니면 메소로 계산한다. */
     const apply = (plans: Plan[]) =>
@@ -189,12 +189,16 @@ export default function Assistant({
           const additional = taken.cube?.additional ?? plan.additional;
           const same = before?.item.name === plan.item.name && before.additional === additional;
           const next = { ...plan, additional, cube: taken.cube?.id ?? (same ? before.cube : undefined) };
-          if (grade.kind === "plans") return next;
-          const kept = same && !(grade.kind === "rest" && grade.reset);
+          const read = grade.kind === "rest" ? grade : undefined;
+          const kept = same && !read?.reset ? before : undefined;
+          const start = grade.kind === "plans" ? plan.start : (read?.start ?? kept?.start);
+          // 천장은 등급과 재설정 방법마다 따로 쌓이므로 둘 다 같을 때만 잇는다
+          const piled = kept?.start === start && kept?.cube === next.cube ? kept?.stack : undefined;
           return {
             ...next,
-            start: (grade.kind === "rest" ? grade.start : undefined) ?? (kept ? before.start : undefined),
-            miracle: (grade.kind === "rest" ? grade.miracle : undefined) ?? (kept ? before.miracle : undefined),
+            start,
+            miracle: grade.kind === "plans" ? plan.miracle : (read?.miracle ?? kept?.miracle),
+            stack: start && ((grade.kind === "plans" || grade.kind === "rest" ? grade.stack : undefined) ?? piled),
           };
         }),
       );

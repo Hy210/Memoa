@@ -100,7 +100,7 @@
 
 뒤의 수는 등급 상승 보장 횟수다. 공식 안내의 ‘일정 횟수 이상 연속 실패 시 확정’에 따라 그만큼 실패한 다음 번을 확정으로 본다. 골드, 실버, 브론즈는 보장이 없다. 대적자 큐브는 블랙과 화이트를 따른다. 확률과 횟수는 [윗잠](https://maplestory.nexon.com/Guide/OtherProbability/cube/black), [에디](https://maplestory.nexon.com/Guide/OtherProbability/cube/addi), [골드](https://maplestory.nexon.com/Guide/OtherProbability/cube/artisan), [실버](https://maplestory.nexon.com/Guide/OtherProbability/cube/master), [브론즈](https://maplestory.nexon.com/Guide/OtherProbability/cube/strangeAddi) 안내, 등급별 메소는 아래의 두 비용 공지에서 확인했다(2026-12-27).
 
-등업한 재설정에서도 옵션이 새로 나오므로 마지막 등업에서 목표가 바로 뜬 경우를 뺀다. 이미 쌓인 보장 횟수는 반영하지 않는다. 미라클 타임은 확률만 2배로 하며, 따로 고르지 않으면 오늘 썬데이 혜택을 따른다. 옵션 목표는 큐브의 최고 등급에서만 계산한다. 분포와 예산 내 확률은 난수를 고정한 모의 2만 번으로 구한다.
+등업한 재설정에서도 옵션이 새로 나오므로 마지막 등업에서 목표가 바로 뜬 경우를 뺀다. 쌓인 보장 횟수는 ‘천장 50 쌓였어’, ‘천장 30 남았어’처럼 묻거나 강화 창에 적으면 시작 등급에만 반영한다. 등급이나 재설정 방법이 바뀌면 따로 쌓이는 값이라 잇지 않는다. 미라클 타임은 확률만 2배로 하며, 따로 고르지 않으면 오늘 썬데이 혜택을 따른다. 옵션 목표는 큐브의 최고 등급에서만 계산한다. 분포와 예산 내 확률은 난수를 고정한 모의 2만 번으로 구한다.
 
 등업을 묻는 질문 10개를 실제 모델로 한 번 재서 모두 맞는 도구로 갔다.
 

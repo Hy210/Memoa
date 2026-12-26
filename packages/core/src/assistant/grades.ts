@@ -49,27 +49,39 @@ export interface RankStep {
   /** 연달아 실패한 횟수가 이만큼 쌓이면 다음은 반드시 오른다. 보장이 없으면 없다 */
   limit?: number;
   cost: number;
+  /** 지금까지 쌓인 연속 실패. 시작 등급에만 있다 */
+  stack?: number;
+  /** 늦어도 이 횟수 안에 오른다. 보장이 없으면 없다 */
+  most?: number;
   /** 평균 횟수 */
   tries: number;
 }
 
+const riseOf = (additional: boolean, cube?: CubeId) => rises[cubeOf(cube)?.table ?? (additional ? "mesoAddi" : "meso")];
+/** 그 등급의 등급 상승 보장 횟수. 보장이 없거나 더 오를 수 없으면 없다 */
+export const guarantee = (additional: boolean, grade: Grade, cube?: CubeId): number | undefined => riseOf(additional, cube).limits?.[rankOf(grade)];
+
 /** 시작 등급에서 목표 등급까지의 등업 단계. 그 큐브로 오를 수 없으면 null */
-export function rankSteps(item: Equipment, additional: boolean, start: Grade, end: Grade, cube?: CubeId, miracle = false): RankStep[] | null {
+export function rankSteps(item: Equipment, additional: boolean, start: Grade, end: Grade, cube?: CubeId, miracle = false, stack = 0): RankStep[] | null {
   const by = cubeOf(cube);
   const top = by?.grade ?? "레전드리";
   if (rankOf(start) >= rankOf(end) || rankOf(end) > rankOf(top as Grade)) return null;
-  const { odds, limits } = rises[by ? by.table : additional ? "mesoAddi" : "meso"];
+  const { odds, limits } = riseOf(additional, cube);
   return grades.slice(rankOf(start), rankOf(end)).map((from, index) => {
     const at = rankOf(start) + index;
     const p = (odds[at]! / 100) * (miracle ? 2 : 1);
     const limit = limits?.[at];
+    const piled = limit !== undefined && index === 0 && stack > 0 ? Math.min(stack, limit) : undefined;
+    const most = limit === undefined ? undefined : limit + 1 - (piled ?? 0);
     return {
       from,
       to: grades[at + 1]!,
       p,
       limit,
+      stack: piled,
+      most,
       cost: by ? 1 : resetPrice(item, additional, from),
-      tries: (limit === undefined ? 1 : 1 - (1 - p) ** (limit + 1)) / p,
+      tries: (most === undefined ? 1 : 1 - (1 - p) ** most) / p,
     };
   });
 }
@@ -85,19 +97,25 @@ const END = new RegExp(`(${low}|${legend})\\s*(?:등급)?\\s*(?:(?:까지|으로
 const RISE = /(?:등급\s*업|등업|승급|등급\s*상승)\s*(?:비용|비|값)?\s*(?:도|까지|은|는|을|를)?\s*(?:포함된\s*거야|포함된\s*거|포함하면|포함해서|포함해줘|포함한|포함|합쳐서|합치면|더하면|더해서)?/;
 const MIRACLE = /미라클\s*(?:타임)?\s*(?:때는|때|에는|에|이면|면|기준으로|기준|적용하면|적용)?/;
 
+const tail = "(?:쌓였을\\s*때|쌓였으면|쌓였는데|쌓였어|쌓였고|쌓였|쌓인\\s*상태|쌓인|쌓임|쌓았는데|쌓았어|쌓아둠|쌓고|찼는데|찼어|있는데|있으면|있어|인데|이면|이야|임)?";
+const unit = "\\s*(?:회|번|스택|스텍|개)?\\s*(?:정도|쯤)?\\s*";
+// 앞에 한글이 붙으면 캐릭터 이름 같은 다른 말이다
+const LEFT = /(?<![가-힣])(?:천장|보장|스택)\s*(?:까지|횟수)?\s*(?:이|은|는)?\s*(\d{1,3})\s*(?:회|번|스택|개)?\s*(?:정도|쯤)?\s*(?:밖에\s*안\s*)?남(?:았는데|았어|았으면|았을\s*때|았|은\s*상태|음)/;
+const STACK = new RegExp(`(?<![가-힣])(?:천장|보장|스택)\\s*(?:횟수|스택)?\\s*(?:이|은|는|을|가)?\\s*(?:지금|현재)?\\s*(\\d{1,3})${unit}${tail}|(\\d{1,3})\\s*(?:스택|스텍)\\s*${tail}|(\\d{1,3})\\s*(?:회|번)?\\s*쌓(?:였을\\s*때|였으면|였는데|였어|였|인\\s*상태|인|임)`);
+
 export type GradeReading =
   /** 등급 말이 없다 */
   | { kind: "none" }
-  | { kind: "plans"; plans: Plan[] }
+  | { kind: "plans"; plans: Plan[]; stack?: number }
   | { kind: "ask"; message: string; choices: string[] }
   /** 등급 말을 떼어 낸 나머지 질문. 조건은 이 질문에서 읽는다 */
-  | { kind: "rest"; text: string; start?: Grade; miracle?: boolean; /** 레전드리에서 시작한다고 말했다 */ reset?: boolean };
+  | { kind: "rest"; text: string; start?: Grade; miracle?: boolean; /** 쌓인 천장 횟수 */ stack?: number; /** 레전드리에서 시작한다고 말했다 */ reset?: boolean };
 
 /**
  * 질문에서 등업에 관한 말을 떼어 낸다. AI에 보내기 전에 코드가 읽으므로 잠재능력 해석은 그대로 쓴다.
- * last는 직전 계산 조건이다.
+ * last는 직전 계산 조건, cube는 질문에 적은 큐브다.
  */
-export function takeGrade(question: string, last?: Plan): GradeReading {
+export function takeGrade(question: string, last?: Plan, cube?: CubeId): GradeReading {
   let text = question.normalize("NFKC");
   const take = (pattern: RegExp) => {
     const found = text.match(pattern);
@@ -105,12 +123,15 @@ export function takeGrade(question: string, last?: Plan): GradeReading {
     return found;
   };
   const miracle = take(MIRACLE) ? true : undefined;
+  const left = take(LEFT)?.[1];
+  const piled = left === undefined ? take(STACK)?.slice(1).find(Boolean) : undefined;
+  const counted = left ?? piled;
   const start = names[take(START)?.[1] ?? ""];
   const reset = !start && !!take(TOP);
   const end = names[take(END)?.[1] ?? ""];
   const rise = !!take(RISE);
-  text = text.replace(/\s+/g, " ").trim();
-  if (!start && !reset && !end && !rise && !(miracle && last?.start)) return { kind: "none" };
+  text = text.replace(/\s+/g, " ").replace(/^[\s,.]+|[\s,]+$/g, "").trim();
+  if (!start && !reset && !end && !rise && counted === undefined && !(miracle && last?.start)) return { kind: "none" };
 
   const clues = findClues(text, last);
   const item = clues.items[0] ?? last?.item;
@@ -118,29 +139,34 @@ export function takeGrade(question: string, last?: Plan): GradeReading {
   const begin = start ?? (reset || moved ? undefined : last?.start);
   if (start && end && rankOf(start) >= rankOf(end))
     return { kind: "ask", message: "시작 등급이 목표 등급보다 낮아야 해요.", choices: ["에픽에서 레전드리까지", "유니크에서 레전드리까지"] };
-  if ((end || rise) && !begin && !reset) {
+  if ((end || rise || counted !== undefined) && !begin && !reset) {
     const until = end ?? "레전드리";
     const lower = grades.slice(0, rankOf(until)).toReversed();
     const about = !text || (last && !clues.items.length && !clues.goals.length);
     return {
       kind: "ask",
       message:
-        about && last && !end
+        counted !== undefined
+          ? "천장은 등급마다 따로 쌓여요. 지금 등급이 무엇인가요?"
+          : about && last && !end
           ? "직전 답은 이미 레전드리 등급일 때 옵션만 띄우는 비용이에요. 등업 비용은 들어 있지 않아요. 지금 등급을 고르면 등업까지 더해 드릴게요."
           : "등업 비용은 지금 등급에 따라 달라요. 지금 등급이 무엇인가요?",
-      choices: lower.length ? lower.map((grade) => (about && last && !end ? `${grade}에서 시작` : `${grade}에서 ${until}까지 ${text}`.trim())) : [],
+      choices: lower.length ? lower.map((grade) => `${about && last && !end ? `${grade}에서 시작` : `${grade}에서 ${clues.goals.length ? "" : `${until}까지`} ${text}`.replace(/\s+/g, " ").trim()}${counted === undefined ? "" : `, 천장 ${counted}${left === undefined ? "" : " 남음"}`}`) : [],
     };
   }
+  const side = clues.side ? clues.side === "에디" : !moved && (last?.additional ?? false);
+  const limit = begin && guarantee(side, begin, cube ?? (moved ? undefined : last?.cube));
+  // 남은 횟수로 말하면 쌓인 횟수로 바꾼다. 보장이 없는 큐브면 그대로 넘겨 계산에서 빠지게 한다.
+  const stack = counted === undefined ? undefined : left === undefined || !limit ? Number(counted) : Math.max(0, limit - Number(counted));
   if (clues.goals.length) {
     if (end && end !== "레전드리")
       return { kind: "ask", message: "옵션 목표는 레전드리 등급에서만 계산해요. 등업만 계산하거나 레전드리까지 올려 주세요.", choices: [`${begin ?? "에픽"}에서 ${end}까지 ${item?.name ?? ""}`.trim(), `${begin ?? "에픽"}에서 ${text}`] };
-    return { kind: "rest", text, start: begin, miracle, reset };
+    return { kind: "rest", text, start: begin, miracle, reset, stack };
   }
   // 목표를 새로 말하지 않고 등급만 바꾸면 직전 목표에 등업을 더한다.
   if (last && !moved && !end && (begin || reset) && (last.goals.length > 0 || begin)) {
-    const additional = clues.side ? clues.side === "에디" : last.additional;
     if (reset && !last.goals.length) return { kind: "rest", text, reset };
-    return { kind: "plans", plans: [{ ...last, additional, budget: clues.dropBudget ? undefined : (clues.budget ?? last.budget), start: begin, miracle: miracle ?? last.miracle }] };
+    return { kind: "plans", stack, plans: [{ ...last, additional: side, budget: clues.dropBudget ? undefined : (clues.budget ?? last.budget), start: begin, miracle: miracle ?? last.miracle }] };
   }
   if (!begin) return { kind: "rest", text, miracle, reset };
   const until = end ?? "레전드리";
@@ -148,8 +174,7 @@ export function takeGrade(question: string, last?: Plan): GradeReading {
     return {
       kind: "ask",
       message: "등업 비용은 장비 레벨에 따라 달라요. 어느 장비인가요?",
-      choices: ["160제 모자", "200제 모자", "250제 모자"].map((name) => `${begin}에서 ${until}까지 ${name}${clues.side === "에디" ? " 에디" : ""}`),
+      choices: ["160제 모자", "200제 모자", "250제 모자"].map((name) => `${begin}에서 ${until}까지 ${name}${clues.side === "에디" ? " 에디" : ""}${counted === undefined ? "" : `, 천장 ${counted}${left === undefined ? "" : " 남음"}`}`),
     };
-  const additional = clues.side ? clues.side === "에디" : !moved && (last?.additional ?? false);
-  return { kind: "plans", plans: [{ item, additional, goals: [], start: begin, end: until, budget: clues.budget, miracle }] };
+  return { kind: "plans", stack, plans: [{ item, additional: side, goals: [], start: begin, end: until, budget: clues.budget, miracle }] };
 }

@@ -33,6 +33,7 @@ export const planLabel = (plan: Plan) =>
     plan.item.name,
     plan.additional ? "에디" : "윗잠",
     climbOf(plan),
+    plan.stack && `천장 ${plan.stack}`,
     describe(plan.goals),
     plan.budget && money(plan.budget) + " 이내",
   ]
@@ -142,12 +143,16 @@ export function PotentialCard({ answer, line, miracle, onMiracle }: Props) {
                       1회 {percent(step.p)}
                       {!plan.cube && ` · ${money(step.cost)}`}
                       {step.limit !== undefined && ` · ${step.limit}번 연속 실패하면 다음은 확정`}
+                      {step.stack !== undefined && ` · 지금 ${step.stack}번 쌓임`}
                     </small>
                   </span>
                   <b>평균 {fmt(step.tries)}회</b>
                 </li>
               ))}
             </ul>
+          )}
+          {r.rank && !!plan.stack && r.rank.steps[0]!.limit === undefined && (
+            <small>이 큐브는 천장이 없어서 쌓인 횟수를 반영하지 않았어요.</small>
           )}
           {r.rank ? (
             <div className="suggestions">
