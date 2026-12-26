@@ -17,23 +17,26 @@
 .picks strong { overflow-wrap: anywhere; }
 .picks .level { color: var(--warm); }
 /* 설정 */
-.settings { width: min(480px, 100vw - 32px); height: fit-content; max-height: calc(100dvh - 32px); overflow-y: auto; }
-.settings li { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 20px; border-top: 1px solid var(--line); }
-.settings li div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.settings li small { display: block; color: var(--sub); }
-.settings li .here { display: inline; margin-left: 8px; color: var(--mint); }
-.settings section { padding: 0 20px 16px; }
-.settings h3 { margin: 0; padding: 0 20px 10px; font-size: 1rem; }
-.settings section h3 { padding: 0 0 4px; }
-.settings section p { color: var(--sub); font-size: .9375rem; }
-.settings section p.unknown { margin-top: 8px; color: var(--gold); }
-.settings .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.settings .connect { margin-top: 16px; }
-.settings .code { word-break: keep-all; margin: 0 20px 16px; padding: 14px; border-radius: 10px; background: var(--bg); text-align: center; font-size: .9375rem; }
-.settings > .actions { margin: 0; padding: 10px 20px 16px; }
+.settings { width: min(480px, 100vw - 32px); height: fit-content; max-height: calc(100dvh - 32px); overflow-y: auto; word-break: keep-all; }
+.settings :is(section, details) { padding: 12px 0 8px; border-top: 1px solid var(--line); }
+.manager.settings header { padding-inline: 20px; }
+.settings h3 { margin: 0; padding: 0 20px 2px; color: var(--sub); font-size: .8125rem; }
+.settings .row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 20px; }
+.settings .row > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.settings .row strong { font-weight: 500; }
+.settings .row small { display: block; color: var(--sub); }
+.settings .row .small { flex: none; min-width: 92px; min-height: 40px; }
+.settings .here { margin-left: 8px; color: var(--mint); font-size: .8125rem; }
+.settings .danger { background: #4a2430; color: #ffc2c9; }
+.settings .danger:hover { background: #5f2d3c; }
+.settings :is(section, details) > p { padding: 6px 20px 8px; color: var(--sub); font-size: .9375rem; }
+.settings details > p.unknown { color: var(--gold); }
+.settings details { padding: 4px 0; }
+.settings summary { padding: 11px 20px; color: var(--sub); font-size: .9375rem; cursor: pointer; }
+.settings summary:focus-visible { outline-offset: -2px; }
+.settings .connect { margin: 8px 20px 12px; }
+.settings .code { margin: 4px 20px 12px; padding: 14px; border-radius: 10px; background: var(--bg); text-align: center; font-size: .9375rem; }
 .qr { display: block; width: 200px; margin: 10px auto; }
 .qr svg { display: block; border-radius: 8px; }
 .settings .code p { margin: 0 0 8px; }
 .settings .code small { display: block; margin-top: 10px; color: var(--sub); }
-.settings footer { justify-content: flex-start; }
-.settings footer small { color: var(--sub); }

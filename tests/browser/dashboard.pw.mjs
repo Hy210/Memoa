@@ -921,3 +921,49 @@ test("도우미 대화, 수동 설정, AI 없이도 조건 선택", async ({ pag
   await page.getByRole("button", { name: "새 대화" }).click();
   await expect(page.locator(".exchange")).toHaveCount(0);
 });
+
+test("설정은 기기 등록을 먼저 보여 주고 기록 삭제는 접어 두며 한 번 더 확인한다", async ({ page }, info) => {
+  let devices = [];
+  const deleted = [];
+  await page.route("**/api/dashboard", (route) =>
+    route.fulfill({ json: { ...dashboard, deviceRegistered: devices.length > 0 } }),
+  );
+  await page.route("**/api/devices", (route) => route.fulfill({ json: devices }));
+  await page.route("**/api/devices/code", (route) =>
+    route.fulfill({ json: { code: "synthetic-code", expiresAt: now + 600_000 } }),
+  );
+  await page.route("**/api/connection**", (route) => {
+    deleted.push(route.request().method());
+    return route.abort();
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "설정", exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "설정" });
+  await expect(settings.locator("h3").first()).toHaveText("로그인과 기기");
+  await expect(settings.locator(".refresh")).toHaveText(["등록"]);
+  const erase = settings.getByRole("button", { name: "모두 지우기" });
+  await expect(erase).toBeHidden();
+  await settings.screenshot({ path: info.outputPath("closed.png") });
+
+  await settings.getByText("데이터 삭제").click();
+  await erase.click();
+  await expect(settings.getByRole("button", { name: "정말 모두 지우기" })).toBeVisible();
+  await expect(settings.getByText("시작 링크가 있어야")).toBeVisible();
+  expect(deleted).toEqual([]);
+  await settings.getByRole("button", { name: "바꾸기" }).click();
+  await expect(settings.getByLabel("넥슨 Open API 키")).toBeVisible();
+  await settings.getByRole("button", { name: "QR 만들기" }).click();
+  await expect(settings.getByRole("button", { name: "등록 링크 복사" })).toBeVisible();
+  expect(await settings.evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth)).toBe(true);
+
+  devices = [
+    { id: "a", name: "Windows PC", createdAt: now - 86_400_000, usedAt: now, current: true },
+    { id: "b", name: "안드로이드 휴대폰", createdAt: now - 86_400_000, usedAt: now, current: false },
+  ];
+  await page.reload();
+  await page.getByRole("button", { name: "설정", exact: true }).click();
+  await expect(settings.getByText("지금 이 기기")).toBeVisible();
+  await expect(settings.getByRole("button", { name: "등록", exact: true })).toHaveCount(0);
+  await expect(settings.getByRole("button", { name: "삭제", exact: true })).toHaveCount(2);
+  await settings.screenshot({ path: info.outputPath("registered.png") });
+});
