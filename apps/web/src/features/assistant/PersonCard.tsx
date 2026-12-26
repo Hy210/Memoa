@@ -14,7 +14,6 @@ import { usePerson, type ToolSource } from "./tools";
 
 const views = [
   ["요약", "요약"],
-  ["전투력", "전투력"],
   ["장비", "장비"],
 ] as const;
 
@@ -108,11 +107,13 @@ function Gear({ gear, query, onChange, onPotential, source, job }: { gear: reado
 export function PersonCard({ query, source, onChange, onPotential }: Props) {
   const mine = query.name ? undefined : (source.heroes.find(({ id }) => id === query.hero) ?? source.me);
   const who = query.name ? { name: query.name } : mine ? { id: mine.id } : null;
-  const loaded = usePerson(source, who, query.view === "장비" ? "gear" : query.view === "전투력" ? "power" : "profile");
+  // 전투력을 물어도 요약에서 함께 답한다
+  const view = query.view === "장비" ? "장비" : "요약";
+  const loaded = usePerson(source, who, view === "장비" ? "gear" : "power");
   const profile = loaded?.state === "done" ? loaded.value.profile : mine && { ...mine, guild: null };
   const name = query.name ?? mine?.name ?? "캐릭터";
   return (
-    <article className="potential-result record" aria-label={`${name} ${query.view}`}>
+    <article className="potential-result record" aria-label={`${name} ${view}`}>
       {profile && (
         <small>
           {[profile.world, `Lv.${profile.level}`, profile.job, profile.guild && `길드 ${profile.guild}`]
@@ -121,9 +122,9 @@ export function PersonCard({ query, source, onChange, onPotential }: Props) {
         </small>
       )}
       <h3>
-        {profile?.name ?? name} · {query.view === "요약" ? "캐릭터 정보" : query.view}
+        {profile?.name ?? name} · {view === "요약" ? "캐릭터 정보" : view}
       </h3>
-      {profile && query.view !== "장비" && (
+      {profile && view === "요약" && (
         <div className="person-look" aria-hidden="true">
           <PersonLook source={source} id={mine?.id} name={query.name} job={profile.job} scale={1} />
         </div>
@@ -131,7 +132,7 @@ export function PersonCard({ query, source, onChange, onPotential }: Props) {
       {!who ? (
         <p>어느 캐릭터인지 알려 주세요.</p>
       ) : loaded === null ? (
-        query.view !== "요약" && <p>실제 넥슨 계정으로 들어오면 볼 수 있어요.</p>
+        <p>전투력과 장비는 실제 넥슨 계정으로 들어오면 볼 수 있어요.</p>
       ) : loaded.state === "loading" ? (
         <p role="status">캐릭터 정보를 찾고 있어요.</p>
       ) : loaded.state === "failed" ? (
@@ -141,12 +142,13 @@ export function PersonCard({ query, source, onChange, onPotential }: Props) {
         </p>
       ) : (
         <>
-          {query.view === "전투력" && (
+          {view === "요약" && (
             <p className="record-key">
-              <strong>{loaded.value.power == null ? "전투력 정보가 없어요." : power(loaded.value.power)}</strong>
+              <span>전투력</span>
+              <strong>{loaded.value.power == null ? "정보 없음" : power(loaded.value.power)}</strong>
             </p>
           )}
-          {query.view === "장비" && (
+          {view === "장비" && (
             <Gear
               gear={loaded.value.gear ?? []}
               job={loaded.value.profile.job}
@@ -159,19 +161,17 @@ export function PersonCard({ query, source, onChange, onPotential }: Props) {
         </>
       )}
       <div className="suggestions">
-        {views.map(([view, label]) => (
+        {views.map(([key, label]) => (
           <button
-            key={view}
-            aria-pressed={query.view === view}
-            onClick={() => onChange({ ...query, view, find: undefined })}
+            key={key}
+            aria-pressed={view === key}
+            onClick={() => onChange({ ...query, view: key, find: undefined })}
           >
             {label}
           </button>
         ))}
       </div>
-      {loaded?.state === "done" && query.view !== "요약" && (
-        <small>마지막으로 접속을 종료했을 때의 정보일 수 있어요.</small>
-      )}
+      {loaded?.state === "done" && <small>마지막으로 접속을 종료했을 때의 정보일 수 있어요.</small>}
     </article>
   );
 }

@@ -734,7 +734,8 @@ test("도우미는 캐릭터를 바꾸고 다른 사람의 정보와 복합 계�
     return route.fulfill({ contentType: "image/png", body: Buffer.from(png, "base64") });
   });
   await send("푸른노을 전투력");
-  await expect(latest.locator(".record-key")).toHaveText("1억 2,345만 6,789");
+  await expect(latest.locator(".record-key")).toHaveText("전투력1억 2,345만 6,789");
+  await expect(latest.getByRole("button", { name: "전투력", exact: true })).toHaveCount(0);
   await expect(latest).toContainText("길드 아침숲");
   await expect(latest.locator(".person-look .look")).toBeVisible();
   await latest.getByRole("button", { name: "장비", exact: true }).click();
