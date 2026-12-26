@@ -1172,3 +1172,9 @@ button.gear-slot:not(:disabled):hover {
   border-color: var(--mint);
   color: var(--mint);
 }
+.together {
+  margin: 4px 0 8px;
+}
+.together b {
+  color: var(--mint);
+}

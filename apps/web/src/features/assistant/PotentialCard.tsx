@@ -179,3 +179,18 @@ export function PotentialCard({ answer, line, miracle, onMiracle }: Props) {
     </article>
   );
 }
+
+/** 답이 여러 개일 때의 안내. 같은 장비의 윗잠과 에디면 둘을 더한 비용을 보여 준다. */
+export function Together({ answers = [], miracle }: { answers?: Answer[]; miracle: boolean }) {
+  if (answers.length < 2) return null;
+  const [first, second] = answers.map((answer) => settled(answer, miracle)) as [Answer, Answer];
+  const both =
+    answers.length === 2 && first.plan.item === second.plan.item && first.plan.additional !== second.plan.additional;
+  if (!both) return <small>비교 전 조건을 유지해요.</small>;
+  if (!first.result || !second.result || first.plan.cube || second.plan.cube) return null;
+  return (
+    <p className="together">
+      윗잠과 에디를 더하면 평균 <b>{money(first.result.mean + second.result.mean)} 메소</b>예요.
+    </p>
+  );
+}

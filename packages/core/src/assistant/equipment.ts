@@ -18,7 +18,7 @@ export const parts = [
   { id: 4, name: "포스실드·소울링", words: ["포스실드·소울링", "포스실드", "소울링"] },
   { id: 5, name: "방패", words: ["방패"] },
   { id: 2, name: "엠블렘", words: ["엠블렘", "엠블"] },
-  { id: 6, name: "모자", words: ["모자", "뚝"] },
+  { id: 6, name: "모자", words: ["모자", "뚝배기", "뚝"] },
   { id: 7, name: "상의", words: ["상의"] },
   { id: 8, name: "한벌옷", words: ["한벌옷"] },
   { id: 9, name: "하의", words: ["하의"] },

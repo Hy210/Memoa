@@ -886,6 +886,16 @@ test("도우미는 캐릭터를 바꾸고 다른 사람의 정보와 복합 계�
   await expect(latest).toContainText("아침이슬 착용");
   expect(JSON.stringify(asked.slice(-2))).not.toContain("모아");
   expect(looked.filter(({ name }) => name === "모아")).toEqual([]);
+  // 스타포스 다음에는 장비를 말하지 않아도 이어지고, 읽을 수 있으면 AI를 부르지 않는다
+  const before = asked.length;
+  await send("윗잠 쌍크 에디 덱14 기댓값은?");
+  await expect(latest.locator("article")).toHaveCount(2);
+  await expect(latest).toContainText("크뎀 2줄");
+  await expect(latest).toContainText("윗잠과 에디를 더하면 평균");
+  await send("저거 내 장갑 윗잠 쌍크는?");
+  await expect(latest.locator("article")).toHaveCount(1);
+  await expect(latest).toContainText("에테르넬 장갑");
+  expect(asked).toHaveLength(before);
   await send("닉네임 모아 전투력");
   await expect(latest.locator("h3")).toHaveText("모아 · 캐릭터 정보");
   expect(looked).toContainEqual({ id: "i", need: "gear" });

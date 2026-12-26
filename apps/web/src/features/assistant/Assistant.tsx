@@ -10,7 +10,7 @@ import { EventCard } from "./EventCard";
 import { Feedback } from "./Feedback";
 import { ManualDialog } from "./ManualDialog";
 import { PersonCard } from "./PersonCard";
-import { planLabel, PotentialCard, settled } from "./PotentialCard";
+import { planLabel, PotentialCard, settled, Together } from "./PotentialCard";
 import { RecordCard } from "./RecordCard";
 import { examples } from "./shortcuts";
 import { StarCard } from "./StarCard";
@@ -183,7 +183,7 @@ export default function Assistant({
                 onMiracle={(on) => changeMiracle(t, j, on)}
               />
             ))}
-            {(t.answers?.length ?? 0) > 1 && <small>비교 전 조건을 유지해요.</small>}
+            <Together answers={t.answers} miracle={miracle} />
             {t.ask && (
               <>
                 <p>{t.ask.message}</p>

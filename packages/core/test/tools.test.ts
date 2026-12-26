@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { eventsReady, isNickname, parseGear, parsePower, parseProfile, type Hero, type Notice } from "../src";
-import { answerEvents, checkName, gearBlock, interpret, mentionsWorn, namedEquipment, readRoute, spellWorn, toEquipment, withoutCall, withoutStars, wornItems, writeRoute, type StarQuery } from "../src/assistant";
+import { answerEvents, checkName, fillItem, interpretAll, splitSides, starEquipment, tidy, gearBlock, interpret, mentionsWorn, namedEquipment, readRoute, spellWorn, toEquipment, withoutCall, withoutStars, wornItems, writeRoute, type StarQuery } from "../src/assistant";
 
 const row = (slot: string, name: string, level: number, star: number, more = {}) => ({
   item_equipment_slot: slot, item_equipment_part: slot, item_name: name, item_icon: "https://open.api.nexon.com/static/maplestory/item/icon/A",
@@ -135,4 +135,46 @@ test("닉네임은 질문에 근거가 있을 때만 쓰고 도우미 이름과 
   expect(name("푸른노을", "내일 끝나는 거 말고 무기는?", star("푸른노을"))).toBe("푸른노을");
   expect(name("지어낸이름", "신발 22성 얼마")).toBeUndefined();
   expect(checkName({ tool: "숙제", view: "남은것", week: "이번주" }, "뭐 남았어")).toEqual({ tool: "숙제", view: "남은것", week: "이번주" });
+});
+
+test("스타포스 다음에 장비 없이 물은 잠재능력도 읽는다", () => {
+  const hat = starEquipment("뚝배기", gear);
+  expect(hat!.name).toBe("에테르넬 모자");
+  expect(starEquipment("@신발", gear)!.name).toBe("아케인셰이드 신발");
+  expect(starEquipment("#거대한 공포", [])!.name).toBe("거대한 공포");
+  const read = (question: string, before = hat) => {
+    const reply = interpretAll(fillItem(tidy(question), gear, before));
+    return reply.kind === "plans"
+      ? reply.plans.map(({ item, additional, goals }) => [
+          item.name,
+          additional ? "에디" : "윗잠",
+          goals[0]![0]!.stat,
+          goals[0]![0]!.value,
+        ])
+      : reply.kind;
+  };
+  // 실제로 못 읽었던 두 질문
+  expect(read("윗잠 4초 에디1초 기댓값은?")).toEqual([
+    ["에테르넬 모자", "윗잠", "쿨", 4],
+    ["에테르넬 모자", "에디", "쿨", 1],
+  ]);
+  expect(read("저거 내 뚝배기 윗잠 4초는?", null)).toEqual([["에테르넬 모자", "윗잠", "쿨", 4]]);
+  expect(read("뚝배기 쿨 4초")).toEqual([["에테르넬 모자", "윗잠", "쿨", 4]]);
+  expect(read("에디 럭 14퍼")).toEqual([["에테르넬 모자", "에디", "럭", 14]]);
+  expect(read("거공 윗잠 쌍드랑 에디 럭14")).toEqual([
+    ["거대한 공포", "윗잠", "드", 2],
+    ["거대한 공포", "에디", "럭", 14],
+  ]);
+  // 다른 부위를 말하면 직전 장비로 채우지 않는다
+  expect(fillItem("장갑 쌍크", gear, hat)).toBe("장갑 쌍크");
+  expect(splitSides("에디 말고 윗잠 공30")).toBeNull();
+  expect(splitSides("윗잠 에디 둘 다")).toBeNull();
+  expect(tidy("10초 뒤에")).toBe("10초 뒤에");
+  expect(tidy("쿨뚝 4초")).toBe("쿨뚝 4초");
+  expect(["내일 끝나는 이벤트", "안내 좀", "내 모자", "저거 내 모자"].map(mentionsWorn)).toEqual([
+    false,
+    false,
+    true,
+    true,
+  ]);
 });

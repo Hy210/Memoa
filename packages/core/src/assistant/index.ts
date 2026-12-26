@@ -1,4 +1,4 @@
-export { interpret, unsupported, type Reply, type Relation } from "./interpret";
+export { interpret, interpretAll, splitSides, tidy, unsupported, type Reply, type Relation } from "./interpret";
 export * from "./cubes";
 export * from "./equipment";
 export * from "./potential";

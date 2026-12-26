@@ -49,6 +49,35 @@ function parseGroup(text: string, prev?: Goal): Goal[] | null {
   return result;
 }
 
+const SIDES = /윗잠|에디셔널|에디|아랫잠|밑잠/g;
+/** ‘윗잠 4초 에디 1초’를 윗잠 질문과 에디 질문으로 나눈다. 하나만 말했거나 고르는 말이면 null */
+export function splitSides(question: string): [string, string] | null {
+  const found = [...question.matchAll(SIDES)];
+  if (found.length !== 2 || (found[0]![0] === "윗잠") === (found[1]![0] === "윗잠")) return null;
+  const [first, second] = found as [RegExpExecArray, RegExpExecArray];
+  const between = question.slice(first.index + first[0].length, second.index);
+  // ‘에디 말고 윗잠’은 하나를 고른 것이고, ‘윗잠 에디’처럼 사이에 목표가 없으면 나눌 수 없다
+  if (/말고|대신/.test(between) || !/\d|쌍|드메|보보/.test(between)) return null;
+  const head = question.slice(0, first.index);
+  const clean = between.replace(/[\s,+/]*(?:이랑|랑|하고|그리고|에)?[\s,+/]*$/, "");
+  return [`${head}${first[0]} ${clean}`, `${head}${question.slice(second.index)}`];
+}
+
+/** 잠재능력에서 줄여 쓴 말을 규칙이 읽는 말로 바꾼다. ‘4초’만 적으면 쿨감이다. */
+export function tidy(question: string): string {
+  const text = question.replace(/^\s*(?:저거|그거|이거|그러면|그럼)[\s,]+/, "");
+  return /쿨/.test(text) ? text : text.replace(/(?<![\d.])([1-6])\s*초(?![가-힣]*(?:기|월|반))/g, " 쿨$1초");
+}
+
+/** 윗잠과 에디를 함께 물었으면 각각 읽어 합친다. 하나라도 못 읽으면 그 이유를 돌려준다. */
+export function interpretAll(raw: string, last?: Plan, relation?: Relation): Reply {
+  const sides = splitSides(raw);
+  if (!sides) return interpret(raw, last, relation);
+  const replies = sides.map((side) => interpret(side, last));
+  const failed = replies.find((reply) => reply.kind !== "plans");
+  return failed ?? { kind: "plans", plans: replies.flatMap((reply) => (reply.kind === "plans" ? reply.plans : [])) };
+}
+
 export function interpret(raw: string, last?: Plan, relation?: Relation): Reply {
   let q = raw
     .normalize("NFKC")

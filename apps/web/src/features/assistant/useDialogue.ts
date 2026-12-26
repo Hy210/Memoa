@@ -1,13 +1,15 @@
 import {
   crossCheck,
   hasClues,
-  interpret,
+  fillItem,
+  interpretAll,
+  starEquipment,
+  tidy,
   maskNames,
   mentionsWorn,
   phrase,
   checkName,
   readRoute,
-  spellWorn,
   takeCube,
   takeGrade,
   unsupported,
@@ -57,6 +59,9 @@ function within<T>(work: Promise<T>, ms: number): Promise<T> {
   });
   return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
+/** 잠재능력을 묻는 말과 스타포스를 묻는 말 */
+const POTENTIAL = /윗잠|에디|아랫잠|밑잠|잠재|쿨\d초|쌍[크드메보공마]|드메/;
+const STAR = /\d\s*성|스타포스|스포|흔적|복구|노작/;
 const failure = (error: unknown) =>
   error instanceof Late ? "AI 응답이 늦어 규칙으로만 읽었어요." : "AI에 연결하지 못해 규칙으로만 읽었어요.";
 /** 이어지는 질문의 기준으로 삼을 답. 큐브 등급 때문에 안 되는 목표는 낮춰 물을 수 있게 남긴다. */
@@ -108,6 +113,7 @@ export function useDialogue({
     // 등급 말은 코드가 먼저 떼어 내고 나머지만 규칙과 AI가 읽는다.
     const grade = takeGrade(taken.text, before ?? undefined, taken.cube?.id);
     if (grade.kind === "rest") taken.text = grade.text;
+    taken.text = tidy(taken.text);
     /** 질문에 적은 큐브를 쓴다. 적지 않았으면 같은 장비를 이어 물을 때만 직전 큐브를 잇고, 아니면 메소로 계산한다. */
     const apply = (plans: Plan[]) =>
       solve(
@@ -150,7 +156,7 @@ export function useDialogue({
         ? grade
         : grade.kind === "ask"
           ? { ...grade, final: true }
-          : interpret(taken.text, before ?? undefined, relation);
+          : interpretAll(taken.text, before ?? undefined, relation);
     const turn: Turn = { id: seq, question, before: before ?? undefined };
     const finish = (change: Partial<Turn>) => {
       setTurns((old) => old.map((t) => (t.id === seq ? { ...t, thinking: false, status: undefined, ...change } : t)));
@@ -175,16 +181,22 @@ export function useDialogue({
           finish({ ...extra, picks: checked.options.map((plans) => apply(plans).map((x) => x.plan)), status: failed });
         else finish({ ...extra, ask: checked.kind === "outside" ? unsupported : own, status: failed });
       };
-      /** ‘지금 낀 무기’를 실제 장비로 바꾼다. 조회하지 못하면 그대로 둔다. */
+      const prior = turns.findLast((t) => t.record || t.answers);
+      const priorStar = prior?.record?.query.tool === "스타포스" ? prior.record.query : undefined;
+      /** 빠진 장비를 착용 장비나 직전 스타포스 답의 장비로 채운다. 조회하지 못하면 이름만으로 찾는다. */
       const spell = async (text: string) => {
         const { person } = records;
-        if (!person || !hero || !mentionsWorn(text)) return text;
-        const found = await loadPerson(person, { id: hero.id }, "gear").catch(() => null);
-        return spellWorn(text, found?.gear ?? []);
+        const own = mentionsWorn(text);
+        if (!own && !priorStar?.item) return text;
+        const id = (own ? undefined : priorStar?.hero) ?? hero?.id;
+        const who = !own && priorStar?.name ? { name: priorStar.name } : id ? { id } : null;
+        const found = person && who ? await loadPerson(person, who, "gear").catch(() => null) : null;
+        const gear = found?.gear ?? [];
+        return fillItem(text, gear, priorStar?.item ? starEquipment(priorStar.item, gear) : null);
       };
       const readPotential = async (said = taken.text, extra?: Partial<Turn>) => {
         const text = await spell(said);
-        const again = text === taken.text ? reply : interpret(text, before ?? undefined);
+        const again = text === taken.text ? reply : interpretAll(text, before ?? undefined);
         if (again.kind === "plans") return finish({ ...extra, answers: apply(again.plans) });
         if ((again.kind === "ask" && again.final) || !readQuestion)
           return finish({ ...extra, ask: extra ? own : reply });
@@ -202,18 +214,34 @@ export function useDialogue({
         turn.status = "질문을 해석하고 있어요.";
         const { heroes } = records;
         const mask = (text: string) => maskNames(text, heroes, lead);
-        const prior = turns.findLast((t) => t.record || t.answers);
-        void within(
-          routeQuestion(
-            mask(withoutCall(question)),
-            prior
-              ? { question: mask(withoutCall(prior.question)), answer: writeRoute(prior.record?.query ?? null, heroes) }
-              : null,
-          ),
-          6000,
-        )
+        /** 장비만 빠진 잠재능력 질문은 AI에 묻지 않고 채워서 읽는다. 직전 스타포스 질문을 이어받지 않게 한다. */
+        const readHere = async () => {
+          if (reply.final || !POTENTIAL.test(taken.text) || STAR.test(question)) return false;
+          const text = await spell(taken.text);
+          const again = text === taken.text ? reply : interpretAll(text, before ?? undefined);
+          if (again.kind !== "plans") return false;
+          finish({ answers: apply(again.plans) });
+          return true;
+        };
+        const askRouter = () =>
+          within(
+            routeQuestion(
+              mask(withoutCall(question)),
+              prior
+                ? {
+                    question: mask(withoutCall(prior.question)),
+                    answer: writeRoute(prior.record?.query ?? null, heroes),
+                  }
+                : null,
+            ),
+            6000,
+          );
+        void readHere()
+          .then((done) => (done ? null : askRouter()))
           .then(
-            ({ answer }) => {
+            (reading) => {
+              if (!reading) return;
+              const { answer } = reading;
               const route = readRoute(answer, heroes);
               if (route && "query" in route) {
                 const record = {
