@@ -207,3 +207,64 @@ test("토큰이 있으면 계정 전체 사용량을 쓰고, 실패하면 앱이
     await store.close();
   }
 });
+
+test("도구 선택은 질문과 직전 칸만 AI로 보내고 형식이 다르면 거절한다", async () => {
+  const store = await openDatabase();
+  try {
+    const db = store.db;
+    const time = Date.parse("2026-12-26T12:00:00Z");
+    const no = async (): Promise<never> => {
+      throw Error("외부 호출 금지");
+    };
+    const app = createApp({ now: () => time, transport: no, mock: no, sleep: no });
+    const tokens: string[] = [];
+    for (const uid of ["one", "mock-x"]) {
+      await db.prepare("INSERT INTO users(id) VALUES(?)").bind(uid).run();
+      tokens.push(await openSession(db, uid, null, time));
+    }
+    const sent: string[] = [];
+    const env: Bindings = {
+      DB: db,
+      AI: {
+        run: async (_m, { messages }) => {
+          sent.push(messages[1]!.content);
+          return { choices: [{ message: { content: '{"도구":"수익","보기":"합계"}' } }], usage: { neurons: 5 } };
+        },
+      },
+    };
+    const post = (index: number, input: object) =>
+      app.request(
+        "http://localhost/api/assistant/route",
+        {
+          method: "POST",
+          headers: { cookie: COOKIE + "=" + tokens[index], "Sec-Fetch-Site": "same-origin" },
+          body: JSON.stringify(input),
+        },
+        env,
+      );
+    expect((await post(2, { question: "얼마", last: null })).status).toBe(401);
+    expect((await post(1, { question: "얼마", last: null })).status).toBe(403);
+    for (const input of [
+      { question: "", last: null },
+      { question: "가".repeat(401), last: null },
+      { question: "얼마" },
+      { question: "얼마", last: { question: "앞" } },
+      { question: "얼마", last: { question: "앞", answer: "가".repeat(301) } },
+    ])
+      expect((await post(0, input)).status).toBe(400);
+    expect(sent).toEqual([]);
+    expect(await (await post(0, { question: "나 얼마 벌었어", last: null })).json()).toEqual({
+      answer: { 도구: "수익", 보기: "합계" },
+    });
+    await post(0, { question: "지난주는?", last: { question: "나 얼마 벌었어", answer: "{}" } });
+    expect(sent).toEqual([
+      "직전 질문: 없음\n질문: 나 얼마 벌었어",
+      "직전 질문: 나 얼마 벌었어\n직전 답: {}\n질문: 지난주는?",
+    ]);
+    expect(await db.prepare("SELECT calls,neurons FROM assistant_usage").first()).toEqual({ calls: 2, neurons: 10 });
+    env.AI = undefined;
+    expect((await post(0, { question: "얼마", last: null })).status).toBe(503);
+  } finally {
+    await store.close();
+  }
+});

@@ -219,6 +219,97 @@
   margin: 0;
   text-align: right;
 }
+/* 숙제와 수익 답변 */
+.record p {
+  margin: 6px 0;
+  font-size: 0.94rem;
+}
+.record .record-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  color: var(--mint);
+}
+.record-key strong {
+  font-size: 1.3rem;
+}
+.record .record-gap {
+  color: var(--gold);
+  font-size: 0.85rem;
+}
+.record ul {
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+.record li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.94rem;
+}
+.record li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.record li span small {
+  display: block;
+}
+.record li > b,
+.record li > small {
+  flex: none;
+}
+.record small.done {
+  color: var(--mint);
+}
+.record details {
+  border-top: 1px solid var(--line);
+}
+.record summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding: 10px 0;
+  cursor: pointer;
+}
+.record summary::before {
+  content: "";
+  flex: none;
+  align-self: center;
+  width: 7px;
+  height: 7px;
+  margin: 0 2px;
+  border: solid var(--sub);
+  border-width: 0 2px 2px 0;
+  rotate: -45deg;
+}
+.record [open] > summary::before {
+  rotate: 45deg;
+}
+.record details li {
+  border: none;
+  padding: 3px 0;
+}
+.record .suggestions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.record .suggestions select {
+  max-width: 100%;
+  min-height: 36px;
+  border-radius: 18px;
+  font-size: 0.85rem;
+}
+.record .suggestions button[aria-pressed="true"] {
+  border-color: var(--mint);
+  color: var(--mint);
+}
 .suggestions {
   flex-wrap: wrap;
   padding: 8px 0;

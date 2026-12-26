@@ -235,6 +235,7 @@ test("도우미는 AI와 규칙이 같으면 계산하고 다르면 고르게 �
   await page.route("**/api/assistant/usage", (route) =>
     route.fulfill({ json: { used: usage.length > 1 ? usage.shift() : usage[0], limit: 9000, account: true } }),
   );
+  await page.route("**/api/assistant/route", (route) => route.fulfill({ json: { answer: { 도구: "강화" } } }));
   await page.route("**/api/assistant/read", async (route) => {
     sent.push(route.request().postDataJSON());
     await hold?.promise;
@@ -243,7 +244,7 @@ test("도우미는 AI와 규칙이 같으면 계산하고 다르면 고르게 �
   });
   await page.goto("/#/assistant");
   const latest = page.locator(".exchange").last();
-  const input = page.getByLabel("잠재능력 질문");
+  const input = page.getByLabel("도우미에게 질문");
   const send = async (q) => {
     await input.fill(q);
     await input.press("Enter");
@@ -391,7 +392,7 @@ test("도우미는 윗잠과 에디의 큐브를 따로 고르고 개수로 계�
   const additional = page.getByRole("button", { name: /^에디 재설정 방법/ });
   await expect(main).toHaveAccessibleName("윗잠 재설정 방법: 메소");
   const latest = page.locator(".exchange").last();
-  const input = page.getByLabel("잠재능력 질문");
+  const input = page.getByLabel("도우미에게 질문");
   const send = async (q) => {
     await input.fill(q);
     await input.press("Enter");
@@ -443,6 +444,87 @@ test("도우미는 윗잠과 에디의 큐브를 따로 고르고 개수로 계�
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+test("도우미는 AI가 고른 도구로 숙제와 수익을 기록에서 답한다", async ({ page }) => {
+  const boss = (name, done) => ({ name, boss: name.slice(3), difficulty: name.slice(0, 2), status: "", done });
+  const sale = (name, price) => ({ name, price });
+  const heroes = [
+    { id: "h", name: "별빛산책", world: "루나", job: "팬텀", level: 280, account: 0 },
+    { id: "i", name: "아침이슬", world: "루나", job: "아델", level: 270, account: 0 },
+  ];
+  const weekly = (bosses) => ({ fetchedAt: now, bosses, monthly: [], guild: [], quests: [], epic: [] });
+  const records = {
+    ...dashboard,
+    heroes,
+    tracked: ["h", "i"],
+    archive: ["2026-12-10"],
+    weeks: { h: weekly([boss("하드 루시드", true), boss("하드 윌", false)]), i: weekly([boss("하드 루시드", true)]) },
+    ledger: { "2026-12-17": { h: { fetchedAt: now, sales: [sale("하드 루시드", 5000)], party: {} } } },
+  };
+  await page.route("**/api/dashboard", (route) => route.fulfill({ json: records }));
+  await page.route("**/api/revenue/2026-12-10", (route) =>
+    route.fulfill({
+      json: { now, ledger: { "2026-12-10": { h: { fetchedAt: now, sales: [sale("하드 루시드", 7000)], party: {} } } } },
+    }),
+  );
+  const sent = [];
+  const base = { 캐릭터: null, 주차: null, 찾기: null };
+  const answers = [
+    { ...base, 도구: "숙제", 보기: "남은것", 캐릭터: "캐릭터1" },
+    { ...base, 도구: "수익", 보기: "합계" },
+    { ...base, 도구: "수익", 보기: "합계", 주차: "지난주" },
+    { ...base, 도구: "복합", 보기: null },
+  ];
+  await page.route("**/api/assistant/route", (route) => {
+    sent.push(route.request().postDataJSON());
+    const answer = answers[sent.length - 1];
+    return answer ? route.fulfill({ json: { answer } }) : route.fulfill({ status: 503, json: { code: "unavailable" } });
+  });
+  await page.goto("/#/assistant");
+  const input = page.getByLabel("도우미에게 질문");
+  const latest = page.locator(".exchange").last();
+  const send = async (q) => {
+    await input.fill(q);
+    await input.press("Enter");
+  };
+  await send("별빛산책 뭐 해야돼");
+  await expect(latest.locator("h3")).toHaveText("남은 숙제 · 별빛산책");
+  await expect(latest).toContainText("하드 윌");
+  await expect(latest).not.toContainText("하드 루시드");
+  await send("그럼 나 얼마 벌었는데");
+  await expect(latest.locator(".record-key")).toContainText("5,000 메소");
+  await expect(latest).toContainText("기록이 없는 캐릭터 1명");
+  await send("저번주는");
+  await expect(latest.locator(".record-key")).toContainText("7,000 메소");
+  // 이해한 내용을 바로 바꾼다
+  await latest.getByRole("button", { name: "이번 주로" }).click();
+  await expect(latest.locator(".record-key")).toContainText("5,000 메소");
+  await latest.getByRole("button", { name: "남은 보스" }).click();
+  await expect(latest).toContainText("하드 윌");
+  await latest.getByLabel("캐릭터").selectOption("i");
+  await expect(latest).toContainText("남은 주간 보스가 없어요");
+  await latest.getByLabel("캐릭터").selectOption("");
+  await expect(latest.locator("h3")).toBeInViewport();
+  await latest.getByLabel("캐릭터").selectOption("i");
+  await send("번걸로 미트라 공30 되나");
+  await expect(latest).toContainText("하나씩 물어봐 주세요");
+  // 이름은 보내지 않고, 화면에서 바꾼 조건을 이어 간다
+  expect(JSON.stringify(sent)).not.toMatch(/별빛산책|아침이슬/);
+  expect(sent[0]).toEqual({ question: "캐릭터1 뭐 해야돼", last: null });
+  expect(JSON.parse(sent[3].last.answer)).toMatchObject({ 도구: "수익", 보기: "남은금액", 캐릭터: "캐릭터2" });
+  // AI가 멈추면 버튼으로 이어 간다. 버튼은 AI를 부르지 않는다
+  await send("누가 제일 벌었지");
+  await expect(latest).toContainText("AI에 연결하지 못해");
+  await latest.getByRole("button", { name: "누가 아직 보스 안 끝났어?" }).click();
+  await expect(latest).toContainText("1 / 2");
+  await expect(latest).toContainText("모두 끝냄: 아침이슬");
+  expect(sent).toHaveLength(5);
+  // 잠재능력으로 돌아와도 바로 계산한다
+  await send("미트라 윗잠 공30%");
+  await expect(latest).toContainText("1,487");
+  expect(sent).toHaveLength(5);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 test("도우미 대화, 수동 설정, AI 없이도 조건 선택", async ({ page }) => {
   let calls = 0;
   await page.route("**/api/assistant/relation", (route) => {
@@ -459,7 +541,7 @@ test("도우미 대화, 수동 설정, AI 없이도 조건 선택", async ({ pag
   const question = await latest.locator(".assist-question").boundingBox();
   const title = await page.locator(".assist-title").boundingBox();
   expect(question.y).toBeGreaterThanOrEqual(title.y + title.height);
-  const input = page.getByLabel("잠재능력 질문");
+  const input = page.getByLabel("도우미에게 질문");
   const send = async (q) => {
     await input.fill(q);
     await input.press("Enter");

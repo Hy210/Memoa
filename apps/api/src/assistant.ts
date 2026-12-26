@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import type { AiUsage, ReadingAnswer, RelationAnswer } from "@memoa/contracts";
 import { readerInput, readerPrompt, readJson } from "@memoa/core/assistant/prompt";
+import { routerInput, routerPrompt, type RouterLast } from "@memoa/core/assistant/router";
 import { body, fail, type App, type Env } from "./http";
 import type { Runtime } from "./env";
 import { accountNeurons, FREE_NEURONS } from "./neurons";
@@ -57,6 +58,28 @@ export function assistantRoutes(app: App, runtime: Runtime) {
         ? { used: own, limit, account: false }
         : { used: Math.max(account, own), limit: FREE_NEURONS, account: true },
     );
+  });
+  /** 어느 도구로 답할지만 고른다. 캐릭터 이름은 화면이 번호로 바꿔 보내고 기록은 받지 않는다. */
+  app.post("/assistant/route", async (c) => {
+    if (c.var.session.mock) return fail(c, "forbidden");
+    const { question, last } = await body(c);
+    if (typeof question !== "string" || !question.trim() || question.length > 400) return fail(c, "bad_request");
+    const before = last as { question?: unknown; answer?: unknown } | null;
+    if (
+      before !== null &&
+      (typeof before?.question !== "string" ||
+        before.question.length > 400 ||
+        typeof before.answer !== "string" ||
+        before.answer.length > 300)
+    )
+      return fail(c, "bad_request");
+    try {
+      const text = await run(c, routerPrompt, routerInput(question, before as RouterLast | null), 120, 6);
+      if (typeof text !== "string") return text;
+      return c.json<ReadingAnswer>({ answer: readJson(text) });
+    } catch {
+      return fail(c, "unavailable");
+    }
   });
   app.post("/assistant/read", async (c) => {
     if (c.var.session.mock) return fail(c, "forbidden");

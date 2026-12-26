@@ -5,3 +5,6 @@ export * from "./potential";
 export { linesOnly, phrase, presets, statsOf, type Preset } from "./options";
 export { crossCheck, type Checked } from "./check";
 export { writePlan } from "./reader";
+export { hasClues } from "./clues";
+export * from "./records";
+export { maskNames, readRoute, writeRoute, type Route, type RouterLast } from "./router";

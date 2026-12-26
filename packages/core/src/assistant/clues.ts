@@ -54,6 +54,12 @@ const outside =
 /** 뒤에 오면 앞의 값은 지금 가진 값이거나 버린 값이다. */
 const dropped = /^(인데|에서|말고|빼고|은빼|은됐|아니고|아니라|쓰는데|쓰고있|있는데|이었는데|였는데|대신|보다)/;
 
+/** 잠재능력 질문으로 볼 말이 있는가 */
+export function hasClues(raw: string): boolean {
+  const { items: found, goals, outside: other } = findClues(raw);
+  return found.length > 0 || goals.length > 0 || other;
+}
+
 export function findClues(raw: string, last?: Plan): Clues {
   const text = raw.normalize("NFKC").toLowerCase().replace(/\s/g, "");
   let q = text;

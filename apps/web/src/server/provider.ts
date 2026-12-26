@@ -25,6 +25,7 @@ export function serverProvider(): Provider {
       feedback: async reason => void (await request("POST", "/assistant/feedback", { reason })),
       suggest: phrase => read<import("@memoa/contracts").RelationAnswer>("POST", "/assistant/relation", { phrase }),
       aiUsage: () => read<import("@memoa/contracts").AiUsage>("GET", "/assistant/usage"),
+      routeQuestion: (question, last) => read<import("@memoa/contracts").ReadingAnswer>("POST", "/assistant/route", { question, last }),
       readQuestion: (question, last) => read<import("@memoa/contracts").ReadingAnswer>("POST", "/assistant/read", { question, last }),
       sundayImage: async (id) => (await read<NoticeImage>("POST", "/sunday", { id })).image,
       look: async (id) => {

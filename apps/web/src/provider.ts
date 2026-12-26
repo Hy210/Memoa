@@ -35,6 +35,8 @@ export interface Provider {
     suggest?(phrase: string): Promise<import("@memoa/contracts").RelationAnswer>;
     /** 오늘 쓴 AI 사용량. AI를 쓸 수 없는 서버에서는 실패한다 */
     aiUsage?(): Promise<import("@memoa/contracts").AiUsage>;
+    /** 질문을 어느 도구로 답할지. 캐릭터 이름은 번호로 바꿔 보낸다 */
+    routeQuestion?(question: string, last: { question: string; answer: string } | null): Promise<import("@memoa/contracts").ReadingAnswer>;
     /** 규칙이 못 읽은 질문의 해석. last는 직전 계산 조건 */
     readQuestion?(question: string, last: string | null): Promise<import("@memoa/contracts").ReadingAnswer>;
     /** 썬데이 메이플 공지의 그림 주소. 공지에 그림이 없으면 null */

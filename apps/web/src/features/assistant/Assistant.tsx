@@ -5,15 +5,20 @@ import {
   estimate,
   fits,
   gradeOf,
+  hasClues,
   interpret,
   isCustom,
   level,
+  maskNames,
   phrase,
+  readRoute,
   takeCube,
   unsupported,
   writePlan,
+  writeRoute,
   type CubeId,
   type Plan,
+  type RecordQuery,
   type Relation,
   type Reply,
 } from "@memoa/core/assistant";
@@ -28,16 +33,19 @@ import { fmt, money } from "./format";
 import { AiGauge } from "./AiGauge";
 import { cubeArt, cubeName, CubePicker, type Chosen } from "./CubePicker";
 import { ManualDialog } from "./ManualDialog";
+import { RecordCard, type RecordSource } from "./RecordCard";
 import "./assistant.css";
 
 type Props = {
   /** 대표 캐릭터 */
   hero?: Hero;
   look?: LoadLook;
+  records: RecordSource;
   feedback?: NonNullable<Provider["live"]>["feedback"];
   suggest?: NonNullable<Provider["live"]>["suggest"];
   aiUsage?: NonNullable<Provider["live"]>["aiUsage"];
   readQuestion?: NonNullable<Provider["live"]>["readQuestion"];
+  routeQuestion?: NonNullable<Provider["live"]>["routeQuestion"];
   onExpired(): void;
 };
 type Answer = { plan: Plan; result: ReturnType<typeof estimate> };
@@ -45,6 +53,8 @@ type Turn = {
   id: number;
   question: string;
   answers?: Answer[];
+  /** 저장된 기록으로 답하는 질문 */
+  record?: { query: RecordQuery; missing?: string };
   ask?: Extract<Reply, { kind: "ask" }>;
   /** 확신할 수 없어 사용자가 골라야 하는 해석 */
   picks?: Plan[][];
@@ -57,7 +67,26 @@ type Turn = {
 };
 // 휴대폰에서는 예시 질문까지 한 화면에 들어오게 작게 보여 준다
 const SCALE = matchMedia("(max-width: 719px)").matches ? 1 : 2;
-const examples = ["미트라 윗잠 공30% 메소로 하면 얼마야?", "거공 쌍드 아니면 드메", "에테뚝 쿨4초", "아케인 장갑 쌍크"];
+const examples = [
+  "이번 주 숙제 뭐 남았어?",
+  "이번 주 얼마 벌었어?",
+  "미트라 윗잠 공30% 메소로 하면 얼마야?",
+  "거공 쌍드 아니면 드메",
+];
+/** 버튼으로 내미는 질문. AI 없이 바로 답한다 */
+const shortcuts: [string, RecordQuery][] = [
+  ["이번 주 숙제 뭐 남았어?", { tool: "숙제", view: "남은것", week: "이번주" }],
+  ["누가 아직 보스 안 끝났어?", { tool: "숙제", view: "캐릭터별", week: "이번주" }],
+  ["이번 주 얼마 벌었어?", { tool: "수익", view: "합계", week: "이번주" }],
+  ["남은 보스 중 뭐가 제일 비싸?", { tool: "수익", view: "남은금액", week: "이번주" }],
+];
+const plain = (text: string) => text.replace(/[\s?]/g, "");
+const guide = (message: string): Extract<Reply, { kind: "ask" }> => ({
+  kind: "ask",
+  message,
+  choices: [...shortcuts.map(([text]) => text), "미트라 윗잠 공30%"],
+});
+const help = guide("지금은 남은 숙제, 보스 수익, 잠재능력 비용을 답할 수 있어요.");
 const percent = (n: number) => Number((100 * n).toPrecision(5)) + "%";
 const labels = { 비교: "각각 비교", 대안: "하나라도", 동시: "모두 충족", 변경: "뒤 조건으로 변경" };
 
@@ -66,6 +95,17 @@ const planLabel = (plan: Plan) =>
     .filter(Boolean)
     .join(" · ");
 const solve = (plans: Plan[]): Answer[] => plans.map((plan) => ({ plan, result: estimate(plan) }));
+class Late extends Error {}
+/** 정해진 시간 안에 온 답만 쓴다. 이미 시작한 서버 호출은 멈추지 않는다. */
+function within<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: number;
+  const late = new Promise<never>((_, reject) => {
+    timer = window.setTimeout(() => reject(new Late()), ms);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+const failure = (error: unknown) =>
+  error instanceof Late ? "AI 응답이 늦어 규칙으로만 읽었어요." : "AI에 연결하지 못해 규칙으로만 읽었어요.";
 /** 이어지는 질문의 기준으로 삼을 답. 큐브 등급 때문에 안 되는 목표는 낮춰 물을 수 있게 남긴다. */
 const keeps = ({ plan, result }: Answer) => !!result || !!plan.cube;
 
@@ -189,7 +229,17 @@ function Feedback({ feedback, onExpired }: Pick<Props, "feedback" | "onExpired">
     </details>
   );
 }
-export default function Assistant({ hero, look, suggest, aiUsage, readQuestion, feedback, onExpired }: Props) {
+export default function Assistant({
+  hero,
+  look,
+  records,
+  suggest,
+  aiUsage,
+  readQuestion,
+  routeQuestion,
+  feedback,
+  onExpired,
+}: Props) {
   const gear = hero ? gearOf(hero.job) : null;
   const [turns, setTurns] = useState<Turn[]>([]);
   const [chosen, setChosen] = useState<Chosen>({});
@@ -213,7 +263,11 @@ export default function Assistant({ hero, look, suggest, aiUsage, readQuestion, 
   useEffect(refreshUsage, [refreshUsage]);
   useEffect(() => {
     const el = list.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    // 답이 화면보다 길면 질문부터 보여 준다.
+    const hidden = el.getBoundingClientRect().top - (el.lastElementChild?.getBoundingClientRect().top ?? Infinity);
+    if (hidden > 0) el.scrollTop -= hidden;
   }, [turns]);
   function pickCube(additional: boolean, cube?: CubeId) {
     const next = { ...chosen, [additional ? "additional" : "main"]: cube };
@@ -242,55 +296,88 @@ export default function Assistant({ hero, look, suggest, aiUsage, readQuestion, 
       setTurns((old) => [...old.slice(-39), { id: seq, question, answers, status: "직전 조건에 큐브만 바꿈" }]);
       return;
     }
+    const shortcut = shortcuts.find(([text]) => plain(text) === plain(question));
+    if (shortcut) {
+      setLast(undefined);
+      setTurns((old) => [...old.slice(-39), { id: seq, question, record: { query: shortcut[1] } }]);
+      return;
+    }
     const reply = interpret(taken.text, before ?? undefined, relation);
     const turn: Turn = { id: seq, question, before: before ?? undefined };
+    const finish = (change: Partial<Turn>) => {
+      setTurns((old) => old.map((t) => (t.id === seq ? { ...t, thinking: false, status: undefined, ...change } : t)));
+      // 그사이 다른 질문을 했으면 이어지는 계산의 기준을 바꾸지 않는다.
+      if (id.current !== seq) return;
+      if (change.record) setLast(undefined);
+      const answer = change.answers?.length === 1 ? change.answers[0] : undefined;
+      if (answer && keeps(answer)) setLast(answer.plan);
+    };
     if (reply.kind === "plans") {
       turn.status = relation && "선택한 조건으로 계산";
       turn.answers = apply(reply.plans);
       if (turn.answers.length === 1 && keeps(turn.answers[0]!)) setLast(turn.answers[0]!.plan);
     } else if (reply.kind === "ask") {
-      if (readQuestion && !reply.final && question.length <= 160) {
+      const own = hasClues(taken.text) || reply.final ? reply : help;
+      // AI 답이 없어도 코드가 찾은 조건이 있으면 확인을 받아 계산한다.
+      const settle = (answer: unknown, failed?: string) => {
+        const checked = crossCheck(taken.text, answer, before ?? undefined);
+        if (checked.kind === "plans") finish({ answers: apply(checked.plans), status: "AI와 규칙의 해석이 일치해요." });
+        else if (checked.kind === "pick")
+          finish({ picks: checked.options.map((plans) => apply(plans).map((x) => x.plan)), status: failed });
+        else finish({ ask: checked.kind === "outside" ? unsupported : own, status: failed });
+      };
+      const readPotential = async () => {
+        if (reply.final || !readQuestion) return finish({ ask: reply });
+        try {
+          const { answer } = await within(readQuestion(taken.text, before ? writePlan(before) : null), 8000);
+          settle(answer);
+        } catch (e) {
+          if (id.current === seq && isSignedOut(e)) onExpired();
+          else settle(null, failure(e));
+        }
+      };
+      if (routeQuestion && question.length <= 160) {
         turn.thinking = true;
         turn.status = "질문을 해석하고 있어요.";
-        let done = false;
-        const finish = (change: Partial<Turn>) => {
-          if (done) return;
-          done = true;
-          clearTimeout(timer);
-          setTurns((old) =>
-            old.map((t) => (t.id === seq ? { ...t, thinking: false, status: undefined, ...change } : t)),
-          );
-          // 그사이 다른 질문을 했으면 이어지는 계산의 기준을 바꾸지 않는다.
-          const answer = change.answers?.length === 1 ? change.answers[0] : undefined;
-          if (answer && keeps(answer) && id.current === seq) setLast(answer.plan);
-        };
-        // AI 답이 없어도 코드가 찾은 조건이 있으면 확인을 받아 계산한다.
-        const settle = (answer: unknown, failed?: string) => {
-          const checked = crossCheck(taken.text, answer, before ?? undefined);
-          if (checked.kind === "plans")
-            finish({ answers: apply(checked.plans), status: "AI와 규칙의 해석이 일치해요." });
-          else if (checked.kind === "pick")
-            finish({ picks: checked.options.map((plans) => apply(plans).map((x) => x.plan)), status: failed });
-          else finish({ ask: checked.kind === "outside" ? unsupported : reply, status: failed });
-        };
-        const timer = window.setTimeout(() => settle(null, "AI 응답이 늦어 규칙으로만 읽었어요."), 8000);
-        void readQuestion(taken.text, before ? writePlan(before) : null)
+        const { heroes } = records;
+        const mask = (text: string) => maskNames(text, heroes, hero);
+        const prior = turns.findLast((t) => t.record || t.answers);
+        void within(
+          routeQuestion(
+            mask(question),
+            prior ? { question: mask(prior.question), answer: writeRoute(prior.record?.query ?? null, heroes) } : null,
+          ),
+          6000,
+        )
           .then(
-            ({ answer }) => settle(answer),
+            ({ answer }) => {
+              const route = readRoute(answer, heroes);
+              if (route?.tool === "숙제" || route?.tool === "수익")
+                return finish({ record: { query: route.query, missing: route.missing } });
+              if (route?.tool === "이벤트")
+                return finish({ ask: guide("이벤트 질문은 아직 답하지 못해요. 캐릭터 현황에서 볼 수 있어요.") });
+              if (route?.tool === "복합")
+                return finish({ ask: guide("여러 가지를 엮은 질문은 아직 답하지 못해요. 하나씩 물어봐 주세요.") });
+              // 갈래를 잘못 골랐어도 장비와 목표가 보이면 잠재능력으로 읽는다.
+              if (route?.tool === "강화" || crossCheck(taken.text, null, before ?? undefined).kind === "pick")
+                return readPotential();
+              finish({ ask: reply.final ? reply : hasClues(taken.text) ? unsupported : help });
+            },
             (e) => {
               if (id.current === seq && isSignedOut(e)) onExpired();
-              else settle(null, "AI에 연결하지 못해 규칙으로만 읽었어요.");
+              else if (reply.final) finish({ ask: reply });
+              else settle(null, failure(e));
             },
           )
           .finally(refreshUsage);
-      } else turn.ask = reply;
+      } else turn.ask = own;
     } else {
       turn.relation = reply;
       if (suggest) {
         const start = performance.now();
         turn.thinking = true;
         turn.status = "두 조건의 관계를 해석하고 있어요.";
-        const finish = (value: Relation | null, error?: string) => {
+        const recommend = (value: Relation | null, error?: string) => {
           const seconds = ((performance.now() - start) / 1000).toFixed(2);
           const status = error
             ? error + " · 추천 없이 직접 선택해 주세요."
@@ -300,13 +387,13 @@ export default function Assistant({ hero, look, suggest, aiUsage, readQuestion, 
               (value ? "추천을 확인하고 선택해 주세요." : "의도가 모호해요. 직접 선택해 주세요.");
           setTurns((old) => old.map((t) => (t === turn ? { ...t, thinking: false, suggested: value, status } : t)));
         };
-        const timer = window.setTimeout(() => finish(null, "AI 응답 시간 초과"), 10000);
+        const timer = window.setTimeout(() => recommend(null, "AI 응답 시간 초과"), 10000);
         void suggest(reply.phrase)
           .then(
-            (r) => finish(r.relation),
+            (r) => recommend(r.relation),
             (e) => {
               if (id.current === seq && isSignedOut(e)) onExpired();
-              else finish(null, "AI 연결 실패");
+              else recommend(null, "AI 연결 실패");
             },
           )
           .finally(() => {
@@ -370,9 +457,9 @@ export default function Assistant({ hero, look, suggest, aiUsage, readQuestion, 
             )}
             <h2>{hero && `${hero.name}님, `}무엇을 도와드릴까요?</h2>
             <p>
-              장비와 목표를 적으면 레전드리 3줄 기준으로
+              남은 숙제와 보스 수익, 잠재능력 비용을 물어보세요.
               <br />
-              메소와 큐브 비용을 계산해요.
+              숫자는 저장된 기록과 공식 확률로 계산해요.
             </p>
             <div>
               {examples.map((x) => (
@@ -399,6 +486,16 @@ export default function Assistant({ hero, look, suggest, aiUsage, readQuestion, 
             {t.answers?.map((answer, j) => (
               <Card key={j} answer={answer} line={gear?.line} />
             ))}
+            {t.record && (
+              <RecordCard
+                query={t.record.query}
+                missing={t.record.missing}
+                source={records}
+                onChange={(query) =>
+                  setTurns((old) => old.map((x) => (x.id === t.id ? { ...x, record: { query } } : x)))
+                }
+              />
+            )}
             {(t.answers?.length ?? 0) > 1 && <small>비교 전 조건을 유지해요.</small>}
             {t.ask && (
               <>
@@ -478,20 +575,22 @@ export default function Assistant({ hero, look, suggest, aiUsage, readQuestion, 
         >
           <input
             ref={field}
-            aria-label="잠재능력 질문"
+            aria-label="도우미에게 질문"
             autoComplete="off"
             enterKeyHint="send"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             maxLength={160}
-            placeholder={last ? "그럼 33퍼는?" : "미트라 공30 얼마야?"}
+            placeholder={last ? "그럼 33퍼는?" : "이번 주 뭐 남았어?"}
           />
           <button className="primary" disabled={!input.trim()}>
             보내기
           </button>
         </form>
         <small>주스탯 %는 올스탯 포함 · 질문을 누르면 수정할 수 있어요.</small>
-        {readQuestion && <small>규칙으로 읽지 못한 질문은 Cloudflare AI로 보내 해석해요.</small>}
+        {routeQuestion && (
+          <small>바로 읽지 못한 질문은 Cloudflare AI로 보내 해석해요. 기록과 금액은 보내지 않아요.</small>
+        )}
       </div>
       {manual && (
         <ManualDialog

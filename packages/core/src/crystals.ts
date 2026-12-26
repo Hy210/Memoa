@@ -182,6 +182,47 @@ export function settle(ledger: Ledger, week: string, heroes: readonly Hero[]): S
   };
 }
 
+export interface Remaining {
+  /** 분배 후 금액이 큰 순. 가격을 모르면 뒤에 둔다 */
+  lines: (SaleLine & { hero: Hero })[];
+  /** 모두 잡았을 때 늘어나는 금액. 한도를 넘어 밀려나는 결정까지 반영한다 */
+  gain: number;
+}
+
+/** 이번 주에 등록하고 아직 완료하지 않은 주간 보스의 예상 수익. id를 주면 그 캐릭터의 남은 보스만 더한다. */
+export function remainingSales(
+  ledger: Ledger,
+  weeks: Readonly<Record<string, Weekly>>,
+  heroes: readonly Hero[],
+  now: number,
+  id?: string,
+): Remaining {
+  const week = weekOf(now);
+  const added = new Map<string, Set<string>>();
+  let next = ledger;
+  for (const hero of heroes) {
+    const weekly = weeks[hero.id];
+    if ((id && hero.id !== id) || !weekly || weekOf(weekly.fetchedAt) !== week) continue;
+    const entry = ledger[week]?.[hero.id];
+    const sold = new Set(entry?.sales.map((sale) => sale.name));
+    const names = new Set(weekly.bosses.filter((boss) => boss.done !== true && !sold.has(boss.name)).map((boss) => boss.name));
+    added.set(hero.id, names);
+    next = put(next, week, hero.id, {
+      fetchedAt: weekly.fetchedAt,
+      sales: [...(entry?.sales ?? []), ...[...names].map((name) => ({ name, price: priceOf(name) }))],
+      party: entry?.party ?? inheritedParty(ledger, week, hero.id),
+    });
+  }
+  const after = settle(next, week, heroes);
+  const lines = heroes.flatMap((hero) =>
+    (after.heroes[hero.id]?.lines ?? []).filter((line) => added.get(hero.id)?.has(line.name) && line.share !== 0).map((line) => ({ ...line, hero })),
+  );
+  return {
+    lines: lines.sort((a, b) => (b.share ?? -1) - (a.share ?? -1)),
+    gain: after.total.total - settle(ledger, week, heroes).total.total,
+  };
+}
+
 /** 기록이 있는 주차와 이번 주. 최신순 */
 export function weeksOf(ledger: Ledger, now: number, archive: readonly string[] = []): string[] {
   const current = weekOf(now);
