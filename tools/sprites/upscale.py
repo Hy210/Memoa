@@ -33,6 +33,9 @@ TOOLTIP = {
     f"{EQUIP}itemIcon/base": "Tooltip/icon.png",
     f"{EQUIP}imgFont/atkPow/equipped": "Tooltip/equipped.png",
 }
+# 강화 메뉴의 스타포스. 스타캐치 미니게임의 별이다
+MENU = {"UI/UIWindow4.img/enchantUI/miniGame/star/STAR": "starforce.png"}
+EXTRA = {**GUILD_TABS, **TOOLTIP, **MENU}
 if len(sys.argv) == 2:
     folder = Path(sys.argv[1])
     sources = TARGET / "sources.json"
@@ -42,8 +45,8 @@ if len(sys.argv) == 2:
         number = node.removeprefix("UI/Login.img/CharSelect/selectedWorld/icon/")
         if number.isdecimal() and int(number) <= 57:
             file = f"World/{number}.png"
-        elif node in GUILD_TABS or node in TOOLTIP:
-            file = GUILD_TABS.get(node) or TOOLTIP[node]
+        elif node in EXTRA:
+            file = EXTRA[node]
         else:
             continue
         (TARGET / file).parent.mkdir(exist_ok=True)

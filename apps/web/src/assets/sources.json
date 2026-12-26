@@ -1164,5 +1164,9 @@
   {
     "file": "Tooltip/detail-legendary.png",
     "path": "UI/UIToolTip.img/Item/Equip/textIcon/potential/detail/legendary"
+  },
+  {
+    "file": "starforce.png",
+    "path": "UI/UIWindow4.img/enchantUI/miniGame/star/STAR"
   }
 ]

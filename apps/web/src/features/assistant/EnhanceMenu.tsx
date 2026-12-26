@@ -1,3 +1,4 @@
+import { art } from "../../artwork";
 import { Sprite } from "../../components/marks";
 import { useModal } from "../../dialog";
 import { cubeArt } from "./CubePicker";
@@ -30,8 +31,8 @@ export function EnhanceMenu({ onPick, onClose }: { onPick(kind: "잠재능력" |
           <small>원하는 옵션을 띄우는 비용</small>
         </button>
         <button type="button" onClick={() => onPick("스타포스")}>
-          <span className="item-icon stars" aria-hidden="true">
-            ★
+          <span className="item-icon">
+            <Sprite src={art("starforce")} />
           </span>
           <strong>스타포스</strong>
           <small>목표 성급까지 올리는 비용</small>
