@@ -96,14 +96,19 @@ export function readRoute(answer: unknown, heroes: readonly Hero[]): Route | nul
   const views = (VIEWS as Record<string, readonly unknown[]>)[both ? "스타포스" : String(tool)];
   if (!views?.includes(view)) return null;
 
-  const said = short(row["캐릭터"], 20);
+  // ‘닉네임 모아’처럼 앞말까지 적을 때가 있다
+  const said = short(row["캐릭터"], 20)?.replace(/^(?:닉네임|닉|유저|캐릭터)\s+(?=\S)/, "");
   const hero = said && heroes.find((_, index) => said.replace(/\s/g, "") === `캐릭터${index + 1}`);
   const find = short(row["찾기"], 30);
   if (tool === "이벤트") return { tool, query: { tool, view, ...(find && { find }) } as EventQuery };
   // 내 캐릭터가 아니면 닉네임으로 조회할 수 있는 도구에서만 이름을 넘긴다.
   const who = hero ? { hero: hero.id } : said && isNickname(said) && !/^캐릭터\d+$/.test(said) ? { name: said } : {};
   const missing = said && !hero && !("name" in who) ? { missing: said } : {};
-  if (tool === "정보") return { tool, query: { tool, view, ...who, ...(find && { find }) } as PersonQuery, ...missing };
+  if (tool === "정보") {
+    // 보여 달라는 장비를 장비 칸에 적을 때가 있다
+    const item = find ?? (view === "장비" ? short(row["장비"], 30) : undefined);
+    return { tool, query: { tool, view, ...who, ...(item && { find: item }) } as PersonQuery, ...missing };
+  }
   if (tool === "스타포스" || both) {
     const values = {
       item: short(row["장비"], 30) ?? find,
@@ -131,6 +136,26 @@ export function readRoute(answer: unknown, heroes: readonly Hero[]): Route | nul
 /** ‘모아야, 이번 주 뭐 남았어?’에서 부르는 말을 뺀다. ‘모아야 할 돈’처럼 모은다는 말은 그대로 둔다. */
 export const withoutCall = (question: string): string =>
   question.replace(/^\s*(?:안녕[,!~\s]*)?모아(?:야|님|씨)?(?:[,!~]+\s*|\s+)(?!하|할|한|돼|되|될|됨|된|둔|놓|서\s)(?=\S)/, "");
+
+const CALL = "모아";
+/** ‘내 모자’, ‘나 전투력’처럼 내 캐릭터를 가리키는 말. ‘내일’, ‘나머지’는 아니다 */
+const SELF = /(?:^|\s)(?:내가|내(?!일|년|려|용)|나(?!머지|중|온|올|가는)|제(?!네|일|로|논|발)|본캐)/;
+/** 도우미가 아니라 이름이 ‘모아’인 유저를 찾는 말 */
+const PLAYER = /(?:닉네임|닉|유저|캐릭터)(?:이|가|은|는)?\s*['"‘“]?모아|모아['"’”]?\s*(?:라는|이라는|란|닉네임|유저|캐릭터)/;
+
+/**
+ * AI가 고른 닉네임을 질문에서 확인한다. 질문에 적혀 있거나, 나를 가리키지 않는 이어진 질문에서 직전과 같은 이름일 때만 쓴다.
+ * 근거가 없으면 이름을 빼서 내 캐릭터로 답하게 한다. before는 직전 답의 조건이다.
+ */
+export function checkName<T extends AssistantQuery>(query: T, question: string, before?: AssistantQuery | null): T {
+  if (!("name" in query) || !query.name) return query;
+  const { name, ...mine } = query;
+  const text = question.normalize("NFKC");
+  const said = text.replace(/\s/g, "").toLowerCase().includes(name.toLowerCase());
+  const carried = !!before && "name" in before && before.name === name && !SELF.test(text);
+  const trusted = name === CALL ? PLAYER.test(text) || (carried && !said) : said || carried;
+  return trusted ? query : (mine as T);
+}
 
 /** 잠재능력 규칙이 읽을 수 있게 스타포스 부분을 뺀다. */
 export const withoutStars = (question: string): string =>

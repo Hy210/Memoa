@@ -5,6 +5,7 @@ import {
   maskNames,
   mentionsWorn,
   phrase,
+  checkName,
   readRoute,
   spellWorn,
   takeCube,
@@ -205,7 +206,9 @@ export function useDialogue({
         void within(
           routeQuestion(
             mask(withoutCall(question)),
-            prior ? { question: mask(prior.question), answer: writeRoute(prior.record?.query ?? null, heroes) } : null,
+            prior
+              ? { question: mask(withoutCall(prior.question)), answer: writeRoute(prior.record?.query ?? null, heroes) }
+              : null,
           ),
           6000,
         )
@@ -213,7 +216,10 @@ export function useDialogue({
             ({ answer }) => {
               const route = readRoute(answer, heroes);
               if (route && "query" in route) {
-                const record = { query: mine(route.query), missing: route.missing };
+                const record = {
+                  query: mine(checkName(route.query, question, prior?.record?.query)),
+                  missing: route.missing,
+                };
                 return route.tool === "함께" ? readPotential(withoutStars(taken.text), { record }) : finish({ record });
               }
               if (route?.tool === "복합")

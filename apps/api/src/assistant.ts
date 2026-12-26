@@ -75,7 +75,7 @@ export function assistantRoutes(app: App, runtime: Runtime) {
     )
       return fail(c, "bad_request");
     try {
-      const text = await run(c, routerPrompt, routerInput(question, before as RouterLast | null), 200, 12);
+      const text = await run(c, routerPrompt, routerInput(question, before as RouterLast | null), 200, 14);
       if (typeof text !== "string") return text;
       return c.json<ReadingAnswer>({ answer: readJson(text) });
     } catch {

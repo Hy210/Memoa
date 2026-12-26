@@ -814,8 +814,15 @@ test("도우미는 캐릭터를 바꾸고 다른 사람의 정보와 복합 계�
     { ...base, 도구: "정보", 보기: "장비", 캐릭터: "푸른노을", 찾기: "무기" },
     { ...base, 도구: "정보", 보기: "전투력", 캐릭터: "없는사람" },
     { ...base, 도구: "함께", 보기: null, 장비: "지금 낀 장갑", 목표: 18 },
+    { ...base, 도구: "정보", 보기: "전투력", 캐릭터: "모아" },
+    { ...base, 도구: "스타포스", 보기: "비용", 캐릭터: "모아", 장비: "장갑", 목표: 25 },
+    { ...base, 도구: "정보", 보기: "전투력", 캐릭터: "모아" },
   ];
-  await page.route("**/api/assistant/route", (route) => route.fulfill({ json: { answer: answers.shift() } }));
+  const asked = [];
+  await page.route("**/api/assistant/route", (route) => {
+    asked.push(route.request().postDataJSON());
+    return route.fulfill({ json: { answer: answers.shift() } });
+  });
   await page.goto("/#/assistant");
   const input = page.getByLabel("도우미에게 질문");
   const latest = page.locator(".exchange").last();
@@ -872,6 +879,15 @@ test("도우미는 캐릭터를 바꾸고 다른 사람의 정보와 복합 계�
   await expect(latest.locator("h3").first()).toHaveText("에테르넬 메이지글러브 17성 → 18성");
   await expect(latest).toContainText("크뎀 2줄");
   await expect(latest).toContainText("잠재능력 평균");
+  // AI가 도우미 이름을 닉네임으로 골라도 내 캐릭터로 답한다
+  await send("모아야, 전투력 알려줘");
+  await expect(latest.locator("h3")).toContainText("캐릭터 정보");
+  await send("내 장갑 25성 기댓값좀");
+  await expect(latest).toContainText("아침이슬 착용");
+  expect(JSON.stringify(asked.slice(-2))).not.toContain("모아");
+  expect(looked.filter(({ name }) => name === "모아")).toEqual([]);
+  await send("닉네임 모아 전투력");
+  await expect(latest.locator("h3")).toHaveText("모아 · 캐릭터 정보");
   expect(looked).toContainEqual({ id: "i", need: "gear" });
   expect(looked).toContainEqual({ name: "푸른노을", need: "power" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

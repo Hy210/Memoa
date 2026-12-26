@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { eventsReady, isNickname, parseGear, parsePower, parseProfile, type Hero, type Notice } from "../src";
-import { answerEvents, gearBlock, interpret, mentionsWorn, namedEquipment, readRoute, spellWorn, toEquipment, withoutCall, withoutStars, wornItems, writeRoute, type StarQuery } from "../src/assistant";
+import { answerEvents, checkName, gearBlock, interpret, mentionsWorn, namedEquipment, readRoute, spellWorn, toEquipment, withoutCall, withoutStars, wornItems, writeRoute, type StarQuery } from "../src/assistant";
 
 const row = (slot: string, name: string, level: number, star: number, more = {}) => ({
   item_equipment_slot: slot, item_equipment_part: slot, item_name: name, item_icon: "https://open.api.nexon.com/static/maplestory/item/icon/A",
@@ -104,6 +104,8 @@ test("확장한 도구의 칸도 정해진 값만 받는다", () => {
   const read = (answer: object) => readRoute(answer, heroes);
   expect(read({ 도구: "정보", 보기: "전투력", 캐릭터: "푸른노을" })).toEqual({ tool: "정보", query: { tool: "정보", view: "전투력", name: "푸른노을" } });
   expect(read({ 도구: "정보", 보기: "전투력", 캐릭터: "캐릭터1" })).toMatchObject({ query: { hero: "a" } });
+  expect(read({ 도구: "정보", 보기: "전투력", 캐릭터: "닉네임 모아" })).toMatchObject({ query: { name: "모아" } });
+  expect(read({ 도구: "정보", 보기: "장비", 캐릭터: "푸른노을", 찾기: null, 장비: "무기" })).toEqual({ tool: "정보", query: { tool: "정보", view: "장비", name: "푸른노을", find: "무기" } });
   expect(read({ 도구: "정보", 보기: "전투력", 캐릭터: "이름 띄움" })).toMatchObject({ missing: "이름 띄움" });
   const star: StarQuery = { tool: "스타포스", view: "비용", item: "앜망토", from: 18, to: 21, spare: 7e8 };
   expect(read({ 도구: "스타포스", 보기: "비용", 장비: "앜망토", 시작: 18, 목표: 21, 노작: "7억", 예산: null })).toEqual({ tool: "스타포스", query: star });
@@ -117,4 +119,20 @@ test("확장한 도구의 칸도 정해진 값만 받는다", () => {
 test("이름을 부르는 말만 빼고 질문을 읽는다", () => {
   for (const call of ["모아야, ", "모아야 ", "모아 ", "안녕 모아야! ", "모아님~ "]) expect(withoutCall(call + "이번 주 뭐 남았어?"), call).toBe("이번 주 뭐 남았어?");
   for (const question of ["모아야 할 돈이 얼마야", "모아야 돼?", "모아둔 메소로 미트라 공30", "미트라 공30 얼마 모아야됨?", "모아야"]) expect(withoutCall(question), question).toBe(question);
+});
+
+test("닉네임은 질문에 근거가 있을 때만 쓰고 도우미 이름과 구분한다", () => {
+  const star = (name?: string): StarQuery => ({ tool: "스타포스", view: "비용", item: "뚝배기", to: 25, ...(name && { name }) });
+  const name = (said: string, question: string, before?: StarQuery) => checkName(star(said), question, before).name;
+  // 앞에서 도우미를 불렀어도 내 장비를 물으면 내 캐릭터다
+  expect(checkName(star("모아"), "내 뚝배기 25성 기댓값좀", star("모아"))).toEqual(star());
+  for (const question of ["모아 전투력", "모아야 뚝배기 25성", "모아 뚝배기 25성 얼마", "뚝배기 얼마야 모아야"]) expect(name("모아", question), question).toBeUndefined();
+  for (const question of ["닉네임 모아 전투력", "닉네임이 모아인 사람 무기", "모아라는 유저 장비", "캐릭터 모아 뚝배기 25성", "‘모아’ 유저 전투력"]) expect(name("모아", question), question).toBe("모아");
+  // 다른 닉네임은 질문에 적혀 있거나 이어진 질문일 때만 쓴다
+  expect(name("푸른노을", "푸른 노을 무기 보여줘")).toBe("푸른노을");
+  expect(name("푸른노을", "장비는?", star("푸른노을"))).toBe("푸른노을");
+  expect(name("푸른노을", "내 장비는?", star("푸른노을"))).toBeUndefined();
+  expect(name("푸른노을", "내일 끝나는 거 말고 무기는?", star("푸른노을"))).toBe("푸른노을");
+  expect(name("지어낸이름", "신발 22성 얼마")).toBeUndefined();
+  expect(checkName({ tool: "숙제", view: "남은것", week: "이번주" }, "뭐 남았어")).toEqual({ tool: "숙제", view: "남은것", week: "이번주" });
 });
