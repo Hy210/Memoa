@@ -1002,3 +1002,20 @@ button.gear-slot:not(:disabled):hover {
   max-width: 100%;
   max-height: 100%;
 }
+/* 전투력과 요약 답의 캐릭터 모습 */
+.person-look {
+  position: relative;
+  height: 110px;
+  margin: 8px 0;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--bg);
+}
+.person-look .look {
+  left: 50%;
+  top: calc(100% - 10px);
+}
+.person-look .avatar {
+  inset: 0;
+  width: auto;
+}

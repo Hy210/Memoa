@@ -31,6 +31,8 @@ export interface ToolSource extends Records {
   sundayBenefits?: Live["sundayBenefits"];
   /** 내 캐릭터의 실제 모습 */
   look?: LoadLook;
+  /** 닉네임으로 찾은 사람의 실제 모습 */
+  personLook?: LoadLook;
   /** 도우미에서 고른 캐릭터 */
   me?: Hero;
   onExpired(): void;

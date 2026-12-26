@@ -9,6 +9,7 @@ import {
 } from "@memoa/core/assistant";
 import { useState } from "react";
 import { GearWindow } from "./GearWindow";
+import { PersonLook } from "./PersonLook";
 import { usePerson, type ToolSource } from "./tools";
 
 const views = [
@@ -62,9 +63,10 @@ function Gear({ gear, query, onChange, onPotential, source, job }: { gear: reado
         <GearWindow
           gear={gear}
           owner={query.name ?? mine?.name ?? ""}
-          hero={mine}
+          source={source}
+          id={mine?.id}
+          name={query.name}
           job={job}
-          look={source.look}
           slot={slot}
           block={() => null}
           onPick={(item) => setSlot(item.slot)}
@@ -121,6 +123,11 @@ export function PersonCard({ query, source, onChange, onPotential }: Props) {
       <h3>
         {profile?.name ?? name} · {query.view === "요약" ? "캐릭터 정보" : query.view}
       </h3>
+      {profile && query.view !== "장비" && (
+        <div className="person-look" aria-hidden="true">
+          <PersonLook source={source} id={mine?.id} name={query.name} job={profile.job} scale={1} />
+        </div>
+      )}
       {!who ? (
         <p>어느 캐릭터인지 알려 주세요.</p>
       ) : loaded === null ? (

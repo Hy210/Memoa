@@ -11,7 +11,7 @@ const LIMIT = 300_000;
 const PNG = [0x89, 0x50, 0x4e, 0x47];
 
 /** 넥슨 키는 붙이지 않는다. */
-async function download(runtime: Runtime, url: string): Promise<string> {
+export async function download(runtime: Runtime, url: string): Promise<string> {
   let response: Response;
   let bytes: Uint8Array;
   try {

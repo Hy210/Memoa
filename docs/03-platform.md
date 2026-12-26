@@ -74,6 +74,7 @@
 | POST /api/sunday | 썬데이 메이플 공지의 그림 주소. 저장된 이벤트 목록에 있는 썬데이 공지만 받고 6시간 저장 | 만료됐을 때 최대 한 번 |
 | GET /api/heroes/:id/look | 추적 중인 캐릭터의 실제 모습(PNG). 없으면 204 | 한국 날짜로 하루 한 번 |
 | POST /api/person | 캐릭터의 전투력이나 착용 장비. 내 캐릭터는 id, 다른 사람은 닉네임 | 만료됐을 때 최대 3회 |
+| POST /api/person/look | 닉네임으로 찾은 캐릭터의 실제 모습(PNG). 없으면 204 | 기본 정보가 만료됐을 때 최대 2회. 그림은 하루 한 번 |
 | POST /api/assistant/route, /read, /relation | 질문 해석. Workers AI만 부른다 | 없음 |
 | POST /api/assistant/sunday | 썬데이 공지 그림에서 읽은 혜택. 공지마다 한 번만 읽는다 | 없음 |
 | POST /api/guild/alert | 기기별 웹 푸시 구독 관리 | 없음 |

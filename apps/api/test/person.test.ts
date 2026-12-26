@@ -15,12 +15,17 @@ async function setup() {
   for (const [id, tracked] of [["h", 1], ["other", 0]])
     await db.prepare("INSERT INTO heroes(connection_id,id,ocid,name,world,job,level,tracked,listed_at,listed) VALUES ('a',?1,'o-'||?1,'예시','루나','팬텀',200,?2,0,1)").bind(id, tracked).run();
   const calls: string[] = [];
+  const images: string[] = [];
   let answer: (path: string) => Response = () => new Response(null, { status: 404 });
   const runtime: Runtime = {
     now: () => clock.now,
     sleep: async (ms) => void (clock.now += ms),
     mock: async () => { throw new Error(); },
     transport: async (request) => {
+      if (request.url.includes("/static/")) {
+        images.push(request.url);
+        return new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
+      }
       const path = decodeURIComponent(request.url.split("/v1/")[1]!);
       calls.push(path);
       return answer(path);
@@ -30,7 +35,7 @@ async function setup() {
   const app = createApp(runtime);
   const post = (path: string, input: object) =>
     app.request("https://example.com/api" + path, { method: "POST", headers: { cookie, "Sec-Fetch-Site": "same-origin" }, body: JSON.stringify(input) }, env);
-  return { store, db, env, calls, clock, post, reply: (next: typeof answer) => void (answer = next) };
+  return { store, db, env, calls, images, clock, post, reply: (next: typeof answer) => void (answer = next) };
 }
 
 const basic = { character_name: "푸른노을", world_name: "루나", character_class: "비숍", character_level: 281, character_guild_name: "아침숲" };
@@ -67,6 +72,34 @@ test("내 캐릭터는 id로, 다른 사람은 닉네임으로 필요한 정보�
     expect(calls).toEqual([]);
     reply(() => Response.json({ error: { name: "OPENAPI00004" } }, { status: 400 }));
     expect(await (await post("/person", { name: "없는사람", need: "power" })).json()).toMatchObject({ nexon: { code: "not_found" } });
+  } finally {
+    await store.close();
+  }
+}, 30_000);
+
+test("다른 사람의 모습은 하루 한 번만 받고 주소와 식별자를 보내지 않는다", async () => {
+  const { store, calls, clock, post, reply, images } = await setup();
+  try {
+    const image = "https://open.api.nexon.com/static/maplestory/character/look/SECRET";
+    reply((path) => (path.startsWith("id?") ? Response.json({ ocid: "secret-ocid" }) : Response.json({ ...basic, character_image: image })));
+    const person = await (await post("/person", { name: "푸른노을", need: "profile" })).text();
+    expect(person).not.toMatch(/SECRET|secret-ocid|static/);
+    expect(calls).toHaveLength(2);
+    const look = async () => post("/person/look", { name: "푸른노을" });
+    expect(new Uint8Array(await (await look()).arrayBuffer())).toEqual(new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
+    await look();
+    // 방금 조회한 기본 정보를 써서 API를 더 부르지 않는다
+    expect(calls).toHaveLength(2);
+    expect(images).toEqual([image]);
+    clock.now += 86_400_000;
+    await look();
+    expect(images).toHaveLength(2);
+    reply(() => new Response(null, { status: 503 }));
+    clock.now += 86_400_000;
+    expect((await look()).status).toBe(200);
+    reply(() => Response.json({ error: { name: "OPENAPI00004" } }, { status: 400 }));
+    expect((await post("/person/look", { name: "없는사람" })).status).toBe(204);
+    expect((await post("/person/look", { name: "<b>" })).status).toBe(400);
   } finally {
     await store.close();
   }

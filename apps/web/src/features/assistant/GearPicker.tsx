@@ -92,9 +92,10 @@ export function GearPicker({
         <GearWindow
           gear={loaded.value.gear ?? []}
           owner={name ?? hero?.name ?? loaded.value.profile.name}
-          hero={hero}
+          source={source}
+          id={hero?.id}
+          name={name}
           job={loaded.value.profile.job}
-          look={source.look}
           slot={slot}
           block={block}
           onPick={onWorn}

@@ -723,9 +723,23 @@ test("도우미는 캐릭터를 바꾸고 다른 사람의 정보와 복합 계�
   await expect(latest.locator(".found")).toContainText("안 함 별빛산책");
   await expect(latest.locator(".found")).toContainText("완료 아침이슬");
   await expect(latest.locator("details:not(.assist-feedback)")).toHaveCount(0);
+  const pictures = [];
+  const png = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 300, height: 300 });
+    canvas.getContext("2d").fillRect(121, 125, 50, 75);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  await page.route("**/api/person/look", (route) => {
+    pictures.push(route.request().postDataJSON());
+    return route.fulfill({ contentType: "image/png", body: Buffer.from(png, "base64") });
+  });
   await send("푸른노을 전투력");
   await expect(latest.locator(".record-key")).toHaveText("1억 2,345만 6,789");
   await expect(latest).toContainText("길드 아침숲");
+  await expect(latest.locator(".person-look .look")).toBeVisible();
+  await latest.getByRole("button", { name: "장비", exact: true }).click();
+  await expect(latest.locator(".gear-hero .look")).toBeVisible();
+  expect(pictures).toEqual([{ name: "푸른노을" }]);
   await send("푸른노을 무기 보여줘");
   await expect(latest.locator(".gear li")).toHaveCount(1);
   await latest.getByRole("button", { name: "스타포스" }).click();

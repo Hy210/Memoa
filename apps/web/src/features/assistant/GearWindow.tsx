@@ -1,7 +1,7 @@
-import type { GearItem, Hero } from "@memoa/core";
+import type { GearItem } from "@memoa/core";
 import { art } from "../../artwork";
-import { HeroLook, type LoadLook } from "../../components/HeroLook";
-import { Face } from "../../components/marks";
+import { PersonLook } from "./PersonLook";
+import type { ToolSource } from "./tools";
 
 /** 게임 장비창의 자리. 넥슨 응답의 slot 이름과 [줄, 칸] */
 const places: Record<string, [row: number, column: number]> = {
@@ -36,11 +36,12 @@ const SCALE = matchMedia("(max-width: 719px)").matches ? 1 : 2;
 interface Props {
   gear: readonly GearItem[];
   owner: string;
-  /** 내 캐릭터면 실제 모습을 가운데에 보여 준다 */
-  hero?: Hero;
-  /** 다른 사람이면 직업 그림을 쓴다 */
-  job?: string;
-  look?: LoadLook;
+  source: ToolSource;
+  /** 내 캐릭터의 id */
+  id?: string;
+  /** 다른 사람의 닉네임 */
+  name?: string;
+  job: string;
   /** 고른 자리 */
   slot?: string;
   /** 고를 수 없는 이유. 없으면 고를 수 있다 */
@@ -49,17 +50,11 @@ interface Props {
 }
 
 /** 게임 장비창처럼 착용 장비를 늘어놓고 눌러서 고르게 한다. */
-export function GearWindow({ gear, owner, hero, job, look, slot, block, onPick }: Props) {
+export function GearWindow({ gear, owner, source, id, name, job, slot, block, onPick }: Props) {
   return (
     <div className="gear-window" role="group" aria-label={`${owner} 착용 장비`}>
       <div className="gear-hero" aria-hidden="true" style={{ backgroundImage: `url(${art("town")})` }}>
-        {hero ? (
-          <HeroLook id={hero.id} load={look} scale={SCALE}>
-            <Face job={hero.job} />
-          </HeroLook>
-        ) : (
-          job && <Face job={job} />
-        )}
+        <PersonLook source={source} id={id} name={name} job={job} scale={SCALE} />
         <small>{owner}</small>
       </div>
       {Object.entries(places).map(([name, [gridRow, gridColumn]]) => {

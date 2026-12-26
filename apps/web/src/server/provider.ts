@@ -15,6 +15,18 @@ export function serverProvider(): Provider {
   const looks = new Map<string, Blob>();
   let day = 0;
   const now = () => Date.now() + offset;
+  async function picture(key: string, load: () => Promise<Response>): Promise<Blob | null> {
+    const today = kstDayStart(now());
+    if (day !== today) looks.clear();
+    day = today;
+    const kept = looks.get(key);
+    if (kept) return kept;
+    const response = await load();
+    if (response.status === 204) return null;
+    const blob = await response.blob();
+    looks.set(key, blob);
+    return blob;
+  }
   return {
     now,
     load: async () => sync(await read<Snapshot>("GET", "/dashboard")),
@@ -30,18 +42,8 @@ export function serverProvider(): Provider {
       sundayImage: async (id) => (await read<NoticeImage>("POST", "/sunday", { id })).image,
       person: (who, need) => read<import("@memoa/contracts").Person>("POST", "/person", { ...who, need }),
       sundayBenefits: async (id, parts) => (await read<import("@memoa/contracts").SundayBenefits>("POST", "/assistant/sunday", { id, parts })).benefits,
-      look: async (id) => {
-        const today = kstDayStart(now());
-        if (day !== today) looks.clear();
-        day = today;
-        const kept = looks.get(id);
-        if (kept) return kept;
-        const response = await request("GET", `/heroes/${encodeURIComponent(id)}/look`);
-        if (response.status === 204) return null;
-        const blob = await response.blob();
-        looks.set(id, blob);
-        return blob;
-      },
+      look: (id) => picture(id, () => request("GET", `/heroes/${encodeURIComponent(id)}/look`)),
+      personLook: (name) => picture("@" + name, () => request("POST", "/person/look", { name })),
       loadWeek: async week => sync(await read<Patch>("GET", "/revenue/" + encodeURIComponent(week))),
       plan: () => read<RefreshPlan>("POST", "/refresh/plan"),
       refresh: async (target) => {
