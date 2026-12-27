@@ -1,4 +1,5 @@
-import { customIn, hasMainAttack, items } from "./equipment";
+import { attackLines, customIn, items } from "./equipment";
+import { LEGEND_LINES } from "./grades";
 import type { Goal, Plan } from "./potential";
 import terms from "./vocabulary.json";
 
@@ -65,7 +66,9 @@ export function splitSides(question: string): [string, string] | null {
 
 /** 잠재능력에서 줄여 쓴 말을 규칙이 읽는 말로 바꾼다. ‘4초’만 적으면 쿨감이다. */
 export function tidy(question: string): string {
-  const text = question.replace(/^\s*(?:저거|그거|이거|그러면|그럼)[\s,]+/, "");
+  const text = question
+    .replace(/^\s*(?:저거|그거|이거|그러면|그럼|아니)[\s,]+/, "")
+    .replace(LEGEND_LINES, "");
   return /쿨/.test(text) ? text : text.replace(/(?<![\d.])([1-6])\s*초(?![가-힣]*(?:기|월|반))/g, " 쿨$1초");
 }
 
@@ -156,13 +159,16 @@ export function interpret(raw: string, last?: Plan, relation?: Relation): Reply 
     .replace(/(공|마)말고(마|공)(\d+)/, "$2$3");
   const plan = { item, additional, budget };
   // 무기·일반 보조에서 방무를 뺀 유효 줄은 보공과 한 종류의 공/마 %만 센다.
-  if (hasMainAttack(item) && !compare && !either && !change) {
+  if (attackLines(item, false) && !compare && !either && !change) {
     const target =
-      q.match(/^(공|마|물리|마법사)?(?:방무(?:를)?(?:빼고|제외하고|제외|없이)|노방무)(?:유효)?([123])줄$/) ??
-      q.match(/^(공|마|물리|마법사)?(?:유효)?([123])줄(?:방무(?:를)?(?:빼고|제외하고|제외|없이)|노방무)$/);
+      q.match(/^(공|마|물리|마법사)?(?:방무(?:를)?(?:빼고|뺀|제외하고|제외한|제외|없이|없는)|노방무)(?:유효)?([123])줄$/) ??
+      q.match(/^(공|마|물리|마법사)?(?:유효)?([123])줄(?:방무(?:를)?(?:빼고|제외하고|제외|없이)|노방무)$/) ??
+      q.match(/^(공|마|물리|마법사)?유효([123])줄$/) ??
+      // 옵션을 말하지 않은 ‘3줄’. 직전에 다른 옵션을 물었으면 그 옵션의 줄 수다
+      (!previous || /^[공마]보$/.test(previous.stat) ? q.match(/^()([23])줄$/) : null);
     if (target) {
-      const magic = target[1]?.startsWith("마") ?? (previous?.stat === "마" || previous?.stat === "마보");
-      const goal = { stat: magic ? "마보" : "공보", value: Number(target[2]), lines: true, exact: false };
+      const magic = (target[1] || undefined)?.startsWith("마") ?? (previous?.stat === "마" || previous?.stat === "마보");
+      const goal = { stat: attackLines(item, magic)!, value: Number(target[2]), lines: true, exact: false };
       return { kind: "plans", plans: [{ ...plan, goals: [[goal]] }] };
     }
   }

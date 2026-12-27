@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { eventsReady, isNickname, parseGear, parsePower, parseProfile, type Hero, type Notice } from "../src";
-import { answerEvents, checkName, fillItem, interpretAll, splitSides, starEquipment, tidy, gearBlock, interpret, mentionsWorn, namedEquipment, readRoute, spellWorn, toEquipment, withoutCall, withoutStars, wornItems, writeRoute, type StarQuery } from "../src/assistant";
+import { answerEvents, checkName, fillItem, interpretAll, joinAnswer, splitSides, starEquipment, takeCube, takeGrade, tidy, gearBlock, interpret, mentionsWorn, namedEquipment, readRoute, toEquipment, withoutCall, withoutStars, wornItems, writeRoute, type StarQuery } from "../src/assistant";
 
 const row = (slot: string, name: string, level: number, star: number, more = {}) => ({
   item_equipment_slot: slot, item_equipment_part: slot, item_name: name, item_icon: "https://open.api.nexon.com/static/maplestory/item/icon/A",
@@ -75,9 +75,9 @@ test("말한 장비를 착용 장비와 목록에서 찾는다", () => {
 test("낀 장비로 물은 잠재능력은 실제 장비로 바꿔 읽는다", () => {
   expect(mentionsWorn("지금 낀 무기 공30 얼마")).toBe(true);
   expect(mentionsWorn("미트라 공30")).toBe(false);
-  const reply = interpret(spellWorn("지금 낀 모자 쿨4초", gear));
+  const reply = interpret(fillItem("지금 낀 모자 쿨4초", gear, null).text);
   expect(reply.kind === "plans" && reply.plans[0]!.item.name).toBe("에테르넬 모자");
-  expect(spellWorn("지금 낀 벨트 힘30", gear)).toBe("지금 낀 벨트 힘30");
+  expect(fillItem("지금 낀 벨트 힘30", gear, null).text).toBe("지금 낀 벨트 힘30");
   expect(withoutStars("에테 장갑 쌍크에 18성이면 총 얼마")).toBe("에테 장갑 쌍크 총 얼마");
   expect(withoutStars("에테 모자 쿨4초랑 22성 다 하면 얼마")).toBe("에테 모자 쿨4초 다 하면 얼마");
   expect(withoutStars("앜장 쌍크 17에서 22성까지 노작 5억")).toBe("앜장 쌍크");
@@ -143,7 +143,7 @@ test("스타포스 다음에 장비 없이 물은 잠재능력도 읽는다", ()
   expect(starEquipment("@신발", gear)!.name).toBe("아케인셰이드 신발");
   expect(starEquipment("#거대한 공포", [])!.name).toBe("거대한 공포");
   const read = (question: string, before = hat) => {
-    const reply = interpretAll(fillItem(tidy(question), gear, before));
+    const reply = interpretAll(fillItem(tidy(question), gear, before).text);
     return reply.kind === "plans"
       ? reply.plans.map(({ item, additional, goals }) => [
           item.name,
@@ -166,7 +166,7 @@ test("스타포스 다음에 장비 없이 물은 잠재능력도 읽는다", ()
     ["거대한 공포", "에디", "럭", 14],
   ]);
   // 다른 부위를 말하면 직전 장비로 채우지 않는다
-  expect(fillItem("장갑 쌍크", gear, hat)).toBe("장갑 쌍크");
+  expect(fillItem("장갑 쌍크", gear, hat).text).toBe("장갑 쌍크");
   expect(splitSides("에디 말고 윗잠 공30")).toBeNull();
   expect(splitSides("윗잠 에디 둘 다")).toBeNull();
   expect(tidy("10초 뒤에")).toBe("10초 뒤에");
@@ -177,4 +177,43 @@ test("스타포스 다음에 장비 없이 물은 잠재능력도 읽는다", ()
     true,
     true,
   ]);
+});
+
+test("착용한 장비와 지금 등급으로 등업과 3줄 비용을 함께 읽는다", () => {
+  const worn = (slot: string, name: string, level: number, main: string | null, additional: string | null = null) =>
+    ({ ...gear[0]!, slot, kind: slot, name, level, potential: main ? { grade: main, lines: [] } : null, additional: additional ? { grade: additional, lines: [] } : null });
+  const mine = [
+    worn("보조무기", "합성 매그넘", 100, "유니크", "에픽"), worn("무기", "합성 피스톨", 200, "레전드리"), worn("엠블렘", "합성 엠블렘", 200, "에픽"),
+    worn("반지1", "합성 링", 200, "유니크"), worn("반지2", "다른 합성 링", 200, "유니크"), worn("신발", "합성 신발", 200, null),
+  ];
+  const read = (question: string, magic = false) => {
+    const { text, worn: used } = fillItem(question, mine, null, magic);
+    const grade = takeGrade(takeCube(withoutCall(text)).text);
+    const reply = grade.kind === "plans" || grade.kind === "ask" ? grade : interpretAll(tidy(grade.kind === "rest" ? grade.text : text));
+    if (reply.kind !== "plans") return reply.kind === "ask" ? reply.message : reply.kind;
+    const [plan] = reply.plans;
+    const { start, miracle } = grade.kind === "rest" ? grade : plan!;
+    return [used?.name, plan!.item.name, plan!.additional ? "에디" : "윗잠", plan!.goals.flat().map((g) => g.stat + g.value).join() || "등업", start, !!miracle];
+  };
+  const asked = "미라클 기준 보조 등업 비용과, 윗잠 레전 3줄 기댓값";
+  const right = ["합성 매그넘", "100제 보조무기", "윗잠", "공보3", "유니크", true];
+  // 신고된 대화
+  expect(read(asked)).toEqual(right);
+  expect(read(joinAnswer(asked, "지금 내가 착용중인거")!)).toEqual(right);
+  expect(read(joinAnswer(asked, "아니 내 보조무기")!)).toEqual(right);
+  expect(read(joinAnswer(asked, "유니크")!)).toEqual(right);
+  expect(read("보조 등업 비용")).toEqual(["합성 매그넘", "100제 보조무기", "윗잠", "등업", "유니크", false]);
+  expect(read("내 보조 에디 등업")).toEqual(["합성 매그넘", "100제 보조무기", "에디", "등업", "에픽", false]);
+  expect(read("내 보조 레전 보보공")).toEqual(["합성 매그넘", "100제 보조무기", "윗잠", "보2,공1", "유니크", false]);
+  expect(read("내 보조 방무 없는 세줄", true)).toEqual(["합성 매그넘", "100제 보조무기", "윗잠", "마보3", "유니크", false]);
+  expect(read("엠블렘 3줄")).toEqual(["합성 엠블렘", "200제 엠블렘", "윗잠", "공3", "에픽", false]);
+  // 말한 등급이 먼저다. 레전드리면 옵션만 계산한다
+  expect(read("에픽에서 보조 유효 3줄")).toEqual(["합성 매그넘", "100제 보조무기", "윗잠", "공보3", "에픽", false]);
+  expect(read("내 무기 등업이랑 3줄")).toEqual(["합성 피스톨", "200제 무기", "윗잠", "공보3", undefined, false]);
+  expect(read("내 무기 등업 비용")).toContain("이미 레전드리");
+  // 알 수 없으면 되묻고, 읽지 못한 옵션을 빼고 답하지 않는다
+  expect(read("신발 등업 비용")).toContain("지금 등급이 무엇인가요");
+  expect(read("반지 드메")).toContain("어느 장비인가요");
+  expect(read("유니크에서 200제 신발 등업이랑 3줄")).toContain("옵션 목표를 읽지 못했어요");
+  for (const other of ["이번 주 숙제", "내 전투력", "보조 보보공", "고마워"]) expect(joinAnswer(asked, other), other).toBeNull();
 });

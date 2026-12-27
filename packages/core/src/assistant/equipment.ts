@@ -39,6 +39,10 @@ export const level = (item: Equipment) => Number(item.table.split("-")[1]);
 /** 공격력·마력과 보공이 함께 나오는 부위 */
 export const hasMainAttack = (item: Equipment) => [1, 3, 4, 5].includes(partOf(item));
 
+/** 옵션 이름 없이 ‘3줄’이라고 할 때 세는 것. 보공이 없는 엠블렘은 공격력(마력)만 센다. 다른 부위는 null */
+export const attackLines = (item: Equipment, magic: boolean): string | null =>
+  hasMainAttack(item) ? (magic ? "마보" : "공보") : partOf(item) === 2 ? (magic ? "마" : "공") : null;
+
 export const customLevels = { min: 120, max: 300 };
 const made = new Map<string, Equipment>();
 /** 목록에 없는 장비. 같은 부위와 레벨은 같은 객체를 돌려준다. */

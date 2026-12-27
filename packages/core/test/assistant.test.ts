@@ -123,7 +123,8 @@ test("제네무기 방무 제외는 보공과 공 또는 마 한 종류만 합�
   expect(describe(magic.goals)).toContain("마력%");
   expect(estimate(magic)?.p).toBeCloseTo(result.p, 12);
   expect(estimate(plan("500억 안에?", p))?.rolls).toBe(1111);
-  expect(interpret("미트라 방무 빼고 3줄").kind).toBe("ask");
+  // 엠블렘에는 보공이 없어 공격력만 센다
+  expect(plan("미트라 방무 빼고 3줄").goals).toEqual([[{ stat: "공", value: 3, lines: true, exact: false }]]);
 });
 
 const goal = (stat: string, value: unknown, unit = "%", exact = false) => ({ stat, value, unit, exact });

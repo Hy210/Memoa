@@ -1,4 +1,4 @@
-import { customIn, items, type Equipment } from "./equipment";
+import { attackLines, customIn, items, type Equipment } from "./equipment";
 import type { Goal, Plan } from "./potential";
 
 type Clue = Goal & { at: number };
@@ -140,6 +140,13 @@ export function findClues(raw: string, last?: Plan): Clues {
     exact: clues.exact,
   });
   const lineOnly = /[크드메]/;
+  const attack = found[0] ?? last?.item;
+  // 무기·보조·엠블렘의 ‘방무 없는 3줄’, ‘유효 3줄’은 보공과 공격력(마력)의 합계다. 앞에서 방무는 ‘방’으로 바뀌었다
+  if (attack && attackLines(attack, false))
+    each(
+      /(공|마법사|마|물리)?(?:(?:방(?:를)?(?:빼고|뺀|제외하고|제외한|제외|없이|없는)|노방)(?:유효)?([123])줄|유효([123])줄(?:방(?:를)?(?:빼고|제외하고|제외|없이)|노방)?|(?<![가-힣])([123])줄(?:방(?:를)?(?:빼고|제외하고|제외|없이)|노방))/g,
+      (m) => [goal(attackLines(attack, !!m[1]?.startsWith("마"))!, Number(m[2] ?? m[3] ?? m[4]), "줄")],
+    );
   each(/쌍(보공|[크드메보공마])/g, (m) => [goal(m[1] === "보공" ? "보" : m[1]!, 2, "줄")]);
   each(/보공?(\d+)(줄)?%?/g, (m) => [goal("보", Number(m[1]), m[2] || Number(m[1]) <= 3 ? "줄" : "%")]);
   each(/(?<![가-힣])([보공마방]{3}|크크[힘덱인럭올크]?|드드[메드]?|메메[드메]?|드메|메드)/g, (m) => {
@@ -162,6 +169,9 @@ export function findClues(raw: string, last?: Plan): Clues {
     if (stat === "쿨" ? value > 6 || m[2] === "%" : value < 9 || m[2] === "초") return null;
     return [goal(stat, value, stat === "쿨" ? "초" : "%")];
   });
+  // 옵션을 말하지 않은 ‘3줄’도 같은 뜻이다
+  if (attack && attackLines(attack, false) && !clues.goals.length && !droppedAny && (!before || /^[공마]보$/.test(before.stat)))
+    each(/(?<!\d)([23])줄/g, (m) => [goal(before?.stat ?? attackLines(attack, false)!, Number(m[1]), "줄")]);
   // ‘마력이면?’, ‘인트 말고 덱스면’은 직전 목표의 옵션만 바꾼다.
   if (before && !clues.goals.length && !droppedAny)
     for (const m of q.matchAll(

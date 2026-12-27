@@ -1,6 +1,7 @@
 import type { GearItem } from "../gear";
 import { findClues } from "./clues";
 import { customItem, items, level, partOf, parts, type Equipment } from "./equipment";
+import { asksRise, grades, saysGrade } from "./grades";
 import { starBlock } from "./starforce";
 
 const squash = (text: string) => text.normalize("NFKC").replace(/\s/g, "").toLowerCase();
@@ -32,6 +33,8 @@ export function toEquipment(gear: GearItem): Equipment | null {
   return (
     items.find((item) => squash(item.name) === name) ??
     items.find((item) => partOf(item) === part && level(item) === gear.level && name.startsWith(squash(item.name).slice(0, 4))) ??
+    // ‘100제 보조무기’처럼 이름 대신 레벨로 적어 둔 장비
+    items.find((item) => partOf(item) === part && level(item) === gear.level && /^\d+제 /.test(item.name)) ??
     customItem(part, gear.level)
   );
 }
@@ -86,16 +89,6 @@ const WORN =
 /** 착용 장비를 가리키는 말이 있는가 */
 export const mentionsWorn = (question: string): boolean => WORN.test(question);
 
-/** ‘지금 낀 무기 공30’을 잠재능력 규칙이 읽는 ‘제네시스무기 공30’으로 바꾼다. 착용 장비가 아니면 그대로 둔다. */
-export function spellWorn(question: string, gear: readonly GearItem[]): string {
-  if (!mentionsWorn(question)) return question;
-  const rest = question.replace(WORN, "");
-  const found = words.find(({ word }) => rest.includes(word));
-  const item = found && gear.find((x) => gearPart(x) === found.id);
-  const equipment = item && toEquipment(item);
-  return equipment ? rest.replace(found.word, equipment.name.replace(/\s/g, "")) : question;
-}
-
 /** 스타포스 질문에 적은 장비를 계산기의 장비로 바꾼다. @는 착용 자리, #는 끼지 않은 장비다. */
 export function starEquipment(said: string, gear: readonly GearItem[]): Equipment | null {
   if (said.startsWith("@")) {
@@ -106,16 +99,68 @@ export function starEquipment(said: string, gear: readonly GearItem[]): Equipmen
   return (worn && toEquipment(worn)) ?? namedEquipment(said.replace(/^#/, ""));
 }
 
+/** 장비 이름 없이 말한 부위. 직전 답의 장비를 이을지 정하는 데 쓴다 */
+export const saidPart = (question: string): number | undefined =>
+  findClues(question).items.length ? undefined : words.find(({ word }) => question.includes(word))?.id;
+
+export interface Filled {
+  text: string;
+  /** 질문의 빈칸을 채운 착용 장비 */
+  worn?: GearItem;
+}
+/** 착용 장비의 지금 등급을 질문 앞에 적는다. 등급을 이미 말했거나 윗잠과 에디의 등급이 다르면 두지 않는다. */
+function withGrade(text: string, worn: GearItem): string {
+  if (saysGrade(text)) return text;
+  const additional = /에디|아랫잠|밑잠/.test(text);
+  const found = [...(additional ? [worn.additional] : []), ...(!additional || /윗잠/.test(text) ? [worn.potential] : [])].map((x) => x?.grade);
+  const grade = grades.find((x) => found.every((y) => y === x));
+  return grade && (grade !== "레전드리" || asksRise(text)) ? `${grade}에서 ${text}` : text;
+}
+
 /**
- * 장비가 빠진 잠재능력 질문을 채운다. 착용 장비를 가리키면 그 장비를, 아니면 직전 스타포스 답의 장비를 쓴다.
- * 다른 부위를 말했으면 직전 장비로 채우지 않는다.
+ * 장비가 빠진 잠재능력 질문을 채운다. ‘내’라고 하거나 부위만 말하면 착용 장비와 그 등급을, 아니면 직전 스타포스 답의 장비를 쓴다.
+ * 착용한 것이 여러 개인 부위는 ‘내’라고 했을 때만 첫 번째를 쓴다. magic이면 ‘3줄’의 공격력을 마력으로 바꾼다.
  */
-export function fillItem(question: string, gear: readonly GearItem[], before: Equipment | null): string {
-  if (findClues(question).items.length) return question;
-  const spelled = spellWorn(question, gear);
-  if (spelled !== question || !before) return spelled;
-  const part = words.find(({ word }) => question.includes(word));
-  if (part && part.id !== partOf(before)) return question;
-  const name = before.name.replace(/\s/g, "");
-  return part ? question.replace(part.word, name) : `${name} ${question}`;
+export function fillItem(question: string, gear: readonly GearItem[], before: Equipment | null, magic = false): Filled {
+  const own = mentionsWorn(question);
+  const rest = own ? question.replace(WORN, "") : question;
+  const [named] = findClues(rest).items;
+  const part = named ? undefined : words.find(({ word }) => rest.includes(word));
+  const alike = gear.filter((x) => (named ? toEquipment(x)?.name === named.name : !!part && gearPart(x) === part.id));
+  const same = part && before && part.id === partOf(before);
+  const worn = own || (part && !same && alike.length === 1) ? alike[0] : undefined;
+  const item = worn ? toEquipment(worn) : before && (!part || same) ? before : null;
+  // 착용 장비를 찾지 못했으면 말한 그대로 둔다
+  if (!named && !item) return { text: question };
+  const name = item?.name.replace(/\s/g, "");
+  let text = named || !name ? rest : part ? rest.replace(part.word, name) : `${name} ${rest}`;
+  if (magic && findClues(text).goals.some(({ stat, lines }) => lines && (stat === "공보" || (stat === "공" && !/공/.test(rest)))))
+    text = text.replace(/(?:방무|노방무|유효|(?:[123]|한|두|세)\s*줄)/, (word) => (/줄/.test(word) ? "마법사 유효 " : "마법사 ") + word);
+  return worn ? { text: withGrade(text, worn), worn } : { text };
+}
+
+const gradeWords = /(레어|에픽|유니크|유닉|레전드리|레전더리|레전)(?:\s*등급)?/;
+/** 되물은 말에 장비나 등급만 짧게 답했으면 앞 질문에 이어 붙인다. 새 질문이면 null */
+export function joinAnswer(asked: string, answer: string): string | null {
+  const own = mentionsWorn(answer);
+  let left = own ? answer.replace(WORN, " ") : answer;
+  const grade = left.match(gradeWords)?.[1];
+  left = left.replace(gradeWords, " ");
+  const [item] = findClues(left).items;
+  const part = item ? undefined : words.find(({ word }) => left.includes(word))?.word;
+  if (!own && !grade && !item && !part) return null;
+  const known = item ? [item.name, ...item.aliases].sort((a, b) => b.length - a.length) : part ? [part] : [];
+  left = squash(left);
+  const said = known.find((word) => left.includes(squash(word)));
+  if (said) left = left.replace(squash(said), "");
+  else if (item) left = left.replace(/\d{3}(?:제|렙|레벨)/, "").replace(words.find(({ word }) => left.includes(word))?.word ?? "", "");
+  if (left.replace(/아니|지금|현재|장비|등급|이거|그거|[거것꺼걸껄]|에서|인데|이야|기준|으로|이요|[은는이가을를로야요임.,?!~]/g, "")) return null;
+  // 장비를 새로 말했으면 앞 질문의 부위 이름을 바꾼다
+  let text = asked;
+  if (item || part) {
+    const name = item ? item.name.replace(/\s/g, "") : part!;
+    const old = words.find(({ word }) => text.includes(word))?.word;
+    text = old && !findClues(text).items.length ? text.replace(old, name) : `${name} ${text}`;
+  }
+  return `${grade ? `${grade}에서 ` : ""}${own ? "내 " : ""}${text}`;
 }

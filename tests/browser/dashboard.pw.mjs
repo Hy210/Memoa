@@ -763,6 +763,48 @@ test("도우미는 오래된 이벤트를 갱신하고 썬데이 혜택을 스�
   await expect(latest.locator("article")).toContainText("아케인셰이드 신발");
 });
 
+test("도우미는 착용 장비의 등급으로 등업과 3줄을 계산하고 되물은 말의 답을 이어 읽는다", async ({ page }) => {
+  const heroes = [{ id: "h", name: "별빛산책", world: "루나", job: "메카닉", level: 280, account: 0 }];
+  await page.route("**/api/dashboard", (route) => route.fulfill({ json: { ...dashboard, heroes, tracked: ["h"] } }));
+  await page.route("**/api/person/look", (route) => route.fulfill({ status: 204 }));
+  await page.route("**/api/person", (route) =>
+    route.fulfill({
+      json: {
+        profile: { name: "별빛산책", world: "루나", job: "메카닉", level: 280, guild: null },
+        gear: [
+          gearRow("보조무기", "합성 매그넘", 100, 0, { potential: { grade: "유니크", lines: ["공격력 +9%"] } }),
+          gearRow("신발", "합성 신발", 200, 17, { potential: null }),
+        ],
+      },
+    }),
+  );
+  let asked = 0;
+  await page.route("**/api/assistant/route", (route) => {
+    asked++;
+    return route.fulfill({ status: 503, json: { code: "unavailable" } });
+  });
+  await page.goto("/#/assistant");
+  const input = page.getByLabel("도우미에게 질문");
+  const latest = page.locator(".exchange").last();
+  const send = async (q) => {
+    await input.fill(q);
+    await input.press("Enter");
+    await expect(latest.locator(".assist-question")).toHaveText(q);
+  };
+  await send("미라클 기준 보조 등업 비용과, 윗잠 레전 3줄 기댓값");
+  await expect(latest.locator("h3")).toHaveText("공격력%·보공 합계 3줄 이상");
+  await expect(latest).toContainText("착용 중인 합성 매그넘 기준 · 지금 유니크");
+  await expect(latest).toContainText("방무 제외");
+  // 알 수 없는 등급만 되묻고, 짧은 답을 앞 질문에 잇는다
+  await send("신발 등업 비용");
+  await expect(latest).toContainText("지금 등급이 무엇인가요?");
+  await send("에픽");
+  await expect(latest.locator("h3")).toHaveText("등업");
+  await expect(latest).toContainText("200제 신발");
+  expect(asked).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 test("오류 신고는 고른 범위를 이름을 가려 보여 준 그대로 보낸다", async ({ page }) => {
   const heroes = [{ id: "h", name: "별빛산책", world: "루나", job: "팬텀", level: 280, account: 0 }];
   await page.route("**/api/dashboard", (route) => route.fulfill({ json: { ...dashboard, heroes, tracked: ["h"] } }));

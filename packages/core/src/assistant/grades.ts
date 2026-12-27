@@ -1,6 +1,6 @@
 import { findClues } from "./clues";
 import { cubeOf, type CubeId } from "./cubes";
-import { level, type Equipment } from "./equipment";
+import { attackLines, level, type Equipment } from "./equipment";
 import type { Plan } from "./potential";
 
 export const grades = ["레어", "에픽", "유니크", "레전드리"] as const;
@@ -94,7 +94,9 @@ const START = new RegExp(`(${low})${from}`);
 const TOP = new RegExp(`(?:${legend})\\s*(?:등급)?\\s*(?:기준으로|기준|에서는|에서|부터|인데|상태인데|상태)`);
 const go = "가는데|가는거|가는|가려면|가면|가고\\s*싶은데|올리는데|올리는|올리려면|올리면|만드는|만들려면|찍는|찍으려면|찍으면|띄우는|띄우려면|하는|하려면|하면|등업|승급";
 const END = new RegExp(`(${low}|${legend})\\s*(?:등급)?\\s*(?:(?:까지|으로|로)\\s*(?:${go})?|${go}|가(?=\\s|$))`);
-const RISE = /(?:등급\s*업|등업|승급|등급\s*상승)\s*(?:비용|비|값)?\s*(?:도|까지|은|는|을|를)?\s*(?:포함된\s*거야|포함된\s*거|포함하면|포함해서|포함해줘|포함한|포함|합쳐서|합치면|더하면|더해서)?/;
+/** ‘레전 3줄’의 레전. 옵션은 늘 레전드리에서 계산하므로 뺀다 */
+export const LEGEND_LINES = /레전(?:드리|더리)?\s*(?:등급)?\s*(?=유효|방무|노방무|(?:[123]|한|두|세)\s*줄|[공마보]{2,3}(?![가-힣]))/g;
+const RISE = /(?:등급\s*업|등업|승급|등급\s*상승)\s*(?:비용|비|값)?\s*(?:도|까지|은|는|을|를)?\s*(?:포함된\s*거야|포함된\s*거|포함하면|포함해서|포함해줘|포함한|포함|합쳐서|합치면|더하면|더해서)?(?:(?:과|와|이랑|랑|하고)(?=[\s,]|$))?/;
 const MIRACLE = /미라클\s*(?:타임)?\s*(?:때는|때|에는|에|이면|면|기준으로|기준|적용하면|적용)?/;
 
 const tail = "(?:쌓였을\\s*때|쌓였으면|쌓였는데|쌓였어|쌓였고|쌓였|쌓인\\s*상태|쌓인|쌓임|쌓았는데|쌓았어|쌓아둠|쌓고|찼는데|찼어|있는데|있으면|있어|인데|이면|이야|임)?";
@@ -102,6 +104,10 @@ const unit = "\\s*(?:회|번|스택|스텍|개)?\\s*(?:정도|쯤)?\\s*";
 // 앞에 한글이 붙으면 캐릭터 이름 같은 다른 말이다
 const LEFT = /(?<![가-힣])(?:천장|보장|스택)\s*(?:까지|횟수)?\s*(?:이|은|는)?\s*(\d{1,3})\s*(?:회|번|스택|개)?\s*(?:정도|쯤)?\s*(?:밖에\s*안\s*)?남(?:았는데|았어|았으면|았을\s*때|았|은\s*상태|음)/;
 const STACK = new RegExp(`(?<![가-힣])(?:천장|보장|스택)\\s*(?:횟수|스택)?\\s*(?:이|은|는|을|가)?\\s*(?:지금|현재)?\\s*(\\d{1,3})${unit}${tail}|(\\d{1,3})\\s*(?:스택|스텍)\\s*${tail}|(\\d{1,3})\\s*(?:회|번)?\\s*쌓(?:였을\\s*때|였으면|였는데|였어|였|인\\s*상태|인|임)`);
+
+/** 지금 등급을 말했는가. 말했으면 착용 장비의 등급으로 채우지 않는다 */
+export const saysGrade = (question: string): boolean => START.test(question) || TOP.test(question);
+export const asksRise = (question: string): boolean => RISE.test(question) || END.test(question);
 
 export type GradeReading =
   /** 등급 말이 없다 */
@@ -116,7 +122,7 @@ export type GradeReading =
  * last는 직전 계산 조건, cube는 질문에 적은 큐브다.
  */
 export function takeGrade(question: string, last?: Plan, cube?: CubeId): GradeReading {
-  let text = question.normalize("NFKC");
+  let text = question.normalize("NFKC").replace(LEGEND_LINES, "");
   const take = (pattern: RegExp) => {
     const found = text.match(pattern);
     if (found) text = text.replace(found[0], " ");
@@ -130,7 +136,8 @@ export function takeGrade(question: string, last?: Plan, cube?: CubeId): GradeRe
   const reset = !start && !!take(TOP);
   const end = names[take(END)?.[1] ?? ""];
   const rise = !!take(RISE);
-  text = text.replace(/\s+/g, " ").replace(/^[\s,.]+|[\s,]+$/g, "").trim();
+  // 등급 말을 떼어 낸 자리에 남은 쉼표도 뺀다
+  text = text.replace(/\s+,\s*|\s+/g, " ").replace(/^[\s,.]+|[\s,]+$/g, "").trim();
   if (!start && !reset && !end && !rise && counted === undefined && !(miracle && last?.start)) return { kind: "none" };
 
   const clues = findClues(text, last);
@@ -154,6 +161,10 @@ export function takeGrade(question: string, last?: Plan, cube?: CubeId): GradeRe
       choices: lower.length ? lower.map((grade) => `${about && last && !end ? `${grade}에서 시작` : `${grade}에서 ${clues.goals.length ? "" : `${until}까지`} ${text}`.replace(/\s+/g, " ").trim()}${counted === undefined ? "" : `, 천장 ${counted}${left === undefined ? "" : " 남음"}`}`) : [],
     };
   }
+  if (reset && rise && item && !clues.goals.length) {
+    const lines = attackLines(item, false);
+    return { kind: "ask", message: "이미 레전드리라 더 올릴 등급이 없어요. 옵션 목표를 알려 주시면 비용을 계산해 드려요.", choices: lines ? [`${item.name} 유효 3줄`] : [] };
+  }
   const side = clues.side ? clues.side === "에디" : !moved && (last?.additional ?? false);
   const limit = begin && guarantee(side, begin, cube ?? (moved ? undefined : last?.cube));
   // 남은 횟수로 말하면 쌓인 횟수로 바꾼다. 보장이 없는 큐브면 그대로 넘겨 계산에서 빠지게 한다.
@@ -175,6 +186,13 @@ export function takeGrade(question: string, last?: Plan, cube?: CubeId): GradeRe
       kind: "ask",
       message: "등업 비용은 장비 레벨에 따라 달라요. 어느 장비인가요?",
       choices: ["160제 모자", "200제 모자", "250제 모자"].map((name) => `${begin}에서 ${until}까지 ${name}${clues.side === "에디" ? " 에디" : ""}${counted === undefined ? "" : `, 천장 ${counted}${left === undefined ? "" : " 남음"}`}`),
+    };
+  // 읽지 못한 목표를 빼고 등업 비용만 답하지 않는다
+  if (/\d\s*(?:줄|%|퍼|초)|(?:한|두|세)\s*줄|유효|쌍|[공마보]{2}/.test(text))
+    return {
+      kind: "ask",
+      message: "등업과 함께 물은 옵션 목표를 읽지 못했어요. 옵션 이름과 수치를 함께 적어 주세요.",
+      choices: [`${begin}에서 ${until}까지 ${item.name}${side ? " 에디" : ""}`],
     };
   return { kind: "plans", stack, plans: [{ item, additional: side, goals: [], start: begin, end: until, budget: clues.budget, miracle }] };
 }
