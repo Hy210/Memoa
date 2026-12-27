@@ -113,8 +113,8 @@ export function BossBoard({ heroes, weeks, now, onOpen }: Props) {
         <h2>보스 통합</h2>
         <p>
           이번 주 완료 <b>{cleared} / {total}</b>
-          {away > 0 && <small>접속 전 {away}명</small>}
-          {outdated > 0 && <small>이번 주 기록 없음 {outdated}명</small>}
+          {away > 0 && <small> · 접속 전 {away}명</small>}
+          {outdated > 0 && <small> · 이번 주 기록 없음 {outdated}명</small>}
         </p>
         <Toggle label="남은 보스만" on={pendingOnly} onChange={setPendingOnly} />
       </div>
