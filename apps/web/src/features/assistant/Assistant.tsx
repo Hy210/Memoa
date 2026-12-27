@@ -12,6 +12,7 @@ import { ManualDialog } from "./ManualDialog";
 import { PersonCard } from "./PersonCard";
 import { planLabel, PotentialCard, settled, Together } from "./PotentialCard";
 import { RecordCard } from "./RecordCard";
+import { draftReport } from "./report";
 import { examples } from "./shortcuts";
 import { StarCard } from "./StarCard";
 import { StarDialog } from "./StarDialog";
@@ -22,7 +23,7 @@ import "./assistant.css";
 interface Props extends Omit<DialogueOptions, "hero" | "records"> {
   look?: LoadLook;
   records: Omit<ToolSource, "me" | "look">;
-  feedback?: Parameters<typeof Feedback>[0]["feedback"];
+  report?: Parameters<typeof Feedback>[0]["report"];
 }
 /** 열려 있는 강화 창. turn이 있으면 그 답의 조건을 바꾼다 */
 type Enhance =
@@ -39,7 +40,7 @@ export default function Assistant({
   aiUsage,
   readQuestion,
   routeQuestion,
-  feedback,
+  report,
   onExpired,
 }: Props) {
   const [picked, setPicked] = useState<string>();
@@ -71,6 +72,13 @@ export default function Assistant({
     setEnhance(null);
     dialogue.send(...args);
   };
+  /** 그 답에 보이는 글자. 질문과 신고 칸은 뺀다 */
+  function shown(id: number) {
+    const parts = list.current?.querySelectorAll<HTMLElement>(
+      `[data-turn="${id}"] > :not(.assist-question, .assist-feedback)`,
+    );
+    return [...(parts ?? [])].map((el) => el.innerText.trim()).join("\n");
+  }
   function calculate(plan: Plan) {
     setEnhance(null);
     dialogue.calculate(plan);
@@ -162,7 +170,7 @@ export default function Assistant({
           </div>
         )}
         {turns.map((t) => (
-          <div key={t.id} className="exchange">
+          <div key={t.id} className="exchange" data-turn={t.id}>
             <button
               type="button"
               title="질문 수정"
@@ -228,7 +236,13 @@ export default function Assistant({
                 {t.status}
               </small>
             )}
-            <Feedback feedback={feedback} onExpired={onExpired} />
+            {report && usage?.reports && !t.thinking && (
+              <Feedback
+                report={report}
+                draft={(scope) => draftReport(turns, t.id, scope, records.heroes, shown)}
+                onExpired={onExpired}
+              />
+            )}
           </div>
         ))}
       </div>

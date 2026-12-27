@@ -76,6 +76,7 @@
 | POST /api/person | 캐릭터의 전투력이나 착용 장비. 내 캐릭터는 id, 다른 사람은 닉네임 | 만료됐을 때 최대 3회 |
 | POST /api/person/look | 닉네임으로 찾은 캐릭터의 실제 모습(PNG). 없으면 204 | 기본 정보가 만료됐을 때 최대 2회. 그림은 하루 한 번 |
 | POST /api/assistant/route, /read, /relation | 질문 해석. Workers AI만 부른다 | 없음 |
+| POST /api/assistant/report | 오류 신고. 디스코드 봇이 포럼 글로 올린다 | 없음 |
 | POST /api/assistant/sunday | 썬데이 공지 그림에서 읽은 혜택. 공지마다 한 번만 읽는다 | 없음 |
 | POST /api/guild/alert | 기기별 웹 푸시 구독 관리 | 없음 |
 | PUT /api/tracked | 선택 일괄 저장 | 없음 |
@@ -162,3 +163,15 @@
 실계정에서 기기별로 기준 캐릭터 하나를 등록한다. D1 마이그레이션 0008을 적용하면 VAPID 키 쌍은 처음 등록할 때 만들어진다. 개인 키와 구독 주소는 기존 KEY_SECRET으로 암호화한다. 연결 해제나 추적 해제 시 구독 행을 지운다. 알림은 로그인 세션과 별개이므로 공용 기기에서는 로그아웃 전에 꺼 둔다.
 
 운영 Worker가 수요일 10시, 12시, 18시 KST에 미발송 기기를 확인한다. 기존 연결의 호출 간격, 429 차단, 24시간 한도를 적용하고 결과를 15분간 재사용한다. 발송 전 날짜로 중복을 막고 404·410 응답은 구독을 지운다. 푸시 본문은 비어 있고 서비스 워커가 고정 문구를 표시한다. 오프라인 캐시는 만들지 않는다.
+
+### 오류 신고 디스코드
+
+신고 한 건이 비공개 포럼 채널의 글 하나가 된다. 봇 설정이 없으면 신고 버튼을 보여 주지 않는다.
+
+1. 디스코드 서버에 비공개 **포럼** 채널을 만들고 태그 `신규`와 `완료`를 추가한다.
+2. [개발자 포털](https://discord.com/developers/applications)에서 앱을 만들고 Bot 화면에서 토큰을 발급한다. 사람이 단 댓글까지 읽으려면 같은 화면에서 Message Content Intent를 켠다. Public Bot은 끈다.
+3. OAuth2의 URL Generator에서 `bot`을 고르고 View Channels, Send Messages, Send Messages in Threads, Attach Files, Read Message History, Manage Threads 권한으로 초대한다. 비공개 채널의 권한에도 봇을 추가한다.
+4. `apps/api/.dev.vars`에 `DISCORD_BOT_TOKEN`과 `DISCORD_REPORT_CHANNEL`(채널 ID)을 넣고 `npm run reports -- check`로 확인한다.
+5. `npm run deploy`가 운영에 없는 값만 옮긴다. 토큰을 바꾸면 `wrangler secret put`으로 직접 넣는다.
+
+매일 03:30 KST에 30일이 지난 글을 한 번에 20개까지 지운다. 실패한 글은 다음 날 다시 지운다. 디스코드가 글을 만들고도 응답이 8초를 넘기면 앱은 실패로 처리하므로 그 글은 자동으로 지워지지 않는다. `npm run reports -- remove 번호`로 지운다. 로컬에서 보낸 신고는 번호 앞에 L이 붙는다.

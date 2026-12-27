@@ -36,7 +36,7 @@ export function serverProvider(): Provider {
     saveParty: async (week, heroId, name, size) => sync(await read<Patch>("PATCH", "/revenue/party", { week, heroId, name, size })),
     live: {
       guild: guildService,
-      feedback: async reason => void (await request("POST", "/assistant/feedback", { reason })),
+      report: async report => void (await request("POST", "/assistant/report", { ...report })),
       suggest: phrase => read<RelationAnswer>("POST", "/assistant/relation", { phrase }),
       aiUsage: () => read<AiUsage>("GET", "/assistant/usage"),
       routeQuestion: (question, last) => read<ReadingAnswer>("POST", "/assistant/route", { question, last }),

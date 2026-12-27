@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node scripts/secret.mjs && wrangler d1 migrations apply DB --local && wrangler dev",
     "invite": "node scripts/invite.mjs",
+    "reports": "node scripts/reports.mjs",
     "deploy": "node scripts/deploy.mjs"
   },
   "dependencies": {

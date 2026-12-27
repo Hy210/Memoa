@@ -3,7 +3,8 @@ export type RelationAnswer = { relation: "비교" | "동시" | "대안" | "변�
 /** Gemma가 만든 JSON. 화면은 core의 crossCheck를 거친 조건만 쓴다. */
 export type ReadingAnswer = { answer: unknown };
 /** 오늘(UTC) 쓴 Workers AI 사용량과 하루 한도. 단위는 Neurons. account가 아니면 메모아가 쓴 양만 센 값이다 */
-export type AiUsage = { used: number; limit: number; account: boolean };
+/** reports는 오류 신고를 받을 수 있는지다 */
+export type AiUsage = { used: number; limit: number; account: boolean; reports: boolean };
 /** 캐릭터 정보. 요청한 것만 들어 있다 */
 export interface Person {
   profile: Profile;
@@ -13,7 +14,24 @@ export interface Person {
 }
 /** 썬데이 메이플 공지 그림에서 읽은 혜택 제목. 아직 읽지 않았으면 null */
 export type SundayBenefits = { benefits: string[] | null };
-export type AssistantIssue = "장비" | "옵션" | "수치" | "맥락" | "계산";
+export const REPORT_REASONS = ["질문을 잘못 이해함", "숫자가 틀림", "기타"] as const;
+/** 신고에 담는 질문 하나. 캐릭터 이름은 화면이 번호로 가린다 */
+export interface ReportTurn {
+  question: string;
+  /** 도우미가 이해한 조건 */
+  read: string;
+  /** 화면에 나온 답 */
+  answer: string;
+}
+export interface AssistantReport {
+  reason: (typeof REPORT_REASONS)[number];
+  scope: "답변" | "전체";
+  note: string;
+  version: string;
+  /** turns에서 신고한 답의 순서 */
+  target: number;
+  turns: ReportTurn[];
+}
 
 /** 저장된 기록. 이 응답을 만들 때는 넥슨을 호출하지 않는다. */
 export interface Dashboard {

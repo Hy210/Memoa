@@ -5,6 +5,7 @@ import type { Connection, Runtime } from "./env";
 import { callNexon, NexonError, PATHS } from "./nexon";
 import { rosterStatements } from "./refresh";
 import { seal } from "./vault";
+import { expireReports } from "./report";
 
 /** 앞뒤 공백을 뺀 키. HTTP 헤더에 넣을 수 있는 값인지만 본다. 키 형식은 넥슨이 바꿀 수 있다. */
 export function keyOf({ key }: Record<string, unknown>): string | null {
@@ -37,7 +38,7 @@ async function sameAccount(db: D1Database, connection: string, heroes: readonly 
 async function store(db: D1Database, secret: string, user: string, id: string, key: string, heroes: readonly Hero[], at: number, discard: string | null) {
   const token = crypto.randomUUID();
   await db.batch([
-    ...(discard ? [db.prepare("DELETE FROM connections WHERE id = ?1").bind(discard)] : []),
+    ...(discard ? [expireReports(db, discard), db.prepare("DELETE FROM connections WHERE id = ?1").bind(discard)] : []),
     db.prepare("INSERT INTO users (id) VALUES (?1) ON CONFLICT DO NOTHING").bind(user),
     db.prepare(
       `INSERT INTO connections (id, user_id, credential) VALUES (?1, ?2, ?3)
@@ -117,6 +118,7 @@ export async function enterWithKey(db: D1Database, runtime: Runtime, secret: str
 export async function disconnect(db: D1Database, connection: string, records: boolean): Promise<void> {
   await db.batch([
     db.prepare("DELETE FROM guild_alerts WHERE connection_id = ?1").bind(connection),
+    ...(records ? [expireReports(db, connection)] : []),
     db.prepare(records ? "DELETE FROM connections WHERE id = ?1" : "UPDATE connections SET credential = NULL WHERE id = ?1").bind(connection),
   ]);
 }

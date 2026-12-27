@@ -1,6 +1,6 @@
 import type { GuildRanking } from "@memoa/core";
 import type {
-  AiUsage, AssistantIssue, ConnectResult, Dashboard, DashboardPatch, ErrorCode, GuildPopulation, NexonFailure, Person, ReadingAnswer, RefreshPlan, RefreshResult, RefreshTarget, RelationAnswer,
+  AiUsage, AssistantReport, ConnectResult, Dashboard, DashboardPatch, ErrorCode, GuildPopulation, NexonFailure, Person, ReadingAnswer, RefreshPlan, RefreshResult, RefreshTarget, RelationAnswer,
 } from "@memoa/contracts";
 import { RECORD_TTL } from "@memoa/core";
 
@@ -32,7 +32,7 @@ export interface Provider {
   /** 예시 모드에는 없다. */
   live?: {
     guild: GuildService;
-    feedback?(reason: AssistantIssue): Promise<void>;
+    report?(report: AssistantReport): Promise<void>;
     suggest?(phrase: string): Promise<RelationAnswer>;
     /** 오늘 쓴 AI 사용량. AI를 쓸 수 없는 서버에서는 실패한다 */
     aiUsage?(): Promise<AiUsage>;

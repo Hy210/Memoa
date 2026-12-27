@@ -763,6 +763,80 @@ test("도우미는 오래된 이벤트를 갱신하고 썬데이 혜택을 스�
   await expect(latest.locator("article")).toContainText("아케인셰이드 신발");
 });
 
+test("오류 신고는 고른 범위를 이름을 가려 보여 준 그대로 보낸다", async ({ page }) => {
+  const heroes = [{ id: "h", name: "별빛산책", world: "루나", job: "팬텀", level: 280, account: 0 }];
+  await page.route("**/api/dashboard", (route) => route.fulfill({ json: { ...dashboard, heroes, tracked: ["h"] } }));
+  let reports = false;
+  await page.route("**/api/assistant/usage", (route) =>
+    route.fulfill({ json: { used: 0, limit: 9000, account: true, reports } }),
+  );
+  const base = { 캐릭터: null, 주차: null, 찾기: null };
+  const answers = [
+    { ...base, 도구: "정보", 보기: "전투력", 캐릭터: "푸른노을" },
+    { ...base, 도구: "기타", 보기: null },
+  ];
+  await page.route("**/api/assistant/route", (route) => route.fulfill({ json: { answer: answers.shift() } }));
+  await page.route("**/api/person", (route) =>
+    route.fulfill({
+      json: {
+        profile: { name: "푸른노을", world: "스카니아", job: "비숍", level: 285, guild: null },
+        power: 123456789,
+      },
+    }),
+  );
+  await page.route("**/api/person/look", (route) => route.fulfill({ status: 204 }));
+  const sent = [];
+  await page.route("**/api/assistant/report", (route) => {
+    sent.push(route.request().postDataJSON());
+    return sent.length === 1
+      ? route.fulfill({ status: 503, json: { code: "unavailable" } })
+      : route.fulfill({ status: 204 });
+  });
+  const input = page.getByLabel("도우미에게 질문");
+  const send = async (q) => {
+    await input.fill(q);
+    await input.press("Enter");
+  };
+  await page.goto("/#/assistant");
+  // 신고를 받을 곳이 없으면 버튼도 없다
+  await send("미트라 공30");
+  await expect(page.locator(".exchange h3")).toHaveCount(1);
+  await expect(page.getByText("답변 오류 신고")).toHaveCount(0);
+  reports = true;
+  await page.reload();
+  await send("미트라 공30");
+  await send("푸른노을 전투력");
+  const latest = page.locator(".exchange").last();
+  await expect(latest.locator(".record-key")).toContainText("1억");
+  await send("별빛산책이랑 푸른노을 누가 세?");
+  await expect(latest).toContainText("별빛산책이랑");
+  await latest.getByText("답변 오류 신고").click();
+  const submit = latest.getByRole("button", { name: "보내기", exact: true });
+  await expect(submit).toBeDisabled();
+  await latest.getByRole("button", { name: "질문을 잘못 이해함" }).click();
+  await latest.getByLabel("의견").fill("둘을 비교해 달라고 했어요");
+  await expect(latest).toContainText("비공개 디스코드 채널로 보내고 30일 뒤 지워요");
+  await latest.getByText("보낼 내용 보기 (2개)").click();
+  const preview = latest.locator(".report-preview");
+  await expect(preview).toContainText("캐릭터1이랑 유저1 누가 세?");
+  await expect(preview).not.toContainText("푸른노을");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  // 실패하면 보냈다고 하지 않고 적은 내용을 남긴다
+  await submit.click();
+  await expect(latest.getByRole("alert")).toContainText("보내지 못했어요");
+  expect(sent[0]).toMatchObject({ reason: "질문을 잘못 이해함", scope: "답변", target: 1 });
+  expect(sent[0].turns.map(({ question }) => question)).toEqual(["유저1 전투력", "캐릭터1이랑 유저1 누가 세?"]);
+  expect(sent[0].turns[0].read).toBe("도구: 정보, 보기: 전투력, 캐릭터: 유저1 (AI)");
+  expect(sent[0].turns[0].answer).toContain("1억 2,345만");
+  await latest.getByRole("button", { name: "대화 전체" }).click();
+  await submit.click();
+  await expect(latest).toContainText("신고를 보냈어요");
+  expect(sent[1]).toMatchObject({ scope: "전체", target: 2, note: "둘을 비교해 달라고 했어요" });
+  expect(sent[1].turns).toHaveLength(3);
+  expect(sent[1].turns[0].read).toContain("(규칙)");
+  expect(JSON.stringify(sent)).not.toMatch(/별빛산책|푸른노을/);
+});
+
 test("도우미는 캐릭터를 바꾸고 다른 사람의 정보와 복합 계산에 답한다", async ({ page }) => {
   const heroes = [
     { id: "h", name: "별빛산책", world: "루나", job: "팬텀", level: 280, account: 0 },

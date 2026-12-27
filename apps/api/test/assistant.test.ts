@@ -44,22 +44,6 @@ test("도우미는 로그인 사용자의 정해진 조건 표현만 분류하�
     expect((await request(3)).status).toBe(401);
     expect((await request(2)).status).toBe(403);
     expect((await request(0, "자유 입력")).status).toBe(400);
-    const report = (reason: string) =>
-      app.request(
-        "http://localhost/api/assistant/feedback",
-        {
-          method: "POST",
-          headers: { cookie: COOKIE + "=" + tokens[0], "Sec-Fetch-Site": "same-origin" },
-          body: JSON.stringify({ reason }),
-        },
-        env,
-      );
-    expect((await report("직접 입력")).status).toBe(400);
-    expect((await report("옵션")).status).toBe(204);
-    expect(await db.prepare("SELECT reason,total FROM assistant_feedback").first()).toEqual({
-      reason: "옵션",
-      total: 1,
-    });
     expect(calls).toBe(0);
     expect(await (await request(0)).json()).toEqual({ relation: "비교" });
     expect(await db.prepare("SELECT user_id,calls,neurons FROM assistant_usage").first()).toEqual({
@@ -139,7 +123,7 @@ test("규칙이 못 읽은 질문은 로그인 사용자만 AI로 해석하고 �
     // 지난 날짜의 사용량은 세지 않는다.
     await db.prepare("INSERT INTO users(id) VALUES('old')").run();
     await db.prepare("INSERT INTO assistant_usage(user_id,day,calls,neurons) VALUES('old',1,1,500)").run();
-    expect(await (await usage(0)).json()).toEqual({ used: 39, limit: 9000, account: false });
+    expect(await (await usage(0)).json()).toEqual({ used: 39, limit: 9000, account: false, reports: false });
     expect((await usage(1)).status).toBe(403);
     expect((await usage(2)).status).toBe(401);
     await db.prepare("DELETE FROM assistant_usage WHERE user_id='old'").run();
@@ -183,7 +167,7 @@ test("토큰이 있으면 계정 전체 사용량을 쓰고, 실패하면 앱이
     const groups = (list: object[]) => () =>
       Response.json({ data: { viewer: { accounts: [{ aiInferenceAdaptiveGroups: list }] } }, errors: null });
     answer = groups([{ sum: { totalNeurons: 8200.5 } }]);
-    expect(await usage()).toEqual({ used: 8200.5, limit: 10000, account: true });
+    expect(await usage()).toEqual({ used: 8200.5, limit: 10000, account: true, reports: false });
     expect(asked[0]!.auth).toBe("Bearer synthetic");
     expect(JSON.parse(asked[0]!.body).variables).toEqual({ account: "account", date: "2026-12-25" });
     // 30초 안에는 다시 묻지 않는다.
@@ -192,7 +176,7 @@ test("토큰이 있으면 계정 전체 사용량을 쓰고, 실패하면 앱이
     // 집계가 아직 늦으면 메모아가 센 값을 쓴다.
     time += 30000;
     answer = groups([]);
-    expect(await usage()).toEqual({ used: 40, limit: 10000, account: true });
+    expect(await usage()).toEqual({ used: 40, limit: 10000, account: true, reports: false });
     for (const broken of [
       () => new Response("", { status: 403 }),
       () => new Response("not json"),
@@ -200,7 +184,7 @@ test("토큰이 있으면 계정 전체 사용량을 쓰고, 실패하면 앱이
     ]) {
       time += 30000;
       answer = broken;
-      expect(await usage()).toEqual({ used: 40, limit: 9000, account: false });
+      expect(await usage()).toEqual({ used: 40, limit: 9000, account: false, reports: false });
     }
     expect(asked).toHaveLength(5);
   } finally {

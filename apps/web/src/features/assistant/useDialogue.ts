@@ -46,6 +46,8 @@ export type Turn = {
   relation?: Extract<Reply, { kind: "relation" }>;
   suggested?: Relation | null;
   status?: string;
+  /** 질문을 무엇이 읽었는지. 없으면 규칙이다 */
+  by?: "AI" | "직접 설정";
   /** AI 답을 기다리는 중 */
   thinking?: boolean;
   before?: Plan;
@@ -158,8 +160,11 @@ export function useDialogue({
           ? { ...grade, final: true }
           : interpretAll(taken.text, before ?? undefined, relation);
     const turn: Turn = { id: seq, question, before: before ?? undefined };
+    let by: Turn["by"];
     const finish = (change: Partial<Turn>) => {
-      setTurns((old) => old.map((t) => (t.id === seq ? { ...t, thinking: false, status: undefined, ...change } : t)));
+      setTurns((old) =>
+        old.map((t) => (t.id === seq ? { ...t, thinking: false, status: undefined, by, ...change } : t)),
+      );
       // 그사이 다른 질문을 했으면 이어지는 계산의 기준을 바꾸지 않는다.
       if (id.current !== seq) return;
       if (change.record) setLast(undefined);
@@ -242,6 +247,7 @@ export function useDialogue({
             (reading) => {
               if (!reading) return;
               const { answer } = reading;
+              by = "AI";
               const route = readRoute(answer, heroes);
               if (route && "query" in route) {
                 const record = {
@@ -309,7 +315,7 @@ export function useDialogue({
     const item = query.item?.replace(/^[@#]/, "") ?? "장비";
     setTurns((old) => [
       ...old.slice(-39),
-      { id: seq, question: `${item} ${query.from}성에서 ${query.to}성`, record: { query } },
+      { id: seq, question: `${item} ${query.from}성에서 ${query.to}성`, record: { query }, by: "직접 설정" },
     ]);
   }
   /** 그 답만 미라클 타임을 켜거나 끄고 다시 계산한다 */
@@ -325,7 +331,7 @@ export function useDialogue({
     setLast(plan);
     setTurns((old) => [
       ...old.slice(-39),
-      { id: seq, question: phrase(plan), answers: solve([plan]), status: "고른 장비로 계산" },
+      { id: seq, question: phrase(plan), answers: solve([plan]), status: "고른 장비로 계산", by: "직접 설정" },
     ]);
   }
   function pick(turn: Turn, plans: Plan[]) {

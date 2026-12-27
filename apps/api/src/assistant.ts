@@ -2,9 +2,10 @@ import type { Context } from "hono";
 import type { AiUsage, ReadingAnswer, RelationAnswer, SundayBenefits } from "@memoa/contracts";
 import { readerInput, readerPrompt, readJson } from "@memoa/core/assistant/prompt";
 import { routerInput, routerPrompt, type RouterLast } from "@memoa/core/assistant/router";
-import { body, fail, type App, type Env } from "./http";
+import { body, fail, isLocal, type App, type Env } from "./http";
 import type { AiPart, Runtime } from "./env";
 import { knownSunday, PART_LIMIT, PARTS, readBenefits, saveBenefits, savedBenefits, SUNDAY_LIMIT, sundayPrompt } from "./sunday";
+import { canReport, readReport, sendReport } from "./report";
 import { accountNeurons, FREE_NEURONS } from "./neurons";
 
 const prompt =
@@ -52,12 +53,13 @@ export function assistantRoutes(app: App, runtime: Runtime) {
       .bind(Math.floor(runtime.now() / 86400000))
       .first<{ used: number }>();
     const own = row?.used ?? 0;
+    const reports = canReport(c.env);
     const account = await readAccount(c.env);
     // 계정 집계는 늦게 반영될 수 있어 메모아가 이미 센 양보다 작게 보이지 않게 한다.
     return c.json<AiUsage>(
       account === null
-        ? { used: own, limit, account: false }
-        : { used: Math.max(account, own), limit: FREE_NEURONS, account: true },
+        ? { used: own, limit, account: false, reports }
+        : { used: Math.max(account, own), limit: FREE_NEURONS, account: true, reports },
     );
   });
   /** 어느 도구로 답할지만 고른다. 캐릭터 이름은 화면이 번호로 바꿔 보내고 기록은 받지 않는다. */
@@ -122,17 +124,13 @@ export function assistantRoutes(app: App, runtime: Runtime) {
       return fail(c, "unavailable");
     }
   });
-  app.post("/assistant/feedback", async (c) => {
+  /** 오류 신고. 사용자가 확인한 내용을 운영진의 비공개 디스코드 채널에 올린다 */
+  app.post("/assistant/report", async (c) => {
     if (c.var.session.mock) return fail(c, "forbidden");
-    const { reason } = await body(c);
-    if (typeof reason !== "string" || !["장비", "옵션", "수치", "맥락", "계산"].includes(reason))
-      return fail(c, "bad_request");
-    await c.env.DB.prepare(
-      "INSERT INTO assistant_feedback VALUES(?,?,1) ON CONFLICT(day,reason) DO UPDATE SET total=total+1",
-    )
-      .bind(Math.floor(runtime.now() / 86400000), reason)
-      .run();
-    return c.body(null, 204);
+    const report = readReport(await body(c));
+    if (!report) return fail(c, "bad_request");
+    const result = await sendReport(c.env, runtime, c.var.session.user, report, isLocal(c));
+    return result === "sent" ? c.body(null, 204) : fail(c, result);
   });
   app.post("/assistant/relation", async (c) => {
     const session = c.var.session;

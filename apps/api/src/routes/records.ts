@@ -2,6 +2,7 @@ import type { ConnectResult, Device, DeviceCode, NoticeImage, Person, RefreshRes
 import type { Context } from "hono";
 import { getCookie } from "hono/cookie";
 import { connect, disconnect, keyOf } from "../connection";
+import { purgeReports } from "../report";
 import { readDashboard, readRevenueWeek, saveParty, saveTracked } from "../dashboard";
 import { deviceCode, listDevices, removeDevice } from "../devices";
 import type { Runtime } from "../env";
@@ -82,6 +83,8 @@ export function recordRoutes(app: App, runtime: Runtime) {
     const { records } = await body(c);
     if (typeof records !== "boolean") return fail(c, "bad_request");
     await disconnect(c.env.DB, c.var.connection.id, records);
+    // 지우지 못한 신고는 매일 도는 예약 실행이 다시 지운다
+    if (records) await purgeReports(c.env, runtime);
     return c.json(await everything(c));
   });
 

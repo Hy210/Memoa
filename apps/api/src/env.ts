@@ -20,6 +20,9 @@ export interface Bindings {
   /** 계정의 AI 사용량을 읽는 토큰. Account Analytics Read 권한만 준다. 없으면 앱이 센 값을 보여 준다 */
   CF_ANALYTICS_TOKEN?: string;
   CF_ACCOUNT_ID?: string;
+  /** 오류 신고를 올릴 디스코드 봇과 포럼 채널. 둘 다 없으면 신고 버튼을 보여 주지 않는다 */
+  DISCORD_BOT_TOKEN?: string;
+  DISCORD_REPORT_CHANNEL?: string;
   /** 로그인 전 요청의 횟수 제한. 로컬에는 없다 */
   ENTRY_LIMIT?: RateLimit;
   /** 전체 API의 횟수 제한 */

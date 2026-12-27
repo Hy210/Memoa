@@ -26,10 +26,10 @@ if (!secrets.has("KEY_SECRET")) {
   console.log("넥슨 키를 암호화할 운영 비밀을 만들었습니다.");
 }
 
-// AI 사용량 조회용 값은 로컬 설정에 있을 때만 옮긴다. 토큰을 바꾸면 `wrangler secret put`으로 직접 넣는다
+// AI 사용량 조회와 신고 봇의 값은 로컬 설정에 있을 때만 옮긴다. 토큰을 바꾸면 `wrangler secret put`으로 직접 넣는다
 const local = new URL("../.dev.vars", import.meta.url);
 const lines = existsSync(local) ? readFileSync(local, "utf8").split(/\r?\n/) : [];
-for (const name of ["CF_ANALYTICS_TOKEN", "CF_ACCOUNT_ID"]) {
+for (const name of ["CF_ANALYTICS_TOKEN", "CF_ACCOUNT_ID", "DISCORD_BOT_TOKEN", "DISCORD_REPORT_CHANNEL"]) {
   const value = lines.findLast((line) => line.startsWith(name + "="))?.slice(name.length + 1).replace(/^"|"$/g, "");
   if (!value || secrets.has(name)) continue;
   wrangler(["secret", "put", name, ...PRODUCTION], { input: value });

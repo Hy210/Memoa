@@ -44,6 +44,7 @@ Node.js 22.18 이상의 22 버전 또는 24 이상이 필요하다. 22.20.0과 n
 | `npm run measure` | 20캐릭터·52주 합성 데이터로 최초 대시보드와 과거 주차 응답 크기 비교 |
 | `npm run deploy` | 검사한 뒤 Cloudflare에 올린다. 처음이면 DB와 암호화 비밀도 만든다. 먼저 `npx wrangler login`이 필요하다 |
 | `npm run invite` | 배포한 주소에 처음 들어갈 링크를 만들거나 비상용으로 쓴다. 배포 주소는 뒤에 `-- https://…`로 붙인다. 로컬에서는 평소에 필요 없다 |
+| `npm run reports` | 디스코드에 쌓인 오류 신고를 읽고 처리한다. 설정은 [03](docs/03-platform.md) |
 | `npm test` | 계산 규칙, C# 결과 비교, 서버 테스트 |
 | `npm run typecheck` | 타입 검사 |
 | `npm run build` | `apps/web/dist`에 정적 파일 생성 |

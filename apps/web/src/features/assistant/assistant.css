@@ -168,6 +168,32 @@
   width: fit-content;
   padding-block: 6px;
 }
+.report {
+  display: grid;
+  gap: 8px;
+  max-width: 560px;
+}
+.report button[aria-pressed="true"] {
+  border-color: var(--mint);
+  color: var(--mint);
+}
+.report > .primary {
+  justify-self: start;
+}
+.report-preview {
+  max-height: 240px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.report-preview span {
+  display: block;
+}
+.report-preview p {
+  margin: 4px 0 12px;
+  white-space: pre-line;
+}
 .exchange {
   padding: 10px 5px 14px;
 }
