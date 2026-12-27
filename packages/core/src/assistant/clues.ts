@@ -141,6 +141,8 @@ export function findClues(raw: string, last?: Plan): Clues {
   });
   const lineOnly = /[크드메]/;
   const attack = found[0] ?? last?.item;
+  /** 다른 장비를 말했으면 옵션 이름 없는 ‘3줄’을 직전 옵션으로 읽지 않는다 */
+  const linked = attack === last?.item ? before : undefined;
   // 무기·보조·엠블렘의 ‘방무 없는 3줄’, ‘유효 3줄’은 보공과 공격력(마력)의 합계다. 앞에서 방무는 ‘방’으로 바뀌었다
   if (attack && attackLines(attack, false))
     each(
@@ -170,8 +172,8 @@ export function findClues(raw: string, last?: Plan): Clues {
     return [goal(stat, value, stat === "쿨" ? "초" : "%")];
   });
   // 옵션을 말하지 않은 ‘3줄’도 같은 뜻이다
-  if (attack && attackLines(attack, false) && !clues.goals.length && !droppedAny && (!before || /^[공마]보$/.test(before.stat)))
-    each(/(?<!\d)([23])줄/g, (m) => [goal(before?.stat ?? attackLines(attack, false)!, Number(m[1]), "줄")]);
+  if (attack && attackLines(attack, false) && !clues.goals.length && !droppedAny && (!linked || /^[공마]보$/.test(linked.stat)))
+    each(/(?<!\d)([23])줄/g, (m) => [goal(linked?.stat ?? attackLines(attack, false)!, Number(m[1]), "줄")]);
   // ‘마력이면?’, ‘인트 말고 덱스면’은 직전 목표의 옵션만 바꾼다.
   if (before && !clues.goals.length && !droppedAny)
     for (const m of q.matchAll(

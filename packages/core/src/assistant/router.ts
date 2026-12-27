@@ -44,6 +44,19 @@ export type Route =
 const label = (heroes: readonly Hero[], id: string) => `캐릭터${heroes.findIndex((hero) => hero.id === id) + 1}`;
 const literal = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** 질문에서 내 캐릭터 이름을 떼어 낸다. 그 캐릭터의 착용 장비로 계산하기 위해서다. */
+export function takeHero(question: string, heroes: readonly Hero[], lead?: Hero): { text: string; hero?: Hero } {
+  const names = [...heroes.map((hero) => [hero.name, hero] as const), ...(lead ? [["본캐", lead] as const] : [])]
+    .filter(([name]) => name.length > 1)
+    .sort(([a], [b]) => b.length - a.length);
+  const text = question.normalize("NFKC");
+  for (const [name, hero] of names) {
+    const found = new RegExp(`(?<![가-힣a-z0-9])(?:내\\s*)?${literal(name)}(?:의|이|가|은|는)?(?![가-힣a-z0-9])`, "i");
+    if (found.test(text)) return { text: text.replace(found, " ").replace(/\s+/g, " ").trim(), hero };
+  }
+  return { text: question };
+}
+
 /** 캐릭터 이름을 번호로 가린다. 한 명뿐인 직업과 ‘본캐’도 그 캐릭터로 읽는다. */
 export function maskNames(question: string, heroes: readonly Hero[], lead?: Hero): string {
   const jobs = heroes.filter((hero) => hero.job && heroes.filter((other) => other.job === hero.job).length === 1);

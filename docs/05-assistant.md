@@ -114,6 +114,12 @@
 
 무기와 보조에서 옵션 이름 없이 말한 ‘3줄’은 방무를 뺀 보공과 공격력(마법 직업은 마력)의 합계다(2026-12-27 사용자 결정). 보공이 없는 엠블렘은 공격력(마력)만 센다. 등업과 함께 물은 옵션을 읽지 못하면 등업 비용만 답하지 않고 되묻는다.
 
+등업 비용만 묻는 질문에 이해하지 못한 말이 남으면 그 말을 보여 주고 빼도 되는지 묻는다. 내 다른 캐릭터의 이름을 말하면 그 캐릭터의 착용 장비로 계산한다.
+
+### 답이 바뀌지 않는지 확인하기
+
+[questions.json](../packages/core/test/fixtures/questions.json)에 질문을, [questions.answers.txt](../packages/core/test/fixtures/questions.answers.txt)에 기대하는 답을 둔다. 답이 하나라도 바뀌면 `npm test`가 실패한다. 의도한 변경이면 바뀐 줄을 읽어 확인한 뒤 `npx vitest run packages/core/test/questions.test.ts -u`로 고친다. 표현을 추가하거나 신고를 고칠 때는 이 목록에 합성 문장으로 먼저 추가한다.
+
 ## 해석 순서
 
 아래는 잠재능력 질문의 순서다. 규칙이 못 읽으면 도구 선택을 먼저 거친다.

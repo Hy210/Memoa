@@ -68,6 +68,8 @@ export function splitSides(question: string): [string, string] | null {
 export function tidy(question: string): string {
   const text = question
     .replace(/^\s*(?:저거|그거|이거|그러면|그럼|아니)[\s,]+/, "")
+    // ‘공30 500억’이 붙어 30500억이 되지 않게 한다
+    .replace(/([공마보힘덱인럭올트스]\s*\d{2})\s+(?=\d)/g, "$1% ")
     .replace(LEGEND_LINES, "");
   return /쿨/.test(text) ? text : text.replace(/(?<![\d.])([1-6])\s*초(?![가-힣]*(?:기|월|반))/g, " 쿨$1초");
 }
@@ -132,6 +134,8 @@ export function interpret(raw: string, last?: Plan, relation?: Relation): Reply 
     if (!Number.isSafeInteger(budget) || budget < 1) return ask("예산을 다시 확인해 주세요.");
     q = q.replace(money[0], "");
   }
+  // ‘보공 40%’의 보공은 보공 1줄과 공 40%가 아니다. ‘보보공’은 줄 조합이라 그대로 둔다
+  q = q.replace(/쌍보공/g, "보2줄").replace(/(?<!보)보공(?:은|는|이|가|을|를|만|도)?(?=\d|[한두세]줄)/g, "보");
   for (const [word, to] of vocabulary) q = q.replaceAll(word, to);
   if (q.includes("에디") && q.includes("윗잠")) return ask("윗잠과 에디 중 하나를 골라 주세요.", ["윗잠", "에디"]);
   const side = q.includes("에디") || q.includes("윗잠");
@@ -165,7 +169,7 @@ export function interpret(raw: string, last?: Plan, relation?: Relation): Reply 
       q.match(/^(공|마|물리|마법사)?(?:유효)?([123])줄(?:방무(?:를)?(?:빼고|제외하고|제외|없이)|노방무)$/) ??
       q.match(/^(공|마|물리|마법사)?유효([123])줄$/) ??
       // 옵션을 말하지 않은 ‘3줄’. 직전에 다른 옵션을 물었으면 그 옵션의 줄 수다
-      (!previous || /^[공마]보$/.test(previous.stat) ? q.match(/^()([23])줄$/) : null);
+      (!previous || item !== last?.item || /^[공마]보$/.test(previous.stat) ? q.match(/^()([23])줄$/) : null);
     if (target) {
       const magic = (target[1] || undefined)?.startsWith("마") ?? (previous?.stat === "마" || previous?.stat === "마보");
       const goal = { stat: attackLines(item, magic)!, value: Number(target[2]), lines: true, exact: false };

@@ -764,20 +764,35 @@ test("도우미는 오래된 이벤트를 갱신하고 썬데이 혜택을 스�
 });
 
 test("도우미는 착용 장비의 등급으로 등업과 3줄을 계산하고 되물은 말의 답을 이어 읽는다", async ({ page }) => {
-  const heroes = [{ id: "h", name: "별빛산책", world: "루나", job: "메카닉", level: 280, account: 0 }];
-  await page.route("**/api/dashboard", (route) => route.fulfill({ json: { ...dashboard, heroes, tracked: ["h"] } }));
+  const heroes = [
+    { id: "h", name: "별빛산책", world: "루나", job: "메카닉", level: 280, account: 0 },
+    { id: "i", name: "아침이슬", world: "루나", job: "비숍", level: 270, account: 0 },
+  ];
+  await page.route("**/api/dashboard", (route) =>
+    route.fulfill({ json: { ...dashboard, heroes, tracked: ["h", "i"] } }),
+  );
   await page.route("**/api/person/look", (route) => route.fulfill({ status: 204 }));
-  await page.route("**/api/person", (route) =>
-    route.fulfill({
+  await page.route("**/api/person", (route) => {
+    const other = route.request().postDataJSON().id === "i";
+    const grade = other ? "에픽" : "유니크";
+    return route.fulfill({
       json: {
-        profile: { name: "별빛산책", world: "루나", job: "메카닉", level: 280, guild: null },
+        profile: {
+          name: other ? "아침이슬" : "별빛산책",
+          world: "루나",
+          job: other ? "비숍" : "메카닉",
+          level: 280,
+          guild: null,
+        },
         gear: [
-          gearRow("보조무기", "합성 매그넘", 100, 0, { potential: { grade: "유니크", lines: ["공격력 +9%"] } }),
+          gearRow("보조무기", other ? "합성 책" : "합성 매그넘", 100, 0, {
+            potential: { grade, lines: ["공격력 +9%"] },
+          }),
           gearRow("신발", "합성 신발", 200, 17, { potential: null }),
         ],
       },
-    }),
-  );
+    });
+  });
   let asked = 0;
   await page.route("**/api/assistant/route", (route) => {
     asked++;
@@ -801,6 +816,15 @@ test("도우미는 착용 장비의 등급으로 등업과 3줄을 계산하고 
   await send("에픽");
   await expect(latest.locator("h3")).toHaveText("등업");
   await expect(latest).toContainText("200제 신발");
+  // 이해하지 못한 말을 빼고 답하지 않는다
+  await send("보조 두 개 등업");
+  await expect(latest).toContainText("‘두 개’ 부분을 이해하지 못했어요");
+  await latest.locator(".suggestions button").first().click();
+  await expect(latest.locator("h3")).toHaveText("등업");
+  // 말한 캐릭터의 장비로 계산하고, 마법 직업이면 마력으로 센다
+  await send("아침이슬 보조 3줄");
+  await expect(latest.locator("h3")).toHaveText("마력%·보공 합계 3줄 이상");
+  await expect(latest).toContainText("아침이슬 · 착용 중인 합성 책 기준 · 지금 에픽");
   expect(asked).toBe(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

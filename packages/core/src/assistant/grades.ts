@@ -1,6 +1,7 @@
 import { findClues } from "./clues";
 import { cubeOf, type CubeId } from "./cubes";
-import { attackLines, level, type Equipment } from "./equipment";
+import { attackLines, customIn, level, type Equipment } from "./equipment";
+import { phrase } from "./options";
 import type { Plan } from "./potential";
 
 export const grades = ["레어", "에픽", "유니크", "레전드리"] as const;
@@ -109,6 +110,24 @@ const STACK = new RegExp(`(?<![가-힣])(?:천장|보장|스택)\\s*(?:횟수|�
 export const saysGrade = (question: string): boolean => START.test(question) || TOP.test(question);
 export const asksRise = (question: string): boolean => RISE.test(question) || END.test(question);
 
+const FILLER =
+  /잠재능력|윗잠재?|에디셔널|에디|아랫잠|밑잠|잠재|예산|평균|기댓값|기대값|기대치|비용|가격|메소|얼마|확률|성공|레전드리|레전더리|레전|등급|계산|기준|시작|알려|궁금|보여|필요|가능|대략|정도|이내|안에|이하|올리|올릴|띄우|띄울|찍을|찍는|찍으|하려|들까|들어|드나|드는|될까|되나|할까|해줘|해봐|하면|하는|뜰|돼|줘|돈|값|쯤|총|좀|때|지금|현재|오늘|내일|그럼|그러면|이면|인데|까지|에서|부터|으로|면|데|고|나|지|려|로|[은는이가을를의에도만요야임해]/g;
+/** 등업 비용만 답할 질문에서 이해하지 못하고 남은 말. 없으면 빈 글자다 */
+function leftover(text: string, item: Equipment): string {
+  let q = text.toLowerCase().replace(/\s+/g, " ");
+  const loose = (word: string) => new RegExp([...word.replace(/\s/g, "").toLowerCase()].map((c) => c.replace(/[^\p{L}\p{N}]/u, "\\$&")).join("\\s*"));
+  for (const word of [item.name, ...item.aliases].sort((a, b) => b.length - a.length))
+    if (loose(word).test(q)) {
+      q = q.replace(loose(word), " ");
+      break;
+    }
+  const custom = customIn(q.replace(/\s/g, ""));
+  if (custom) q = q.replace(loose(custom.word), " ");
+  q = q.replace(/(?:\d+(?:\.\d+)?\s*조)?\s*(?:\d*\s*천)?\s*(?:\d+(?:\.\d+)?)?\s*(?:억|조)/g, " ");
+  // 낱말마다 아는 말을 빼고, 다 빠지지 않은 낱말은 그대로 보여 준다
+  return q.split(/[\s,.?!~]+/).filter((word) => word.replace(FILLER, "")).join(" ");
+}
+
 export type GradeReading =
   /** 등급 말이 없다 */
   | { kind: "none" }
@@ -116,6 +135,13 @@ export type GradeReading =
   | { kind: "ask"; message: string; choices: string[] }
   /** 등급 말을 떼어 낸 나머지 질문. 조건은 이 질문에서 읽는다 */
   | { kind: "rest"; text: string; start?: Grade; miracle?: boolean; /** 쌓인 천장 횟수 */ stack?: number; /** 레전드리에서 시작한다고 말했다 */ reset?: boolean };
+
+/** 이해하지 못한 말을 빼고 답하지 않고, 빼도 되는지 묻는다 */
+const misread = (unknown: string, plan: Plan): GradeReading => ({
+  kind: "ask",
+  message: `‘${unknown}’ 부분을 이해하지 못했어요. 이 부분을 빼고 계산할까요?`,
+  choices: [[plan.miracle && "미라클", phrase(plan), plan.budget && `${plan.budget / 1e8}억 안에`].filter(Boolean).join(" ")],
+});
 
 /**
  * 질문에서 등업에 관한 말을 떼어 낸다. AI에 보내기 전에 코드가 읽으므로 잠재능력 해석은 그대로 쓴다.
@@ -177,7 +203,10 @@ export function takeGrade(question: string, last?: Plan, cube?: CubeId): GradeRe
   // 목표를 새로 말하지 않고 등급만 바꾸면 직전 목표에 등업을 더한다.
   if (last && !moved && !end && (begin || reset) && (last.goals.length > 0 || begin)) {
     if (reset && !last.goals.length) return { kind: "rest", text, reset };
-    return { kind: "plans", stack, plans: [{ ...last, additional: side, budget: clues.dropBudget ? undefined : (clues.budget ?? last.budget), start: begin, miracle: miracle ?? last.miracle }] };
+    const plan: Plan = { ...last, additional: side, budget: clues.dropBudget ? undefined : (clues.budget ?? last.budget), start: begin, miracle: miracle ?? last.miracle };
+    const unknown = leftover(text, last.item);
+    if (unknown) return misread(unknown, { ...plan, stack });
+    return { kind: "plans", stack, plans: [plan] };
   }
   if (!begin) return { kind: "rest", text, miracle, reset };
   const until = end ?? "레전드리";
@@ -194,5 +223,8 @@ export function takeGrade(question: string, last?: Plan, cube?: CubeId): GradeRe
       message: "등업과 함께 물은 옵션 목표를 읽지 못했어요. 옵션 이름과 수치를 함께 적어 주세요.",
       choices: [`${begin}에서 ${until}까지 ${item.name}${side ? " 에디" : ""}`],
     };
-  return { kind: "plans", stack, plans: [{ item, additional: side, goals: [], start: begin, end: until, budget: clues.budget, miracle }] };
+  const plan: Plan = { item, additional: side, goals: [], start: begin, end: until, budget: clues.budget, miracle };
+  const unknown = leftover(text, item);
+  if (unknown) return misread(unknown, { ...plan, stack });
+  return { kind: "plans", stack, plans: [plan] };
 }

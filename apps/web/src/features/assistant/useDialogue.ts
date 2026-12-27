@@ -15,6 +15,7 @@ import {
   readRoute,
   takeCube,
   takeGrade,
+  takeHero,
   unsupported,
   withoutCall,
   withoutStars,
@@ -166,7 +167,9 @@ export function useDialogue({
     const asked = turns.at(-1);
     const joined = asked?.ask && ENHANCE.test(asked.full) ? joinAnswer(asked.full, withoutCall(question)) : null;
     const full = joined ?? question;
-    const first = read(full, before, relation);
+    // 다른 내 캐릭터를 말했으면 그 캐릭터의 장비로 읽는다
+    const whose = takeHero(full, records.heroes, lead);
+    const first = read(whose.text, before, relation);
     const { apply, reply } = first;
     if (first.cube && !first.text && before) {
       const answers = apply([before]);
@@ -221,26 +224,33 @@ export function useDialogue({
       /** 빠진 장비와 등급을 착용 장비나 직전 스타포스 답의 장비로 채워 다시 읽는다. 조회하지 못하면 이름만으로 찾는다. */
       const refill = async (text: string): Promise<Reading & { note?: string }> => {
         const { person } = records;
-        const mine = mentionsWorn(text) || !priorStar?.item;
-        const who = !mine && priorStar?.name ? { name: priorStar.name } : (!mine && priorStar?.hero) || hero?.id;
+        const mine = !!whose.hero || mentionsWorn(text) || !priorStar?.item;
+        const who =
+          !mine && priorStar?.name
+            ? { name: priorStar.name }
+            : (!mine && priorStar?.hero) || whose.hero?.id || hero?.id;
         const target = typeof who === "string" ? { id: who } : who;
         const found = person && target ? await loadPerson(person, target, "gear").catch(() => null) : null;
         const gear = found?.gear ?? [];
-        const star = priorStar?.item
-          ? starEquipment(priorStar.item, gear)
-          : saidPart(text) && before
-            ? before.item
-            : null;
+        const star = whose.hero
+          ? null
+          : priorStar?.item
+            ? starEquipment(priorStar.item, gear)
+            : saidPart(text) && before
+              ? before.item
+              : null;
         const magic = !!found && gearOf(found.profile.job)?.stat === "인";
         const filled = fillItem(text, gear, star, magic);
-        const now = filled.text === full ? first : read(filled.text, before);
+        const now = filled.text === whose.text ? first : read(filled.text, before);
         const { worn } = filled;
         return {
           ...now,
-          note: worn && `착용 중인 ${worn.name} 기준${worn.potential ? ` · 지금 ${worn.potential.grade}` : ""}`,
+          note:
+            worn &&
+            `${whose.hero ? `${whose.hero.name} · ` : ""}착용 중인 ${worn.name} 기준${worn.potential ? ` · 지금 ${worn.potential.grade}` : ""}`,
         };
       };
-      const readPotential = async (said = full, extra?: Partial<Turn>) => {
+      const readPotential = async (said = whose.text, extra?: Partial<Turn>) => {
         const now = await refill(said);
         if (now.reply.kind === "plans")
           return finish({ ...extra, answers: now.apply(now.reply.plans), status: now.note });
@@ -262,7 +272,7 @@ export function useDialogue({
         /** 장비나 등급만 빠진 강화 질문은 AI에 묻지 않고 채워서 읽는다. 직전 스타포스 질문을 이어받지 않게 한다. */
         const readHere = async () => {
           if (!ENHANCE.test(full) || STAR.test(full)) return false;
-          const now = await refill(full);
+          const now = await refill(whose.text);
           if (now.reply.kind === "plans") {
             finish({ answers: now.apply(now.reply.plans), status: now.note });
             return true;
@@ -289,7 +299,8 @@ export function useDialogue({
         void readHere()
           .then((done) => {
             if (done) return null;
-            if (first.grade.kind !== "ask") return askRouter();
+            // 스타포스를 함께 물었으면 도구 고르기에 맡긴다
+            if (first.grade.kind !== "ask" || (routeQuestion && STAR.test(full))) return askRouter();
             finish({ ask: reply });
             return null;
           })
@@ -304,7 +315,7 @@ export function useDialogue({
                   query: mine(checkName(route.query, full, prior?.record?.query)),
                   missing: route.missing,
                 };
-                return route.tool === "함께" ? readPotential(withoutStars(full), { record }) : finish({ record });
+                return route.tool === "함께" ? readPotential(withoutStars(whose.text), { record }) : finish({ record });
               }
               if (route?.tool === "복합")
                 return finish({ ask: guide("여러 가지를 엮은 질문은 아직 답하지 못해요. 하나씩 물어봐 주세요.") });
