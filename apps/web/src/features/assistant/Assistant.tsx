@@ -1,4 +1,4 @@
-import type { AssistantQuery, Equipment, Plan, StarQuery } from "@memoa/core/assistant";
+import { examples, type AssistantQuery, type Equipment, type Plan, type StarQuery } from "@memoa/core/assistant";
 import { useEffect, useRef, useState } from "react";
 import { art, gearOf } from "../../artwork";
 import { HeroLook, type LoadLook } from "../../components/HeroLook";
@@ -13,7 +13,6 @@ import { PersonCard } from "./PersonCard";
 import { planLabel, PotentialCard, settled, Together } from "./PotentialCard";
 import { RecordCard } from "./RecordCard";
 import { draftReport } from "./report";
-import { examples } from "./shortcuts";
 import { StarCard } from "./StarCard";
 import { StarDialog } from "./StarDialog";
 import { useMiracle, useSettings, type ToolSource } from "./tools";

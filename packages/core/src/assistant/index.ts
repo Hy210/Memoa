@@ -12,3 +12,5 @@ export * from "./worn";
 export * from "./events";
 export { checkName, maskNames, takeHero, readRoute, writeRoute, type AssistantQuery, type PersonQuery, withoutCall, withoutStars, type Route, type StarQuery } from "./router";
 export { grades, guarantee, takeGrade, type Grade } from "./grades";
+export * from "./dialogue";
+export { examples } from "./shortcuts";

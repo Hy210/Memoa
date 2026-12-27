@@ -116,6 +116,10 @@
 
 등업 비용만 묻는 질문에 이해하지 못한 말이 남으면 그 말을 보여 주고 빼도 되는지 묻는다. 내 다른 캐릭터의 이름을 말하면 그 캐릭터의 착용 장비로 계산한다.
 
+### 처리 순서
+
+질문을 읽는 순서는 [dialogue.ts](../packages/core/src/assistant/dialogue.ts)의 `listen`이 정한다. 앞 질문에 잇기, 큐브와 등급 말 떼기, 규칙, 착용 장비로 빈칸 채우기, AI로 도구 고르기, 도구나 잠재능력 해석 순서다. 장비 조회와 AI 호출은 바깥에서 넣어 주므로 화면 없이 대화 전체를 시험할 수 있다. 화면의 `useDialogue`는 결과를 대화로 기억하기만 한다.
+
 ### 답이 바뀌지 않는지 확인하기
 
 [questions.json](../packages/core/test/fixtures/questions.json)에 질문을, [questions.answers.txt](../packages/core/test/fixtures/questions.answers.txt)에 기대하는 답을 둔다. 답이 하나라도 바뀌면 `npm test`가 실패한다. 의도한 변경이면 바뀐 줄을 읽어 확인한 뒤 `npx vitest run packages/core/test/questions.test.ts -u`로 고친다. 표현을 추가하거나 신고를 고칠 때는 이 목록에 합성 문장으로 먼저 추가한다.

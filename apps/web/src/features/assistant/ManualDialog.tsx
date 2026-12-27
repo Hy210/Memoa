@@ -24,12 +24,13 @@ import {
   type Goal,
   type Grade,
   type Plan,
+  solve,
 } from "@memoa/core/assistant";
 import { boxArt, itemArt, type Gear } from "../../artwork";
 import { Sprite } from "../../components/marks";
 import { ChosenItem, EnhanceFrame } from "./EnhanceFrame";
 import { GearPicker } from "./GearPicker";
-import { settled, solve } from "./PotentialCard";
+import { settled } from "./PotentialCard";
 import { useMiracle, usePerson, type ToolSource } from "./tools";
 import { cubeName, CubePicker, type Chosen } from "./CubePicker";
 import { fmt, money } from "./format";

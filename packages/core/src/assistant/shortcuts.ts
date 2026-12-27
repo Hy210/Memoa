@@ -1,4 +1,5 @@
-import type { AssistantQuery, Reply } from "@memoa/core/assistant";
+import type { Reply } from "./interpret";
+import type { AssistantQuery } from "./router";
 
 export const examples = [
   "이번 주 숙제 뭐 남았어?",

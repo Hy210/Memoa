@@ -1,5 +1,6 @@
 import {
   climbOf,
+  type Answer,
   grades,
   type Grade,
   describe,
@@ -15,8 +16,6 @@ import { Sprite } from "../../components/marks";
 import { cubeArt, cubeName } from "./CubePicker";
 import { fmt, money } from "./format";
 
-export type Answer = { plan: Plan; result: ReturnType<typeof estimate> };
-export const solve = (plans: Plan[]): Answer[] => plans.map((plan) => ({ plan, result: estimate(plan) }));
 /** 등업 계산은 모의 결과까지 구해 오래 걸리므로 같은 조건은 다시 쓴다 */
 const kept = new Map<string, Answer["result"]>();
 /** 미라클 타임을 따로 고르지 않았으면 오늘 이벤트를 따른다 */

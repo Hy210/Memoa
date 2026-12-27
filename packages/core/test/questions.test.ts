@@ -1,7 +1,5 @@
 import { expect, test } from "vitest";
-import {
-  describe as goalsOf, estimate, fillItem, interpretAll, joinAnswer, partOf, saidPart, takeCube, takeGrade, takeHero, tidy, withoutCall, type Plan, type Reply,
-} from "../src/assistant";
+import { describe as goalsOf, estimate, lastAfter, listen, type Heard, type Plan, type Ports, type Told } from "../src/assistant";
 import type { GearItem, Hero } from "../src";
 import questions from "./fixtures/questions.json";
 
@@ -31,51 +29,61 @@ const show = (plan: Plan) =>
     plan.miracle && "미라클", plan.stack && `천장 ${plan.stack}`, plan.cube, plan.budget && `예산 ${plan.budget / 1e8}억`, estimate(plan) ? "" : "계산 불가",
   ].filter(Boolean).join(" · ");
 
-/** 화면과 같은 순서로 읽는다. AI는 부르지 않는다 */
-function talk(questions: string[]): string {
+const text = ({ record, answers, picks, ask, relation }: Heard) =>
+  [
+    record && JSON.stringify(record.query),
+    answers?.map(({ plan }) => show(plan)).join(" & "),
+    picks && `확인: ${picks.map((plans) => plans.map(show).join(" & ")).join(" / ")}`,
+    ask && `되물음: ${ask.message}${/이해하지|옵션 목표를 읽지/.test(ask.message) ? ` → ${ask.choices[0]}` : ""}`,
+    relation && "되물음: 두 조건의 관계",
+  ].filter(Boolean).join(" + ");
+
+/** 앱과 같은 코드로 대화한다. AI는 답하지 못했다고 보고, 마지막 질문을 AI에 물었는지 적는다 */
+async function talk(questions: string[], more: Partial<Ports> = {}): Promise<{ heard: Heard; ai: boolean }> {
+  const turns: Told[] = [];
   let last: Plan | undefined;
-  let asked: string | null = null;
-  let said = "";
+  let ai = false;
   for (const question of questions) {
-    const full: string = (asked && joinAnswer(asked, withoutCall(question))) || question;
-    const { text, hero } = takeHero(full, heroes, heroes[0]);
-    const read = (words: string) => {
-      const part = saidPart(words);
-      const before = part && last && part !== partOf(last.item) ? undefined : last;
-      const taken = takeCube(withoutCall(words));
-      const grade = takeGrade(taken.text, before, taken.cube?.id);
-      if (taken.cube && !taken.text && last) return { grade, reply: { kind: "plans", plans: [{ ...last, cube: taken.cube.id }] } as Reply };
-      const reply: Reply = grade.kind === "plans" || grade.kind === "ask" ? grade : interpretAll(tidy(grade.kind === "rest" ? grade.text : taken.text), before);
-      if (reply.kind !== "plans") return { grade, reply };
-      const plans = reply.plans.map((plan) => {
-        const same = before?.item.name === plan.item.name && before.additional === plan.additional ? before : undefined;
-        return {
-          ...plan, additional: taken.cube?.additional ?? plan.additional, cube: taken.cube?.id ?? same?.cube,
-          start: grade.kind === "plans" ? plan.start : ((grade.kind === "rest" ? grade.start : undefined) ?? same?.start),
-          miracle: grade.kind === "plans" ? plan.miracle : ((grade.kind === "rest" ? grade.miracle : undefined) ?? same?.miracle),
-          stack: grade.kind === "plans" || grade.kind === "rest" ? grade.stack : same?.stack,
-        };
-      });
-      return { grade, reply: { kind: "plans", plans } as Reply };
+    ai = false;
+    const ports: Ports = {
+      gear: async (who) => ({ gear: gear["id" in who ? who.id : ""] ?? [], magic: false }),
+      route: async () => {
+        ai = true;
+        throw Error();
+      },
+      explain: () => "AI 없음",
+      ...more,
     };
-    let { reply } = read(text);
-    let by = "";
-    if (reply.kind === "ask") {
-      const filled = fillItem(text, gear[hero?.id ?? "a"]!, !hero && saidPart(text) && last ? last.item : null);
-      if (filled.text !== text) ({ reply } = read(filled.text));
-      if (filled.worn && reply.kind === "plans") by = ` [${filled.worn.name}]`;
-    }
-    asked = reply.kind === "ask" ? full : null;
-    if (reply.kind === "plans" && reply.plans.length === 1) last = reply.plans[0];
-    said =
-      reply.kind === "plans" ? reply.plans.map(show).join(" & ") + by
-      : reply.kind === "ask" ? `되물음: ${reply.message}${/이해하지|읽지 못했어요\. 옵션/.test(reply.message) ? ` → ${reply.choices[0]}` : ""}`
-      : "되물음: 두 조건의 관계";
+    const { full, heard, later } = listen(question, { turns, before: last, heroes, lead: heroes[0], hero: heroes[0] }, ports);
+    const told: Told = { question, full, ...heard, ...(await later) };
+    last = lastAfter(told, last);
+    turns.push(told);
   }
-  return said;
+  return { heard: turns.at(-1)!, ai };
 }
 
 test("적어 둔 질문의 답이 바뀌지 않는다", async () => {
-  const answers = questions.map((line) => (line.startsWith("#") ? line : `${line}\n    ${talk(line.split(" > "))}`));
+  const answers = await Promise.all(
+    questions.map(async (line) => {
+      if (line.startsWith("#")) return line;
+      const { heard, ai } = await talk(line.split(" > "));
+      const note = heard.status && !ai ? ` [${heard.status}]` : "";
+      return `${line}\n    ${ai ? "(AI에 물음) " : ""}${text(heard)}${note}`;
+    }),
+  );
   await expect(answers.join("\n") + "\n").toMatchFileSnapshot("./fixtures/questions.answers.txt");
+});
+
+test("AI가 고른 도구를 확인해 답으로 바꾼다", async () => {
+  const route = (answer: object) => ({ route: async () => ({ 캐릭터: null, 주차: null, 찾기: null, ...answer }) });
+  // 등업과 스타포스를 함께 물으면 둘 다 답한다
+  const both = await talk(["보조 등업하고 22성"], route({ 도구: "함께", 장비: "보조", 목표: 22 }));
+  expect(both.heard).toMatchObject({ by: "AI", record: { query: { tool: "스타포스", to: 22, hero: "a" } }, answers: [{ plan: { start: "유니크", goals: [] } }] });
+  // AI가 지어낸 닉네임은 쓰지 않는다
+  const own = await talk(["내 전투력 좀 알려줄래"], route({ 도구: "정보", 보기: "전투력", 캐릭터: "지어낸이름" }));
+  expect(own.heard.record).toEqual({ query: { tool: "정보", view: "전투력", hero: "a" }, missing: undefined });
+  expect((await talk(["번 돈으로 무기 강화 돼?"], route({ 도구: "복합" }))).heard.ask?.message).toContain("하나씩");
+  // 로그아웃됐으면 답을 더 만들지 않는다
+  const out = listen("오늘 뭐 할까", { turns: [], heroes }, { route: () => Promise.reject(Error()), explain: () => null });
+  expect(await out.later).toBeNull();
 });
