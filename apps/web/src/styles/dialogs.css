@@ -18,9 +18,21 @@
 .picks .level { color: var(--warm); }
 /* 설정 */
 .settings { width: min(480px, 100vw - 32px); height: fit-content; max-height: calc(100dvh - 32px); overflow-y: auto; word-break: keep-all; }
-.settings :is(section, details) { padding: 12px 0 8px; border-top: 1px solid var(--line); }
 .manager.settings header { padding-inline: 20px; }
-.settings h3 { margin: 0; padding: 0 20px 2px; color: var(--sub); font-size: .8125rem; }
+.settings .folds { padding: 6px 0; border-top: 1px solid var(--line); }
+.settings hr { margin: 6px 20px; border: 0; border-top: 1px solid var(--line); }
+.settings summary { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 20px; list-style: none; cursor: pointer; }
+.settings summary::-webkit-details-marker { display: none; }
+.settings summary::after { content: ""; flex: none; width: 7px; height: 7px; margin-right: 3px; border: solid var(--sub); border-width: 2px 2px 0 0; rotate: 45deg; }
+.settings details[open] > summary::after { rotate: 135deg; }
+.settings summary:hover { background: var(--raised); }
+.settings summary:focus-visible { outline-offset: -2px; }
+.settings summary span { flex: 1; }
+.settings summary small { min-width: 0; color: var(--sub); overflow-wrap: anywhere; text-align: right; }
+.settings .fold { padding: 4px 0 12px; }
+.settings .fold > p { padding: 4px 20px 10px; color: var(--sub); font-size: .9375rem; }
+.settings .fold > p.unknown { color: var(--gold); }
+.settings .fold > .small { margin: 0 20px; min-height: 40px; }
 .settings .row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 20px; }
 .settings .row > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .settings .row strong { font-weight: 500; }
@@ -29,11 +41,6 @@
 .settings .here { margin-left: 8px; color: var(--mint); font-size: .8125rem; }
 .settings .danger { background: #4a2430; color: #ffc2c9; }
 .settings .danger:hover { background: #5f2d3c; }
-.settings :is(section, details) > p { padding: 6px 20px 8px; color: var(--sub); font-size: .9375rem; }
-.settings details > p.unknown { color: var(--gold); }
-.settings details { padding: 4px 0; }
-.settings summary { padding: 11px 20px; color: var(--sub); font-size: .9375rem; cursor: pointer; }
-.settings summary:focus-visible { outline-offset: -2px; }
 .settings .alert-hero { display: flex; flex-direction: row; gap: 8px; height: auto; margin: 4px 20px 12px; }
 .alert-hero select { flex: 1; min-width: 0; min-height: 44px; }
 .alert-hero .small { flex: none; min-width: 72px; }

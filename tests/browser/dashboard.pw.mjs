@@ -1092,7 +1092,7 @@ test("도우미 대화, 수동 설정, AI 없이도 조건 선택", async ({ pag
   await expect(page.locator(".exchange")).toHaveCount(0);
 });
 
-test("설정은 로그인한 기기를 먼저 보여 주고 기록 삭제는 접어 두며 한 번 더 확인한다", async ({ page }, info) => {
+test("설정은 이름과 상태만 보여 주고 누르면 하나씩 펼치며 삭제는 한 번 더 확인한다", async ({ page }, info) => {
   let devices = [
     { id: "a", name: "Windows PC", usedAt: now, current: true },
     { id: "b", name: "안드로이드 휴대폰", usedAt: now - 86_400_000, current: false },
@@ -1114,26 +1114,43 @@ test("설정은 로그인한 기기를 먼저 보여 주고 기록 삭제는 접
   await expect(page.getByText(/지문|패스키|PIN/)).toHaveCount(0);
   await page.getByRole("button", { name: "설정", exact: true }).click();
   const settings = page.getByRole("dialog", { name: "설정" });
-  await expect(settings.locator("h3").first()).toHaveText("로그인과 기기");
-  await expect(settings.getByText("지금 이 기기")).toBeVisible();
+  const fold = (name) => settings.locator("summary", { hasText: name }).click();
+  await expect(settings.locator("summary")).toHaveText([
+    /^플래그 알림/,
+    "로그인된 기기2대",
+    "넥슨 키연결됨",
+    /^(앱 설치|홈 화면에 추가)$/,
+    "로그아웃",
+    "데이터 삭제",
+  ]);
+  await expect(settings.getByText("지금 이 기기")).toBeHidden();
   await expect(settings.getByText(/지문|패스키|PIN/)).toHaveCount(0);
   const erase = settings.getByRole("button", { name: "모두 지우기" });
   await expect(erase).toBeHidden();
   await settings.screenshot({ path: info.outputPath("closed.png") });
 
+  await fold("로그인된 기기");
+  await expect(settings.getByText("지금 이 기기")).toBeVisible();
+  await settings.screenshot({ path: info.outputPath("devices.png") });
   const phone = settings.locator(".row", { hasText: "안드로이드 휴대폰" });
   await phone.getByRole("button", { name: "로그아웃", exact: true }).click();
   await phone.getByRole("button", { name: "정말 로그아웃" }).click();
   await expect(phone).toHaveCount(0);
+  await expect(settings.getByText("1대")).toBeVisible();
+  await settings.getByRole("button", { name: "QR 만들기" }).click();
+  await expect(settings.getByRole("button", { name: "링크 복사" })).toBeVisible();
 
-  await settings.getByText("데이터 삭제").click();
+  await fold("데이터 삭제");
+  await expect(settings.getByRole("button", { name: "링크 복사" })).toBeHidden();
   await erase.click();
   await expect(settings.getByRole("button", { name: "정말 모두 지우기" })).toBeVisible();
   expect(deleted).toEqual([]);
-  await settings.getByRole("button", { name: "바꾸기" }).click();
+  await settings.screenshot({ path: info.outputPath("erase.png") });
+  await fold("넥슨 키");
   await expect(settings.getByLabel("넥슨 Open API 키")).toBeVisible();
-  await settings.getByRole("button", { name: "QR 만들기" }).click();
-  await expect(settings.getByRole("button", { name: "링크 복사" })).toBeVisible();
+  // 다른 줄을 열었다 돌아오면 다시 처음부터 확인한다
+  await fold("데이터 삭제");
+  await expect(settings.getByRole("button", { name: "모두 지우기", exact: true })).toBeVisible();
   expect(await settings.evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth)).toBe(true);
 });
 
@@ -1180,7 +1197,9 @@ test("설정에서 관리 중인 캐릭터를 골라 플래그 알림을 받고 
   await page.getByRole("button", { name: "설정", exact: true }).click();
   const settings = page.getByRole("dialog", { name: "설정" });
   const picker = settings.getByLabel("알림 받을 캐릭터");
-  await settings.getByRole("button", { name: "알림 받기" }).click();
+  const row = settings.locator("summary", { hasText: "플래그 알림" });
+  await expect(row).toContainText("꺼짐");
+  await row.click();
   await expect(picker.locator("option")).toHaveText([/별빛산책/, /달빛산책/]);
   await picker.selectOption("i");
   await settings.screenshot({ path: info.outputPath("choose.png") });
@@ -1190,19 +1209,17 @@ test("설정에서 관리 중인 캐릭터를 골라 플래그 알림을 받고 
 
   broken = false;
   await settings.getByRole("button", { name: "켜기", exact: true }).click();
-  await expect(picker).toHaveCount(0);
-  await expect(settings.getByText("알림 받는 중")).toBeVisible();
+  await expect(row).toContainText("달빛산책");
   expect(saved).toBe("i");
   await settings.screenshot({ path: info.outputPath("active.png") });
 
-  await settings.locator("section", { hasText: "플래그 알림" }).getByRole("button", { name: "바꾸기" }).click();
   await expect(picker).toHaveValue("i");
   await picker.selectOption("h");
   await settings.getByRole("button", { name: "변경", exact: true }).click();
-  await expect(picker).toHaveCount(0);
+  await expect(row).toContainText("별빛산책");
   expect(saved).toBe("h");
   await settings.getByRole("button", { name: "알림 끄기" }).click();
-  await expect(settings.getByRole("button", { name: "알림 받기" })).toBeVisible();
+  await expect(row).toContainText("꺼짐");
   expect(saved).toBeNull();
   expect(await settings.evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth)).toBe(true);
 });

@@ -25,9 +25,9 @@ export function InstallHint() {
   const install = useInstall();
   if (isInstalled() || !/Android|iPhone|iPad/.test(navigator.userAgent)) return null;
   return (
-    <Hint name="memoa.install-hint" label="앱으로 추가 안내">
+    <Hint name="memoa.install-hint" label="홈 화면에 추가 안내">
       <p><b>홈 화면에 추가</b>하면 주소창 없이 앱처럼 열립니다.{!install && ` ${installGuide(navigator.userAgent)}`}</p>
-      {install && <button type="button" className="small refresh" onClick={() => void install()}>앱으로 추가</button>}
+      {install && <button type="button" className="small refresh" onClick={() => void install()}>추가하기</button>}
     </Hint>
   );
 }
