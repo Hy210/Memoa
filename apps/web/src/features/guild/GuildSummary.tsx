@@ -1,7 +1,6 @@
 import { rankingDate, type Hero } from "@memoa/core";
 import { useState } from "react";
 import type { GuildService } from "../../provider";
-import { useGuildNotification } from "./useGuildNotification";
 import { useGuildRanking } from "./useGuildRanking";
 import { GuildScoreCards } from "./GuildScoreCards";
 import "../../styles/guild-summary.css";
@@ -46,8 +45,7 @@ function Scores({
 
 export function GuildSummary({ heroes, selected, now, connected, service, visible, onExpired }: Props) {
   const [choice, setChoice] = useState<string>();
-  const { active, message, enabled, busy, toggle } = useGuildNotification(connected ? service : undefined, onExpired);
-  const hero = heroes.find((h) => h.id === (choice ?? active ?? selected)) ?? heroes[0]!;
+  const hero = heroes.find((h) => h.id === (choice ?? selected)) ?? heroes[0]!;
   const date = rankingDate(now);
   const live = !!service;
   return (
@@ -79,32 +77,6 @@ export function GuildSummary({ heroes, selected, now, connected, service, visibl
           onExpired={onExpired}
         />
       )}
-      <div className="guild-line reminder">
-        <div>
-          <b>수요일 플래그 알림</b>
-          <small>오전 10시부터 플래그 10,000점 미만일 때 한 번 알려드려요.</small>
-          {active && <small>알림 기준 · {heroes.find((h) => h.id === active)?.name ?? "추적 중지"}</small>}
-        </div>
-        {enabled ? (
-          <button
-            className="small"
-            disabled={busy}
-            aria-pressed={active === hero.id}
-            onClick={() => void toggle(hero.id)}
-          >
-            {active === hero.id ? "알림 끄기" : active ? "이 캐릭터로 변경" : "이 기기에서 켜기"}
-          </button>
-        ) : (
-          <small>
-            {!live
-              ? "실계정 연결 후 설정 가능"
-              : !connected
-                ? "연결 필요"
-                : "웹 푸시 지원 브라우저 또는 홈 화면 앱에서 열어 주세요."}
-          </small>
-        )}
-      </div>
-      {message && <p role="status">{message}</p>}
     </section>
   );
 }

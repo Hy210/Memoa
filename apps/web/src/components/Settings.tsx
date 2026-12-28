@@ -1,9 +1,11 @@
 import type { ConnectOutcome, Dashboard, Device, DeviceCode } from "@memoa/contracts";
-import { formatKst } from "@memoa/core";
+import { formatKst, type Hero } from "@memoa/core";
 import { useEffect, useState, type ReactNode } from "react";
 import { renderSVG } from "uqr";
 import { useModal } from "../dialog";
+import { FlagAlert } from "../features/guild/FlagAlert";
 import { installGuide, isInstalled, useInstall } from "../install";
+import type { GuildService } from "../provider";
 import { createDeviceCode, inviteLink, loadDevices, removeDevice, signOutOthers } from "../server/auth";
 import { explain, isSignedOut } from "../server/errors";
 import { LOCAL } from "../server/request";
@@ -164,11 +166,14 @@ function SignOut({ mock, onSignOut, busy, attempt }: { mock: boolean; onSignOut(
 }
 
 interface Props extends ConnectionProps {
+  /** 관리 중인 캐릭터 */
+  heroes: Hero[];
+  guild: GuildService | undefined;
   onClose(): void;
   onSignOut(): void;
 }
 
-export default function Settings({ onClose, onSignOut, ...connection }: Props) {
+export default function Settings({ heroes, guild, onClose, onSignOut, ...connection }: Props) {
   const dialog = useModal();
   const { source, onExpired } = connection;
   const mock = source === "mock";
@@ -208,6 +213,7 @@ export default function Settings({ onClose, onSignOut, ...connection }: Props) {
       </header>
       {!mock && <Devices {...work} />}
       <Connection {...connection} />
+      {source === "nexon" && <FlagAlert heroes={heroes} service={guild} onExpired={onExpired} />}
       <Install />
       <SignOut mock={mock} onSignOut={onSignOut} {...work} />
       {source === "nexon" && <Erase {...connection} {...work} />}

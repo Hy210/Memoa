@@ -28,14 +28,15 @@ export function useGuildNotification(service: GuildService | undefined, onExpire
     };
   }, [service, enabled, onExpired]);
 
-  async function toggle(id: string) {
-    if (!service || busy) return;
+  /** 알림을 받을 캐릭터를 바꾼다. null이면 끈다. 실패하면 false */
+  async function change(id: string | null): Promise<boolean> {
+    if (!service || busy) return false;
     setBusy(true);
     setMessage("");
-    const next = active === id ? null : id;
     try {
-      await service.changeAlert(next);
-      setActive(next);
+      await service.changeAlert(id);
+      setActive(id);
+      return true;
     } catch (e) {
       if (isSignedOut(e)) onExpired();
       else
@@ -44,9 +45,10 @@ export function useGuildNotification(service: GuildService | undefined, onExpire
             ? "기기와 브라우저 설정에서 메모아 알림을 허용해 주세요."
             : "알림 설정에 실패했어요. 권한과 연결을 확인해 주세요.",
         );
+      return false;
     } finally {
       setBusy(false);
     }
   }
-  return { active, message, enabled, busy, toggle };
+  return { active, message, enabled, busy, change };
 }

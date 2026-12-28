@@ -79,10 +79,6 @@
 .guild-values input[type=number] { min-height: 36px; padding: 4px 8px; width: 84px; }
 .mission-max { padding: 6px 0; background: none; color: var(--gold); font-size: .875rem; }
 .guild-caption { padding-inline: 4px; }
-.guild-summary .reminder { padding: 18px 22px; background: var(--panel); border-radius: 14px; }
-.reminder b { display: block; margin-bottom: 4px; }
-.reminder button { min-height: 44px; background: var(--blue); }
-.reminder button[aria-pressed=true] { background: var(--raised); color: var(--mint); }
 .guild-summary [role=alert], .guild-summary [role=status] { color: var(--warm); }
 @media (min-width: 801px) and (max-width: 1100px) {
   .guild-values article { flex-direction: column; }
@@ -112,5 +108,4 @@
   .noble-total { gap: 4px; font-size: .75rem; }
   .guild-values article { padding: 12px; gap: 10px; }
   .guild-values .picture { width: 104px; }
-  .guild-summary .reminder { padding: 14px; }
 }

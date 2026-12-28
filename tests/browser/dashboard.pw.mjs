@@ -1137,6 +1137,74 @@ test("설정은 로그인한 기기를 먼저 보여 주고 기록 삭제는 접
   expect(await settings.evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth)).toBe(true);
 });
 
+test("설정에서 관리 중인 캐릭터를 골라 플래그 알림을 받고 바꾸고 끈다", async ({ page }, info) => {
+  const hero = (id, name) => ({ id, name, world: "루나", job: "팬텀", level: 280 });
+  await page.route("**/api/dashboard", (route) =>
+    route.fulfill({
+      json: {
+        ...dashboard,
+        heroes: [hero("h", "별빛산책"), hero("i", "달빛산책"), hero("j", "쉬는캐릭터")],
+        tracked: ["h", "i"],
+      },
+    }),
+  );
+  await page.route("**/api/devices", (route) => route.fulfill({ json: [] }));
+  let saved = null;
+  let broken = true;
+  await page.route("**/api/guild/alert", (route) => {
+    const { action, id } = route.request().postDataJSON();
+    if (action === "status") return route.fulfill({ json: { id: saved } });
+    if (action === "key") return route.fulfill({ json: { key: "AAAA" } });
+    if (broken) return route.fulfill({ status: 503, json: { code: "unavailable" } });
+    saved = action === "on" ? id : null;
+    return route.fulfill({ status: 204 });
+  });
+  // 실제 알림 서비스에는 등록하지 않는다
+  await page.addInitScript(() => {
+    const sub = { endpoint: "https://fcm.googleapis.com/fcm/send/synthetic", unsubscribe: async () => true };
+    const registration = { pushManager: { getSubscription: async () => sub, subscribe: async () => sub } };
+    const worker = {
+      getRegistration: async () => registration,
+      register: async () => registration,
+      ready: Promise.resolve(registration),
+    };
+    Object.defineProperty(navigator, "serviceWorker", { value: worker });
+    Notification.requestPermission = async () => "granted";
+    Object.defineProperty(Notification, "permission", { value: "granted" });
+  });
+  await page.goto("/#/guild");
+  await page.getByRole("button", { name: "길드 현황" }).click();
+  await expect(page.getByLabel("길드 기준 캐릭터")).toBeVisible();
+  await expect(page.getByText("플래그 알림")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "설정", exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "설정" });
+  const choices = settings.getByRole("group", { name: "알림 받을 캐릭터" }).getByRole("button");
+  await settings.getByRole("button", { name: "알림 받기" }).click();
+  await expect(choices).toHaveCount(2);
+  await settings.screenshot({ path: info.outputPath("choose.png") });
+  await choices.filter({ hasText: "달빛산책" }).click();
+  await expect(settings.getByText("알림 설정에 실패했어요")).toBeVisible();
+  expect(saved).toBeNull();
+
+  broken = false;
+  await choices.filter({ hasText: "달빛산책" }).click();
+  await expect(choices).toHaveCount(0);
+  await expect(settings.getByText("알림 받는 중")).toBeVisible();
+  expect(saved).toBe("i");
+  await settings.screenshot({ path: info.outputPath("active.png") });
+
+  await settings.locator("section", { hasText: "플래그 알림" }).getByRole("button", { name: "바꾸기" }).click();
+  await expect(choices.filter({ hasText: "달빛산책" })).toHaveAttribute("aria-pressed", "true");
+  await choices.filter({ hasText: "별빛산책" }).click();
+  await expect(choices).toHaveCount(0);
+  expect(saved).toBe("h");
+  await settings.getByRole("button", { name: "알림 끄기" }).click();
+  await expect(settings.getByRole("button", { name: "알림 받기" })).toBeVisible();
+  expect(saved).toBeNull();
+  expect(await settings.evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth)).toBe(true);
+});
+
 test("QR 링크로 열면 코드를 한 번만 보내 바로 들어가고, 쓴 링크면 넥슨 키 입력을 보여 준다", async ({ page }, info) => {
   let inside = false;
   let valid = true;

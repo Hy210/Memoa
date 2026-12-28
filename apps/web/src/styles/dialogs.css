@@ -34,6 +34,13 @@
 .settings details { padding: 4px 0; }
 .settings summary { padding: 11px 20px; color: var(--sub); font-size: .9375rem; cursor: pointer; }
 .settings summary:focus-visible { outline-offset: -2px; }
+.alert-heroes { display: grid; gap: 6px; max-height: 280px; margin: 4px 20px 12px; overflow-y: auto; }
+.alert-heroes button { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-height: 44px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); text-align: left; }
+.alert-heroes button:hover { background: var(--raised); }
+.alert-heroes button[aria-pressed="true"] { border-color: var(--mint); background: #1f3142; }
+.alert-heroes button:focus-visible { outline-offset: -2px; }
+.alert-heroes strong { font-weight: 500; overflow-wrap: anywhere; }
+.alert-heroes small { color: var(--sub); }
 .settings .connect { margin: 8px 20px 12px; }
 .settings .code { margin: 4px 20px 12px; padding: 14px; border-radius: 10px; background: var(--bg); text-align: center; font-size: .9375rem; }
 .qr { display: block; width: 200px; margin: 10px auto; }

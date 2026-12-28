@@ -143,6 +143,8 @@ export function App({ provider, initial, onSignedOut }: Props) {
           <Settings
             source={source}
             connected={connected}
+            heroes={heroes}
+            guild={connected ? provider.live?.guild : undefined}
             onConnect={actions.connect}
             onDisconnect={actions.disconnect}
             onClose={() => setShowSettings(false)}
