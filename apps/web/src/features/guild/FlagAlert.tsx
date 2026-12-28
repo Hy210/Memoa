@@ -15,6 +15,8 @@ interface Props {
 export function FlagAlert({ heroes, service, onExpired }: Props) {
   const { active, message, enabled, busy, change } = useGuildNotification(service, onExpired);
   const [choosing, setChoosing] = useState(false);
+  const [choice, setChoice] = useState<string>();
+  const picked = (heroes.find((hero) => hero.id === (choice ?? active)) ?? heroes[0])?.id ?? null;
   const usable = enabled && heroes.length > 0;
   return (
     <section>
@@ -38,7 +40,10 @@ export function FlagAlert({ heroes, service, onExpired }: Props) {
             className="small"
             disabled={busy}
             aria-expanded={choosing}
-            onClick={() => setChoosing(!choosing)}
+            onClick={() => {
+              setChoice(undefined);
+              setChoosing(!choosing);
+            }}
           >
             {choosing ? "닫기" : active ? "바꾸기" : "알림 받기"}
           </button>
@@ -56,24 +61,28 @@ export function FlagAlert({ heroes, service, onExpired }: Props) {
         </div>
       )}
       {usable && choosing && (
-        <div className="alert-heroes" role="group" aria-label="알림 받을 캐릭터">
-          {heroes.map((hero) => (
-            <button
-              key={hero.id}
-              type="button"
-              disabled={busy}
-              aria-pressed={hero.id === active}
-              onClick={async () => {
-                if (hero.id === active || (await change(hero.id))) setChoosing(false);
-              }}
-            >
-              <strong>{hero.name}</strong>
-              <small>
-                {hero.world} · Lv.{hero.level} {hero.job}
-              </small>
-            </button>
-          ))}
-        </div>
+        <form
+          className="alert-hero"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            if (picked === active || (await change(picked))) setChoosing(false);
+          }}
+        >
+          <select
+            aria-label="알림 받을 캐릭터"
+            value={picked ?? ""}
+            onChange={(event) => setChoice(event.target.value)}
+          >
+            {heroes.map((hero) => (
+              <option key={hero.id} value={hero.id}>
+                {hero.name} · {hero.world} · Lv.{hero.level}
+              </option>
+            ))}
+          </select>
+          <button type="submit" className="small" disabled={busy}>
+            {active ? "변경" : "켜기"}
+          </button>
+        </form>
       )}
       {message && (
         <p role="status" className="unknown">

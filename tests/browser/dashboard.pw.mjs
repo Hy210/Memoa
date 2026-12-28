@@ -1179,25 +1179,27 @@ test("설정에서 관리 중인 캐릭터를 골라 플래그 알림을 받고 
 
   await page.getByRole("button", { name: "설정", exact: true }).click();
   const settings = page.getByRole("dialog", { name: "설정" });
-  const choices = settings.getByRole("group", { name: "알림 받을 캐릭터" }).getByRole("button");
+  const picker = settings.getByLabel("알림 받을 캐릭터");
   await settings.getByRole("button", { name: "알림 받기" }).click();
-  await expect(choices).toHaveCount(2);
+  await expect(picker.locator("option")).toHaveText([/별빛산책/, /달빛산책/]);
+  await picker.selectOption("i");
   await settings.screenshot({ path: info.outputPath("choose.png") });
-  await choices.filter({ hasText: "달빛산책" }).click();
+  await settings.getByRole("button", { name: "켜기", exact: true }).click();
   await expect(settings.getByText("알림 설정에 실패했어요")).toBeVisible();
   expect(saved).toBeNull();
 
   broken = false;
-  await choices.filter({ hasText: "달빛산책" }).click();
-  await expect(choices).toHaveCount(0);
+  await settings.getByRole("button", { name: "켜기", exact: true }).click();
+  await expect(picker).toHaveCount(0);
   await expect(settings.getByText("알림 받는 중")).toBeVisible();
   expect(saved).toBe("i");
   await settings.screenshot({ path: info.outputPath("active.png") });
 
   await settings.locator("section", { hasText: "플래그 알림" }).getByRole("button", { name: "바꾸기" }).click();
-  await expect(choices.filter({ hasText: "달빛산책" })).toHaveAttribute("aria-pressed", "true");
-  await choices.filter({ hasText: "별빛산책" }).click();
-  await expect(choices).toHaveCount(0);
+  await expect(picker).toHaveValue("i");
+  await picker.selectOption("h");
+  await settings.getByRole("button", { name: "변경", exact: true }).click();
+  await expect(picker).toHaveCount(0);
   expect(saved).toBe("h");
   await settings.getByRole("button", { name: "알림 끄기" }).click();
   await expect(settings.getByRole("button", { name: "알림 받기" })).toBeVisible();
