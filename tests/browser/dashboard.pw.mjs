@@ -5,7 +5,6 @@ const dashboard = {
   now,
   source: "nexon",
   connected: true,
-  deviceRegistered: true,
   heroes: [{ id: "h", name: "별빛산책", world: "루나", job: "팬텀", level: 280 }],
   tracked: ["h"],
   weeks: {},
@@ -30,7 +29,7 @@ test.beforeEach(async ({ page }) => {
     if (url.hostname !== "127.0.0.1") return route.abort();
     if (url.pathname === "/api/dashboard") return route.fulfill({ json: dashboard });
     if (url.pathname === "/api/guild") return route.fulfill({ json: guild });
-    if (url.pathname === "/api/auth/status") return route.fulfill({ json: { registered: false, keyEntry: true } });
+    if (url.pathname === "/api/auth/status") return route.fulfill({ json: { started: false, keyEntry: true } });
     return url.pathname.startsWith("/api/") ? route.abort() : route.continue();
   });
 });
@@ -1093,13 +1092,17 @@ test("도우미 대화, 수동 설정, AI 없이도 조건 선택", async ({ pag
   await expect(page.locator(".exchange")).toHaveCount(0);
 });
 
-test("설정은 기기 등록을 먼저 보여 주고 기록 삭제는 접어 두며 한 번 더 확인한다", async ({ page }, info) => {
-  let devices = [];
+test("설정은 로그인한 기기를 먼저 보여 주고 기록 삭제는 접어 두며 한 번 더 확인한다", async ({ page }, info) => {
+  let devices = [
+    { id: "a", name: "Windows PC", usedAt: now, current: true },
+    { id: "b", name: "안드로이드 휴대폰", usedAt: now - 86_400_000, current: false },
+  ];
   const deleted = [];
-  await page.route("**/api/dashboard", (route) =>
-    route.fulfill({ json: { ...dashboard, deviceRegistered: devices.length > 0 } }),
-  );
   await page.route("**/api/devices", (route) => route.fulfill({ json: devices }));
+  await page.route("**/api/devices/b", (route) => {
+    devices = devices.slice(0, 1);
+    return route.fulfill({ status: 204 });
+  });
   await page.route("**/api/devices/code", (route) =>
     route.fulfill({ json: { code: "synthetic-code", expiresAt: now + 600_000 } }),
   );
@@ -1108,33 +1111,56 @@ test("설정은 기기 등록을 먼저 보여 주고 기록 삭제는 접어 �
     return route.abort();
   });
   await page.goto("/");
+  await expect(page.getByText(/지문|패스키|PIN/)).toHaveCount(0);
   await page.getByRole("button", { name: "설정", exact: true }).click();
   const settings = page.getByRole("dialog", { name: "설정" });
   await expect(settings.locator("h3").first()).toHaveText("로그인과 기기");
-  await expect(settings.locator(".refresh")).toHaveText(["등록"]);
+  await expect(settings.getByText("지금 이 기기")).toBeVisible();
+  await expect(settings.getByText(/지문|패스키|PIN/)).toHaveCount(0);
   const erase = settings.getByRole("button", { name: "모두 지우기" });
   await expect(erase).toBeHidden();
   await settings.screenshot({ path: info.outputPath("closed.png") });
 
+  const phone = settings.locator(".row", { hasText: "안드로이드 휴대폰" });
+  await phone.getByRole("button", { name: "로그아웃", exact: true }).click();
+  await phone.getByRole("button", { name: "정말 로그아웃" }).click();
+  await expect(phone).toHaveCount(0);
+
   await settings.getByText("데이터 삭제").click();
   await erase.click();
   await expect(settings.getByRole("button", { name: "정말 모두 지우기" })).toBeVisible();
-  await expect(settings.getByText("시작 링크가 있어야")).toBeVisible();
   expect(deleted).toEqual([]);
   await settings.getByRole("button", { name: "바꾸기" }).click();
   await expect(settings.getByLabel("넥슨 Open API 키")).toBeVisible();
   await settings.getByRole("button", { name: "QR 만들기" }).click();
-  await expect(settings.getByRole("button", { name: "등록 링크 복사" })).toBeVisible();
+  await expect(settings.getByRole("button", { name: "링크 복사" })).toBeVisible();
   expect(await settings.evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth)).toBe(true);
+});
 
-  devices = [
-    { id: "a", name: "Windows PC", createdAt: now - 86_400_000, usedAt: now, current: true },
-    { id: "b", name: "안드로이드 휴대폰", createdAt: now - 86_400_000, usedAt: now, current: false },
-  ];
-  await page.reload();
-  await page.getByRole("button", { name: "설정", exact: true }).click();
-  await expect(settings.getByText("지금 이 기기")).toBeVisible();
-  await expect(settings.getByRole("button", { name: "등록", exact: true })).toHaveCount(0);
-  await expect(settings.getByRole("button", { name: "삭제", exact: true })).toHaveCount(2);
-  await settings.screenshot({ path: info.outputPath("registered.png") });
+test("QR 링크로 열면 코드를 한 번만 보내 바로 들어가고, 쓴 링크면 넥슨 키 입력을 보여 준다", async ({ page }, info) => {
+  let inside = false;
+  let valid = true;
+  const codes = [];
+  await page.route("**/api/dashboard", (route) =>
+    inside ? route.fulfill({ json: dashboard }) : route.fulfill({ status: 401, json: { code: "unauthorized" } }),
+  );
+  await page.route("**/api/auth/status", (route) => route.fulfill({ json: { started: true, keyEntry: true } }));
+  await page.route("**/api/auth/code", (route) => {
+    codes.push(route.request().postDataJSON().code);
+    inside = valid;
+    return valid ? route.fulfill({ status: 204 }) : route.fulfill({ status: 400, json: { code: "invalid_code" } });
+  });
+  await page.goto("/#register=ABCD-EFGH");
+  await expect(page.getByRole("button", { name: "설정", exact: true })).toBeVisible();
+  expect(codes).toEqual(["ABCD-EFGH"]);
+  expect(page.url()).not.toContain("register");
+
+  [inside, valid] = [false, false];
+  await page.goto("about:blank");
+  await page.goto("/#register=USED-CODE");
+  await expect(page.getByText("이미 썼습니다")).toBeVisible();
+  await expect(page.getByLabel("넥슨 Open API 키")).toBeVisible();
+  expect(codes).toEqual(["ABCD-EFGH", "USED-CODE"]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath("entry.png") });
 });

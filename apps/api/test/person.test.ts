@@ -31,7 +31,7 @@ async function setup() {
       return answer(path);
     },
   };
-  const cookie = `${COOKIE}=${await openSession(db, "owner", null, clock.now)}`;
+  const cookie = `${COOKIE}=${await openSession(db, "owner", "내 PC", clock.now)}`;
   const app = createApp(runtime);
   const post = (path: string, input: object) =>
     app.request("https://example.com/api" + path, { method: "POST", headers: { cookie, "Sec-Fetch-Site": "same-origin" }, body: JSON.stringify(input) }, env);

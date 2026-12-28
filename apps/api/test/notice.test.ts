@@ -26,7 +26,7 @@ test("썬데이 공지의 그림 주소를 한 번만 조회하고 실패하면 
       mock: async () => { throw new Error(); },
       transport: async (request) => { calls.push(request.url); return answer(); },
     };
-    const cookie = `${COOKIE}=${await openSession(db, "owner", null, now)}`;
+    const cookie = `${COOKIE}=${await openSession(db, "owner", "내 PC", now)}`;
     const post = (id: unknown) => createApp(runtime).request("https://example.com/api/sunday", {
       method: "POST", headers: { cookie, "Content-Type": "application/json", "Sec-Fetch-Site": "same-origin" }, body: JSON.stringify({ id }),
     }, env);

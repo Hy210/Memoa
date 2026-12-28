@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { CharacterBanner } from "./components/CharacterBanner";
 import { CharacterManager } from "./components/CharacterManager";
 import { ConnectForm } from "./components/ConnectForm";
-import { DeviceHint, InstallHint } from "./components/Hints";
+import { InstallHint } from "./components/Hints";
 import { EpicPanel } from "./components/EpicPanel";
 import { EventPanel } from "./components/EventPanel";
 import { Roster } from "./components/Roster";
@@ -46,12 +46,10 @@ function useNow(provider: Provider): number {
 interface Props {
   provider: Provider;
   initial: Snapshot;
-  /** 들어오자마자 보여 줄 말 */
-  notice: string;
   onSignedOut(): void;
 }
 
-export function App({ provider, initial, notice, onSignedOut }: Props) {
+export function App({ provider, initial, onSignedOut }: Props) {
   const now = useNow(provider);
   const route = useRoute();
   useEffect(() => {
@@ -59,7 +57,7 @@ export function App({ provider, initial, notice, onSignedOut }: Props) {
     void scrollTo(0, 0);
   }, [route]);
 
-  const { snapshot, busy, message, ...actions } = useDashboard(provider, initial, notice, onSignedOut);
+  const { snapshot, busy, message, ...actions } = useDashboard(provider, initial, onSignedOut);
   const { weeks, events, ledger, source, connected } = snapshot;
   const tracked = useMemo<ReadonlySet<string>>(() => new Set(snapshot.tracked), [snapshot.tracked]);
   const heroes = useMemo(() => snapshot.heroes.filter((h) => tracked.has(h.id)), [snapshot.heroes, tracked]);
@@ -139,7 +137,6 @@ export function App({ provider, initial, notice, onSignedOut }: Props) {
       </TopBar>
       <p className="notice" role="status">{message}</p>
       {live && <InstallHint />}
-      {live && !snapshot.deviceRegistered && <DeviceHint onRegister={actions.registerDevice} />}
       <Suspense fallback={<p className="empty" role="status">불러오는 중…</p>}>{page()}</Suspense>
       {showSettings && (
         <Suspense>
@@ -148,8 +145,6 @@ export function App({ provider, initial, notice, onSignedOut }: Props) {
             connected={connected}
             onConnect={actions.connect}
             onDisconnect={actions.disconnect}
-            registered={snapshot.deviceRegistered}
-            onRegister={actions.addDevice}
             onClose={() => setShowSettings(false)}
             onSignOut={() => { setShowSettings(false); void actions.signOut(); }}
             onExpired={onSignedOut}

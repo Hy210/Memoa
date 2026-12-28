@@ -4,26 +4,37 @@ import type { Connection, Session } from "./env";
 
 export const COOKIE = "memoa_session";
 export const MOCK_PREFIX = "mock-";
+/** 마지막으로 쓴 때부터 로그인을 유지하는 기간 */
 export const SESSION_SECONDS = 30 * 86_400;
+/** 요청마다 DB에 쓰지 않도록 이 간격으로만 기한을 늘린다 */
+const RENEW_EVERY = 3_600_000;
 
 /** 이후 모든 읽기와 쓰기는 여기서 얻은 사용자와 연결 ID로만 범위를 정한다. */
 export async function sessionOf(db: D1Database, token: string | undefined, now: number): Promise<Session | null> {
   if (!token) return null;
+  const hash = await sha256(token);
   const row = await db.prepare(
-    `SELECT s.user_id, s.credential_id, c.id, c.mock, c.credential
+    `SELECT s.user_id, s.used_at, c.id, c.mock, c.credential
      FROM sessions s LEFT JOIN connections c ON c.user_id = s.user_id WHERE s.token_hash = ?1 AND s.expires_at > ?2`,
-  ).bind(await sha256(token), now).first<Omit<Connection, "id"> & { user_id: string; credential_id: string | null; id: string | null }>();
+  ).bind(hash, now).first<Omit<Connection, "id"> & { user_id: string; used_at: number; id: string | null }>();
   if (!row) return null;
-  const { user_id: user, credential_id: device, id, mock, credential } = row;
-  return { user, mock: user.startsWith(MOCK_PREFIX), device, connection: id === null ? null : { id, mock, credential } };
+  const { user_id: user, used_at: usedAt, id, mock, credential } = row;
+  return { id: hash, user, usedAt, mock: user.startsWith(MOCK_PREFIX), connection: id === null ? null : { id, mock, credential } };
 }
 
-export async function openSession(db: D1Database, user: string, device: string | null, now: number): Promise<string> {
+/** 기한을 지금부터 다시 센다. 방금 늘렸으면 false */
+export async function renewSession(db: D1Database, { id, usedAt }: Session, now: number): Promise<boolean> {
+  if (now - usedAt < RENEW_EVERY) return false;
+  await db.prepare("UPDATE sessions SET used_at = ?2, expires_at = ?3 WHERE token_hash = ?1").bind(id, now, now + SESSION_SECONDS * 1000).run();
+  return true;
+}
+
+export async function openSession(db: D1Database, user: string, name: string, now: number): Promise<string> {
   const token = crypto.randomUUID() + crypto.randomUUID();
   await db.batch([
     db.prepare("DELETE FROM sessions WHERE expires_at <= ?1").bind(now),
-    db.prepare("INSERT INTO sessions (token_hash, user_id, credential_id, expires_at) VALUES (?1, ?2, ?3, ?4)")
-      .bind(await sha256(token), user, device, now + SESSION_SECONDS * 1000),
+    db.prepare("INSERT INTO sessions (token_hash, user_id, name, used_at, expires_at) VALUES (?1, ?2, ?3, ?4, ?5)")
+      .bind(await sha256(token), user, name, now, now + SESSION_SECONDS * 1000),
   ]);
   return token;
 }

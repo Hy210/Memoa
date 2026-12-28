@@ -36,7 +36,7 @@ test("신고는 디스코드에만 올리고 기한이 지나거나 기록을 �
     });
     await db.batch(["one", "mock-x"].map((id) => db.prepare("INSERT INTO users(id) VALUES(?)").bind(id)));
     await db.prepare("INSERT INTO connections(id,user_id) VALUES('c','one')").run();
-    const [one, mock] = [await openSession(db, "one", null, time), await openSession(db, "mock-x", null, time)];
+    const [one, mock] = [await openSession(db, "one", "내 PC", time), await openSession(db, "mock-x", "내 PC", time)];
     const env: Bindings = { DB: db, DISCORD_BOT_TOKEN: "test-token", DISCORD_REPORT_CHANNEL: "12345" };
     const call = (method: string, path: string, body: unknown, token = one, bindings = env) =>
       app.request("https://memoa.test/api" + path, {
@@ -87,7 +87,7 @@ test("신고는 디스코드에만 올리고 기한이 지나거나 기록을 �
     // 하루 한도
     answer = 200;
     await db.batch(Array.from({ length: 20 }, (_, i) => db.prepare("INSERT INTO assistant_reports(user_id,thread,created_at,expires_at) VALUES('one',?,?,?)").bind(String(i + 1), time, time + KEEP)));
-    const token = await openSession(db, "one", null, time);
+    const token = await openSession(db, "one", "내 PC", time);
     expect((await post(report, token)).status).toBe(429);
     // 넥슨 키만 지우면 두고, 기록까지 지우면 글도 지운다
     expect((await call("DELETE", "/connection", { records: false }, token)).status).toBe(200);

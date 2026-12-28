@@ -32,8 +32,6 @@ interface ConnectionProps {
   connected: boolean;
   onConnect(key: string, replace: boolean): Promise<ConnectOutcome>;
   onDisconnect(records: boolean): Promise<void>;
-  /** 지금 기기를 등록해 두었는지 */
-  registered: boolean;
   onExpired(): void;
 }
 
@@ -65,7 +63,7 @@ function Connection({ source, connected, onConnect, onExpired }: Pick<Connection
   );
 }
 
-function Erase({ connected, registered, onDisconnect, busy, confirming, confirm }: Pick<ConnectionProps, "connected" | "registered" | "onDisconnect"> & Work) {
+function Erase({ connected, onDisconnect, busy, confirming, confirm }: Pick<ConnectionProps, "connected" | "onDisconnect"> & Work) {
   return (
     <details>
       <summary>데이터 삭제</summary>
@@ -81,7 +79,7 @@ function Erase({ connected, registered, onDisconnect, busy, confirming, confirm 
           {confirming === "records" ? "정말 모두 지우기" : "모두 지우기"}
         </button>
       </Row>
-      {confirming === "records" && !registered && <p className="unknown">기기를 등록하지 않아서, 기록까지 지우고 나가면 시작 링크가 있어야 다시 들어올 수 있습니다.</p>}
+      {confirming === "records" && !LOCAL && <p className="unknown">기록까지 지우고 로그아웃하면 시작 링크가 있어야 다시 들어올 수 있습니다.</p>}
     </details>
   );
 }
@@ -92,14 +90,14 @@ function Invite({ issued, attempt }: { issued: DeviceCode } & Pick<Work, "attemp
     <div className="code">
       {LOCAL
         ? <p>지금 주소는 이 PC에서만 열립니다. 휴대폰은 메모아를 인터넷에 배포한 뒤에 추가할 수 있습니다.</p>
-        : <><p>새 기기의 카메라로 찍으세요.</p><span className="qr" role="img" aria-label="기기 등록 QR" dangerouslySetInnerHTML={{ __html: renderSVG(link, { border: 2 }) }} /></>}
-      <button type="button" className="small" onClick={() => attempt(async () => { await navigator.clipboard.writeText(link); return "링크를 복사했습니다."; })}>등록 링크 복사</button>
-      <small>{formatKst(issued.expiresAt)}까지 한 번만 쓸 수 있습니다. 링크를 다른 사람에게 보내지 마세요.</small>
+        : <><p>새 기기의 카메라로 찍으세요.</p><span className="qr" role="img" aria-label="기기 추가 QR" dangerouslySetInnerHTML={{ __html: renderSVG(link, { border: 2 }) }} /></>}
+      <button type="button" className="small" onClick={() => attempt(async () => { await navigator.clipboard.writeText(link); return "링크를 복사했습니다."; })}>링크 복사</button>
+      <small>{formatKst(issued.expiresAt)}까지 한 번만 쓸 수 있습니다. 링크를 열면 바로 로그인되니 다른 사람에게 보내지 마세요.</small>
     </div>
   );
 }
 
-function Devices({ mock, registered, onRegister, onExpired, busy, confirming, attempt, confirm }: { mock: boolean; registered: boolean; onRegister(): Promise<void>; onExpired(): void } & Work) {
+function Devices({ busy, confirming, attempt, confirm }: Work) {
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [issued, setIssued] = useState<DeviceCode | null>(null);
   const load = async () => setDevices(await loadDevices());
@@ -107,32 +105,25 @@ function Devices({ mock, registered, onRegister, onExpired, busy, confirming, at
 
   const remove = (device: Device) => confirm(device.id, async () => {
     await removeDevice(device.id);
-    if (device.current) onExpired();
-    else await load();
+    await load();
   });
 
   return (
     <section>
       <h3>로그인과 기기</h3>
-      {mock && <p>모의 계정에는 기기를 등록할 수 없습니다.</p>}
-      {!mock && devices && !registered && (
-        <Row title="이 기기 등록" note="넥슨 키 없이 지문이나 PIN으로 들어옵니다.">
-          <button type="button" className="small refresh" disabled={busy} onClick={() => attempt(async () => { await onRegister(); await load(); })}>등록</button>
-        </Row>
-      )}
       {devices?.map((device) => (
         <Row
           key={device.id}
           title={<>{device.name}{device.current && <span className="here">지금 이 기기</span>}</>}
-          note={`마지막 로그인 ${formatKst(device.usedAt)} · 등록 ${formatKst(device.createdAt)}`}
+          note={`마지막 사용 ${formatKst(device.usedAt)}`}
         >
-          {devices.length > 1 && (
-            <button type="button" className="small" disabled={busy} onClick={() => remove(device)}>{confirming === device.id ? "정말 삭제" : "삭제"}</button>
+          {!device.current && (
+            <button type="button" className="small" disabled={busy} onClick={() => remove(device)}>{confirming === device.id ? "정말 로그아웃" : "로그아웃"}</button>
           )}
         </Row>
       ))}
-      {!mock && devices && (
-        <Row title="다른 기기 추가" note="휴대폰에서 QR을 찍어 등록합니다.">
+      {devices && (
+        <Row title="다른 기기 추가" note="휴대폰에서 QR을 찍으면 바로 들어옵니다.">
           <button type="button" className="small" disabled={busy} onClick={() => attempt(async () => setIssued(await createDeviceCode()))}>
             {issued ? "다시 만들기" : "QR 만들기"}
           </button>
@@ -156,11 +147,11 @@ function Install() {
   );
 }
 
-function SignOut({ mock, registered, onSignOut, busy, attempt }: { mock: boolean; registered: boolean; onSignOut(): void } & Work) {
+function SignOut({ mock, onSignOut, busy, attempt }: { mock: boolean; onSignOut(): void } & Work) {
   return (
     <section>
       <h3>로그아웃</h3>
-      <Row title="이 기기" note={mock ? "모의 계정에서 나갑니다." : registered ? "지문이나 PIN으로 다시 들어올 수 있습니다." : "다시 들어올 때 넥슨 키가 필요합니다."}>
+      <Row title="이 기기" note={mock ? "모의 계정에서 나갑니다." : "다시 들어올 때 넥슨 키나 다른 기기의 QR이 필요합니다."}>
         <button type="button" className="small" onClick={onSignOut}>나가기</button>
       </Row>
       {!mock && (
@@ -175,12 +166,11 @@ function SignOut({ mock, registered, onSignOut, busy, attempt }: { mock: boolean
 interface Props extends ConnectionProps {
   onClose(): void;
   onSignOut(): void;
-  onRegister(): Promise<void>;
 }
 
-export default function Settings({ onClose, onSignOut, onRegister, ...connection }: Props) {
+export default function Settings({ onClose, onSignOut, ...connection }: Props) {
   const dialog = useModal();
-  const { source, registered, onExpired } = connection;
+  const { source, onExpired } = connection;
   const mock = source === "mock";
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -216,10 +206,10 @@ export default function Settings({ onClose, onSignOut, onRegister, ...connection
         <output className="unknown">{message}</output>
         <button type="button" className="plain" onClick={onClose}>닫기</button>
       </header>
-      <Devices mock={mock} registered={registered} onRegister={onRegister} onExpired={onExpired} {...work} />
+      {!mock && <Devices {...work} />}
       <Connection {...connection} />
       <Install />
-      <SignOut mock={mock} registered={registered} onSignOut={onSignOut} {...work} />
+      <SignOut mock={mock} onSignOut={onSignOut} {...work} />
       {source === "nexon" && <Erase {...connection} {...work} />}
     </dialog>
   );

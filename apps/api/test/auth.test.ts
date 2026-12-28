@@ -1,9 +1,9 @@
+import { readFileSync } from "node:fs";
 import type { ConnectOutcome, ConnectResult, Dashboard, Device, DeviceCode, RefreshResult } from "@memoa/contracts";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { createApp } from "../src/app";
 import { cleanCode, newCode, OWNER, sha256 } from "../src/code";
 import { mockTransport } from "../src/mock";
-import { createAuthenticator, type Tamper } from "./authenticator";
 import { seal, unseal } from "../src/vault";
 import { openDatabase } from "./setup";
 
@@ -13,7 +13,6 @@ const SECRET = btoa("0123456789abcdef0123456789abcdef");
 const KEY_A = "test_key_a_0123456789";
 const KEY_A2 = "test_key_a_reissued_0123456789";
 const KEY_B = "test_key_b_0123456789";
-type Authenticator = Awaited<ReturnType<typeof createAuthenticator>>;
 
 let store: Awaited<ReturnType<typeof openDatabase>>;
 let now = 0;
@@ -40,9 +39,12 @@ beforeEach(async () => {
   now = Date.parse("2026-12-22T13:00:00+09:00");
 });
 
-const send = async (cookie: string, method: string, path: string, body?: unknown) =>
+const WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)";
+const ANDROID = "Mozilla/5.0 (Linux; Android 16)";
+const DAY = 86_400_000;
+const send = async (cookie: string, method: string, path: string, body?: unknown, agent = WINDOWS) =>
   app.request(`${ORIGIN}/api${path}`, {
-    method, headers: { Cookie: cookie, "Sec-Fetch-Site": "same-origin" },
+    method, headers: { Cookie: cookie, "Sec-Fetch-Site": "same-origin", "User-Agent": agent },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   }, { DB: store.db, KEY_SECRET: SECRET });
 const read = async <T>(answer: Promise<Response>) => (await answer).json() as Promise<T>;
@@ -57,142 +59,92 @@ async function invite(): Promise<string> {
   ]);
   return code;
 }
-async function register(device: Authenticator, code: string, tamper?: Tamper, name = "내 PC"): Promise<Response> {
-  const options = await send("", "POST", "/auth/register/options", { code });
-  if (!options.ok) return options;
-  return send("", "POST", "/auth/register", { response: await device.create(await options.json(), tamper), name });
-}
-async function login(device: Authenticator, tamper?: Tamper): Promise<Response> {
-  const response = await device.get(await read(send("", "POST", "/auth/login/options")), tamper);
-  return send("", "POST", "/auth/login", { response });
-}
-/** 기기를 등록하고 넥슨 키까지 연결한 세션 */
-async function owner(device?: Authenticator): Promise<string> {
-  const cookie = cookieOf(await register(device ?? await createAuthenticator(ORIGIN), await invite()));
-  const { outcome } = await connect(cookie, KEY_A);
-  expect(outcome).toEqual({ status: "connected" });
-  return cookie;
+const link = (code: string, agent?: string) => send("", "POST", "/auth/code", { code }, agent);
+/** 시작 링크와 넥슨 키로 들어온 세션 */
+async function owner(): Promise<string> {
+  const entered = await send("", "POST", "/auth/key", { key: KEY_A, code: await invite() });
+  expect(await outcomeOf(entered.clone())).toEqual({ status: "connected" });
+  return cookieOf(entered);
 }
 const connect = (cookie: string, key: string, replace?: boolean) => read<ConnectResult>(send(cookie, "POST", "/connection", { key, replace }));
 const status = async (cookie: string) => (await send(cookie, "GET", "/dashboard")).status;
 
-test("초대 코드로 기기를 등록하고 이후에는 패스키만으로 들어온다", async () => {
-  const pc = await createAuthenticator(ORIGIN);
-  const code = await invite();
-  expect(await read(send("", "GET", "/auth/status"))).toEqual({ registered: false, keyEntry: false });
-  expect(await read(send("", "POST", "/auth/register/options", { code }))).toMatchObject({
-    hints: ["client-device"], authenticatorSelection: { authenticatorAttachment: "platform", residentKey: "required", userVerification: "required" },
-  });
-  const registered = await register(pc, code.toLowerCase().replaceAll("-", " "));
-  expect(registered.status).toBe(204);
-  expect(await read(send("", "GET", "/auth/status"))).toEqual({ registered: true, keyEntry: false });
-  expect(registered.headers.get("set-cookie")).toMatch(/HttpOnly; Secure; SameSite=Strict/);
-  expect(await read(send(cookieOf(registered), "GET", "/dashboard"))).toMatchObject({ source: null, connected: false, heroes: [] });
-  const { dashboard: first } = await connect(cookieOf(registered), KEY_A);
-  expect(first.heroes.length).toBeGreaterThan(0);
-
-  now += 31 * 86_400_000;
-  expect(await status(cookieOf(registered))).toBe(401);
-  const again = await login(pc);
-  expect(again.status).toBe(204);
-  const later = await read<Dashboard>(send(cookieOf(again), "GET", "/dashboard"));
-  expect(later.heroes).toEqual(first.heroes);
+test("시작 링크로 들어온 뒤에는 쓰는 동안 로그인이 이어지고, 30일 동안 쓰지 않으면 끝난다", async () => {
+  expect(await read(send("", "GET", "/auth/status"))).toEqual({ started: false, keyEntry: false });
+  const cookie = await owner();
+  expect(await read(send("", "GET", "/auth/status"))).toEqual({ started: true, keyEntry: true });
+  // 방금 썼으면 기한을 다시 쓰지 않는다
+  expect((await send(cookie, "GET", "/dashboard")).headers.get("set-cookie")).toBeNull();
+  for (let i = 0; i < 3; i++) {
+    now += 29 * DAY;
+    const answer = await send(cookie, "GET", "/dashboard");
+    expect(answer.status).toBe(200);
+    expect(answer.headers.get("set-cookie")).toMatch(/^memoa_session=.+Max-Age=2592000;.*HttpOnly; Secure; SameSite=Strict/);
+    expect(cookieOf(answer)).toBe(cookie);
+  }
+  now += 30 * DAY;
+  expect(await status(cookie)).toBe(401);
 });
 
-test("초대 코드는 한 번만, 기한 안에만 쓸 수 있고 원본은 저장하지 않는다", async () => {
+test("링크의 코드는 한 번만, 기한 안에만 쓸 수 있고 원본은 저장하지 않는다", async () => {
   const code = await invite();
   const { results } = await store.db.prepare("SELECT * FROM invites").all();
   expect(JSON.stringify(results)).not.toContain(cleanCode(code));
-  expect((await register(await createAuthenticator(ORIGIN), "AAAA-BBBB-CCCC")).status).toBe(400);
-
-  // 두 기기가 같은 코드로 동시에 시작해도 하나만 등록된다
-  const both = await Promise.all([1, 2].map(async () => register(await createAuthenticator(ORIGIN), code)));
+  for (const wrong of ["AAAA-BBBB-CCCC", "", 1, null]) expect((await send("", "POST", "/auth/code", { code: wrong })).status).toBe(400);
+  // 두 기기가 같은 코드를 동시에 써도 하나만 들어온다. 대소문자와 구분 기호는 무시한다
+  const both = await Promise.all([code, code.toLowerCase().replaceAll("-", " ")].map((text) => link(text)));
   expect(both.map((r) => r.status).sort()).toEqual([204, 400]);
-  expect((await register(await createAuthenticator(ORIGIN), code)).status).toBe(400);
 
   const late = await invite();
   now += 24 * 60 * MINUTE;
-  expect(await read(register(await createAuthenticator(ORIGIN), late))).toEqual({ code: "invalid_code" });
+  expect(await read(link(late))).toEqual({ code: "invalid_code" });
 });
 
-test("다른 사이트, 다른 도메인, 본인 확인 없는 응답과 모르는 기기를 거부한다", async () => {
-  const pc = await createAuthenticator(ORIGIN);
-  const code = await invite();
-  const bad: Tamper[] = [{ origin: "https://evil.example" }, { rpId: "evil.example" }, { verified: false }, { challenge: "AAAA" }];
-  for (const tamper of bad) expect((await register(pc, code, tamper)).status, JSON.stringify(tamper)).toBe(400);
-  // 실패한 시도는 초대 코드를 쓰지 않는다
-  expect((await register(pc, code)).status).toBe(204);
-  for (const tamper of bad) expect((await login(pc, tamper)).status, JSON.stringify(tamper)).toBe(400);
-  expect((await login(await createAuthenticator(ORIGIN))).status).toBe(400);
-  for (const response of [null, {}, { response: { clientDataJSON: "x" } }]) expect((await send("", "POST", "/auth/login", { response })).status).toBe(400);
-});
-
-test("가로챈 응답은 다시 쓸 수 없고 5분이 지나면 무효다", async () => {
-  const pc = await createAuthenticator(ORIGIN);
-  await register(pc, await invite());
-  const response = await pc.get(await read(send("", "POST", "/auth/login/options")));
-  expect((await send("", "POST", "/auth/login", { response })).status).toBe(204);
-  expect((await send("", "POST", "/auth/login", { response })).status).toBe(400);
-  const slow = await pc.get(await read(send("", "POST", "/auth/login/options")));
-  now += 5 * MINUTE;
-  expect((await send("", "POST", "/auth/login", { response: slow })).status).toBe(400);
-});
-
-test("로그인 요청으로 받은 값으로는 기기를 등록할 수 없다", async () => {
-  const code = await invite();
-  const creation = await read<Parameters<Authenticator["create"]>[0]>(send("", "POST", "/auth/register/options", { code }));
-  const { challenge } = await read<{ challenge: string }>(send("", "POST", "/auth/login/options"));
-  const response = await (await createAuthenticator(ORIGIN)).create({ ...creation, challenge });
-  expect((await send("", "POST", "/auth/register", { response, name: "몰래" })).status).toBe(400);
-});
-
-test("기기를 추가하면 같은 기록을 보고, 지운 기기는 로그인도 끊긴다", async () => {
-  const [pc, phone] = [await createAuthenticator(ORIGIN), await createAuthenticator(ORIGIN)];
-  const onPc = await owner(pc);
+test("QR로 추가한 기기는 같은 기록을 보고, 목록에서 로그아웃시킬 수 있다", async () => {
+  const onPc = await owner();
   const old = await read<DeviceCode>(send(onPc, "POST", "/devices/code"));
   const { code, expiresAt } = await read<DeviceCode>(send(onPc, "POST", "/devices/code"));
   expect(expiresAt).toBe(now + 10 * MINUTE);
-  expect((await register(phone, old.code)).status).toBe(400);
-  const onPhone = cookieOf(await register(phone, code, undefined, "휴대폰"));
+  expect((await link(old.code)).status).toBe(400);
+  const onPhone = cookieOf(await link(code, ANDROID));
 
   const { heroes } = await read<Dashboard>(send(onPc, "GET", "/dashboard"));
   await send(onPc, "PUT", "/tracked", { ids: [heroes[0]!.id] });
   expect((await read<Dashboard>(send(onPhone, "GET", "/dashboard"))).tracked).toEqual([heroes[0]!.id]);
 
   const devices = await read<Device[]>(send(onPc, "GET", "/devices"));
-  expect(devices.map((d) => [d.name, d.current]).sort()).toEqual([["내 PC", true], ["휴대폰", false]]);
-  expect(JSON.stringify(devices)).not.toContain("key");
+  expect(devices.map((d) => [d.name, d.current]).sort()).toEqual([["Windows PC", true], ["안드로이드 휴대폰", false]]);
+  // 목록의 값으로는 로그인할 수 없다
+  expect(JSON.stringify(devices)).not.toContain(onPhone.split("=")[1]);
+  const phone = devices.find((d) => !d.current)!;
   expect((await send(onPc, "DELETE", `/devices/${phone.id}`)).status).toBe(204);
-  expect([await status(onPhone), await status(onPc), (await login(phone)).status]).toEqual([401, 200, 400]);
-  // 마지막 기기는 지울 수 없다
-  expect((await send(onPc, "DELETE", `/devices/${pc.id}`)).status).toBe(404);
+  expect([await status(onPhone), await status(onPc)]).toEqual([401, 200]);
+  expect((await send(onPc, "DELETE", `/devices/${phone.id}`)).status).toBe(404);
 });
 
-test("남의 기기를 지우거나 모의 계정으로 기기를 등록할 수 없다", async () => {
-  const [pc, phone] = [await createAuthenticator(ORIGIN), await createAuthenticator(ORIGIN)];
-  const owner = cookieOf(await register(pc, await invite()));
-  await register(phone, (await read<DeviceCode>(send(owner, "POST", "/devices/code"))).code);
+test("모의 계정은 남의 기기를 보거나 로그아웃시키거나 QR을 만들 수 없다", async () => {
+  const [mine] = await read<Device[]>(send(await owner(), "GET", "/devices"));
   const entered = await app.request("http://localhost/api/mock/session", {
     method: "POST", headers: { "Sec-Fetch-Site": "same-origin" }, body: '{"account":"b"}',
   }, { DB: store.db, KEY_SECRET: SECRET });
   const mock = cookieOf(entered);
-  expect(await read(send(mock, "GET", "/devices"))).toEqual([]);
-  expect((await send(mock, "DELETE", `/devices/${phone.id}`)).status).toBe(404);
+  expect((await read<Device[]>(send(mock, "GET", "/devices"))).map((d) => d.current)).toEqual([true]);
+  expect((await send(mock, "DELETE", `/devices/${mine!.id}`)).status).toBe(404);
   expect((await send(mock, "POST", "/devices/code")).status).toBe(403);
-  for (const [method, path] of [["GET", "/devices"], ["POST", "/devices/code"], ["DELETE", `/devices/${phone.id}`]] as const)
+  for (const [method, path] of [["GET", "/devices"], ["POST", "/devices/code"], ["DELETE", `/devices/${mine!.id}`]] as const)
     expect((await send("", method, path)).status).toBe(401);
 });
 
-test("모든 기기를 잃어도 새 초대 코드로 같은 기록에 돌아온다", async () => {
+test("모든 기기를 잃어도 새 시작 링크로 같은 기록에 돌아온다", async () => {
   const before = await read<Dashboard>(send(await owner(), "GET", "/dashboard"));
-  const after = await read<Dashboard>(send(cookieOf(await register(await createAuthenticator(ORIGIN), await invite())), "GET", "/dashboard"));
+  const after = await read<Dashboard>(send(cookieOf(await link(await invite())), "GET", "/dashboard"));
   expect(after.heroes).toEqual(before.heroes);
 });
 
 test("넥슨 키는 암호화해 저장하고 응답과 DB, 로그 어디에도 원문이 없다", async () => {
   const logs: string[] = [];
   const spies = (["log", "warn", "error"] as const).map((level) => vi.spyOn(console, level).mockImplementation((...args) => void logs.push(args.join(" "))));
-  const cookie = cookieOf(await register(await createAuthenticator(ORIGIN), await invite()));
+  const cookie = cookieOf(await link(await invite()));
   const connected = await (await send(cookie, "POST", "/connection", { key: `  ${KEY_A}\n` })).text();
   reply = () => Response.json({ error: { name: "OPENAPI00005", message: KEY_A } }, { status: 400 });
   const rejected = await (await send(cookie, "POST", "/refresh", { kind: "events" })).text();
@@ -283,20 +235,18 @@ const start = async (key: string) => app.request("http://localhost/api/auth/key"
 const enter = (key: string) => send("", "POST", "/auth/key", { key });
 const outcomeOf = async (response: Response) => (await response.json()) as ConnectOutcome;
 
-test("넥슨 키만으로 처음 들어오고 코드 없이 기기를 등록한 뒤 패스키로 들어온다", async () => {
+test("내 PC에서는 넥슨 키만으로 처음 들어온다", async () => {
   const entered = await start(KEY_A);
   expect(await outcomeOf(entered.clone())).toEqual({ status: "connected" });
-  const cookie = cookieOf(entered);
-  const { heroes, connected, deviceRegistered } = await read<Dashboard>(send(cookie, "GET", "/dashboard"));
-  // 등록을 취소하면 안내할 수 있게 등록하지 않았다고 알린다
-  expect([heroes.length > 0, connected, deviceRegistered]).toEqual([true, true, false]);
+  const { heroes, connected } = await read<Dashboard>(send(cookieOf(entered), "GET", "/dashboard"));
+  expect([heroes.length > 0, connected]).toEqual([true, true]);
+});
 
-  const pc = await createAuthenticator(ORIGIN);
-  const options = await read<Parameters<Authenticator["create"]>[0]>(send(cookie, "POST", "/auth/register/options", {}));
-  expect((await send(cookie, "POST", "/auth/register", { response: await pc.create(options), name: "내 PC" })).status).toBe(204);
-  // 등록하면 새 세션으로 바뀌고 이전 세션은 끊긴다
-  expect(await status(cookie)).toBe(401);
-  expect(await read<Dashboard>(send(cookieOf(await login(pc)), "GET", "/dashboard"))).toMatchObject({ heroes, deviceRegistered: true });
+test("기록까지 모두 지우면 공개 주소에서는 시작 링크가 있어야 다시 시작한다", async () => {
+  await send(await owner(), "DELETE", "/connection", { records: true });
+  expect(await read(send("", "GET", "/auth/status"))).toEqual({ started: false, keyEntry: false });
+  expect(await outcomeOf(await enter(KEY_A))).toEqual({ status: "closed" });
+  await owner();
 });
 
 test("주인이 정해진 뒤에는 같은 넥슨 계정의 키만 받는다", async () => {
@@ -313,14 +263,6 @@ test("주인이 정해진 뒤에는 같은 넥슨 계정의 키만 받는다", a
   await send(cookieOf(back), "DELETE", "/connection", { records: false });
   expect(await outcomeOf(await enter(KEY_B))).toEqual({ status: "not_owner" });
   expect(await outcomeOf(await enter(KEY_A))).toEqual({ status: "connected" });
-});
-
-test("기록을 모두 지웠으면 등록한 기기로만 들어온다", async () => {
-  const pc = await createAuthenticator(ORIGIN);
-  const cookie = await owner(pc);
-  await send(cookie, "DELETE", "/connection", { records: true });
-  expect(await outcomeOf(await enter(KEY_B))).toEqual({ status: "not_owner" });
-  expect((await login(pc)).status).toBe(204);
 });
 
 test("거부된 키와 캐릭터가 없는 계정은 들어오지 못하고 주인도 되지 못한다", async () => {
@@ -344,23 +286,10 @@ test("로그인 전 키 확인은 10분에 10번까지만 넥슨에 묻는다", 
   expect(await outcomeOf(await enter(KEY_A))).toEqual({ status: "connected" });
 });
 
-test("다른 곳을 모두 로그아웃하고, 로그인 없이 코드도 없으면 등록할 수 없다", async () => {
+test("지금 기기만 남기고 다른 곳을 모두 로그아웃한다", async () => {
   const [lost, mine] = [cookieOf(await start(KEY_A)), cookieOf(await enter(KEY_A))];
   expect((await send(mine, "DELETE", "/sessions")).status).toBe(204);
   expect([await status(lost), await status(mine)]).toEqual([401, 200]);
-  expect((await send("", "POST", "/auth/register/options", {})).status).toBe(401);
-});
-
-test("공개 주소에서는 주인이 정해지기 전에 키로 들어올 수 없고, 시작 링크로 등록한 뒤 키를 연결한다", async () => {
-  expect(await outcomeOf(await enter(KEY_B))).toEqual({ status: "closed" });
-  expect(keys).toEqual([]);
-  const pc = await createAuthenticator(ORIGIN);
-  const cookie = cookieOf(await register(pc, await invite()));
-  // 기기만 등록하고 키를 연결하기 전에도 다른 사람이 끼어들 수 없다
-  expect(await outcomeOf(await enter(KEY_B))).toEqual({ status: "not_owner" });
-  expect((await connect(cookie, KEY_A)).outcome).toEqual({ status: "connected" });
-  expect(await read(send("", "GET", "/auth/status"))).toEqual({ registered: true, keyEntry: true });
-  expect(await outcomeOf(await enter(KEY_A))).toEqual({ status: "connected" });
 });
 
 test("로그인 전 요청과 전체 API의 횟수를 접속한 곳별로 따로 제한한다", async () => {
@@ -384,6 +313,7 @@ test("공개 주소의 암호화되지 않은 요청은 거부한다", async () 
 test("공개 주소는 시작 링크의 코드와 넥슨 키만으로 시작하고, 코드는 성공할 때 한 번만 쓴다", async () => {
   const code = await invite();
   const begin = (key: string, given?: string) => send("", "POST", "/auth/key", { key, code: given });
+  expect(await outcomeOf(await begin(KEY_A))).toEqual({ status: "closed" });
   expect(await outcomeOf(await begin(KEY_A, "AAAA-BBBB-CCCC"))).toEqual({ status: "closed" });
   expect(keys).toEqual([]);
   // 키를 잘못 넣어도 링크는 살아 있다
@@ -398,30 +328,16 @@ test("공개 주소는 시작 링크의 코드와 넥슨 키만으로 시작하�
   expect(await outcomeOf(await begin(KEY_B, await invite()))).toEqual({ status: "not_owner" });
 });
 
-test("등록 창을 여러 번 띄워도 확인을 마친 창의 등록이 거부되지 않는다", async () => {
-  const cookie = cookieOf(await start(KEY_A));
-  const pc = await createAuthenticator(ORIGIN);
-  const ask = () => read<Parameters<Authenticator["create"]>[0]>(send(cookie, "POST", "/auth/register/options", {}));
-  const [first] = [await ask(), await ask()];
-  expect((await send(cookie, "POST", "/auth/register", { response: await pc.create(first), name: "내 PC" })).status).toBe(204);
-});
-
-test("앱 안의 브라우저로 등록한 기기는 그 앱에서만 앱 서명으로 들어온다", async () => {
-  const signature = (letter: string) => `android:apk-key-hash:${letter.repeat(43)}`;
-  const cookie = cookieOf(await start(KEY_A));
-  const phone = await createAuthenticator(ORIGIN);
-  const options = await read<Parameters<Authenticator["create"]>[0]>(send(cookie, "POST", "/auth/register/options", {}));
-  const added = await send(cookie, "POST", "/auth/register", { response: await phone.create(options, { origin: signature("A") }), name: "휴대폰" });
-  expect(added.status).toBe(204);
-  expect((await login(phone, { origin: signature("A") })).status).toBe(204);
-  expect((await login(phone)).status).toBe(204);
-  for (const origin of [signature("B"), "android:apk-key-hash:짧음", "https://evil.example"]) expect((await login(phone, { origin })).status, origin).toBe(400);
-
-  // 일반 브라우저로 등록한 기기는 어떤 앱 서명도 받지 않는다
-  const pc = await createAuthenticator(ORIGIN);
-  const { code } = await read<DeviceCode>(send(cookieOf(added), "POST", "/devices/code"));
-  expect((await register(pc, code)).status).toBe(204);
-  expect((await login(pc, { origin: signature("A") })).status).toBe(400);
-  // 앱 서명이어도 다른 사이트용 패스키는 거부한다
-  expect((await login(phone, { origin: signature("A"), rpId: "evil.example" })).status).toBe(400);
+test("패스키로 로그인해 둔 기기는 옮긴 뒤에도 로그인이 이어진다", async () => {
+  const expires = now + 20 * DAY;
+  await store.db.batch([
+    store.db.prepare("INSERT INTO users (id) VALUES (?1)").bind(OWNER),
+    store.db.prepare("INSERT INTO credentials (id, user_id, public_key, counter, transports, name, created_at, used_at) VALUES ('p', ?1, '', 0, '[]', '안드로이드 휴대폰', 0, 0)").bind(OWNER),
+    store.db.prepare("INSERT INTO sessions (token_hash, user_id, expires_at, credential_id) VALUES (?1, ?2, ?3, 'p')").bind(await sha256("옛토큰"), OWNER, expires),
+  ]);
+  const sql = readFileSync(new URL("../migrations/0012_session_devices.sql", import.meta.url), "utf8").replace(/--.*$/gm, "");
+  await store.db.batch(sql.split(";").filter((part) => part.trim() && !part.includes("ALTER TABLE")).map((part) => store.db.prepare(part)));
+  expect((await store.db.prepare("SELECT count(*) AS n FROM credentials").first<{ n: number }>())!.n).toBe(0);
+  expect((await store.db.prepare("SELECT name, used_at, expires_at FROM sessions").all()).results)
+    .toEqual([{ name: "안드로이드 휴대폰", used_at: expires - 30 * DAY, expires_at: expires }]);
 });

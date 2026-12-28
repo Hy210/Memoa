@@ -29,7 +29,7 @@ test("길드 조회와 알림 등록, 중복 방지, 해제", async () => {
         "INSERT INTO heroes(connection_id,id,ocid,name,world,job,level,tracked,listed_at,listed) VALUES ('a','h','o','예시','루나','팬텀',200,1,0,1)",
       )
       .run();
-    const cookie = COOKIE + "=" + (await openSession(db, "owner", null, now));
+    const cookie = COOKIE + "=" + (await openSession(db, "owner", "내 PC", now));
     const endpoint = "https://fcm.googleapis.com/fcm/send/example";
     const pushes: Request[] = [];
     let calls = 0;

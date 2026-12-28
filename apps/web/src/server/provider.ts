@@ -59,10 +59,6 @@ export function serverProvider(): Provider {
         return result;
       },
       disconnect: async (records) => sync(await read<Snapshot>("DELETE", "/connection", { records })),
-      registerDevice: async () => {
-        await (await import("./auth")).registerDevice();
-        return sync(await read<Snapshot>("GET", "/dashboard"));
-      },
       signOut: async () => {
         await request("DELETE", "/session");
         looks.clear();

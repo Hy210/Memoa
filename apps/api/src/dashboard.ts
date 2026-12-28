@@ -31,9 +31,9 @@ function ledgerOf(income: readonly IncomeRow[], party: readonly PartyRow[]): Led
 }
 
 /** 저장된 기록 전체. 넥슨을 호출하지 않는다. */
-export async function readDashboard(db: D1Database, { connection, device, mock }: Session, now: number): Promise<Dashboard> {
+export async function readDashboard(db: D1Database, { connection }: Session, now: number): Promise<Dashboard> {
   const result: Dashboard = {
-    now, source: null, connected: false, deviceRegistered: mock || device !== null, heroes: [], tracked: [], weeks: {}, events: [], eventsAt: null, ledger: {},
+    now, source: null, connected: false, heroes: [], tracked: [], weeks: {}, events: [], eventsAt: null, ledger: {},
   };
   if (!connection) return result;
   const [heroes, cache, income, party, archive] = await db.batch<unknown>([

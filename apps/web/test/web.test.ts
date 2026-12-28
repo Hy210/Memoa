@@ -172,7 +172,7 @@ test("바뀐 부분만 온 응답은 다른 캐릭터와 지난 주 기록을 �
   const entry = (fetchedAt: number) => ({ fetchedAt, sales: [], party: {} });
   const week = (fetchedAt: number) => ({ fetchedAt, bosses: [], monthly: [], guild: [], quests: [], epic: [] });
   const shown: Snapshot = {
-    now: 10, source: "nexon", connected: true, deviceRegistered: true, heroes: [], tracked: ["a", "b"], events: [], eventsAt: 5,
+    now: 10, source: "nexon", connected: true, heroes: [], tracked: ["a", "b"], events: [], eventsAt: 5,
     weeks: { a: week(1), b: week(2) }, ledger: { "2026-12-10": { a: entry(1) }, "2026-12-17": { a: entry(2), b: entry(3) } },
   };
   const expired = mergePatch(shown,{ now: RECORD_TTL + 5 });

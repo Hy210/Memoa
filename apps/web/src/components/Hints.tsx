@@ -20,14 +20,6 @@ function Hint({ name, label, children }: HintProps) {
   );
 }
 
-/** 기기를 등록하지 않고 들어왔을 때 */
-export const DeviceHint = ({ onRegister }: { onRegister(): void }) => (
-  <Hint name="memoa.device-hint" label="기기 등록 안내">
-    <p>이 기기를 등록하지 않았습니다. 로그인은 30일 유지되고, 그 뒤에는 <b>넥슨 키를 다시 넣어야</b> 합니다.</p>
-    <button type="button" className="small refresh" onClick={onRegister}>지문·PIN 등록</button>
-  </Hint>
-);
-
 /** 휴대폰 브라우저로 열었을 때 */
 export function InstallHint() {
   const install = useInstall();

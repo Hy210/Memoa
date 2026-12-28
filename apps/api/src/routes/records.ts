@@ -6,7 +6,7 @@ import { purgeReports } from "../report";
 import { readDashboard, readRevenueWeek, saveParty, saveTracked } from "../dashboard";
 import { deviceCode, listDevices, removeDevice } from "../devices";
 import type { Runtime } from "../env";
-import { body, fail, type App, type Env } from "../http";
+import { body, fail, keepCookie, type App, type Env } from "../http";
 import { failureOf, guildRoutes } from "./guild";
 import { findPerson } from "../person";
 import { isNickname } from "@memoa/core";
@@ -14,7 +14,7 @@ import { lookOf } from "../look";
 import { sundayImage } from "../notice";
 import { assistantRoutes } from "../assistant";
 import { planAll, refresh } from "../refresh";
-import { closeOthers, COOKIE, sessionOf } from "../session";
+import { closeOthers, COOKIE, renewSession, sessionOf } from "../session";
 
 function targetOf({ kind, id }: Record<string, unknown>): RefreshTarget | null {
   if (kind === "roster" || kind === "events") return { kind };
@@ -26,6 +26,8 @@ export function recordRoutes(app: App, runtime: Runtime) {
   app.use(async (c, next) => {
     const session = await sessionOf(c.env.DB, getCookie(c, COOKIE), runtime.now());
     if (!session) return fail(c, "unauthorized");
+    // 계속 쓰는 동안에는 로그인이 끝나지 않는다
+    if (await renewSession(c.env.DB, session, runtime.now())) keepCookie(c, getCookie(c, COOKIE)!);
     c.set("session", session);
     await next();
   });
@@ -37,10 +39,10 @@ export function recordRoutes(app: App, runtime: Runtime) {
     return readDashboard(c.env.DB, session ?? c.var.session, runtime.now());
   }
 
-  app.get("/devices", async (c) => c.json<Device[]>(await listDevices(c.env.DB, c.var.session.user, c.var.session.device)));
+  app.get("/devices", async (c) => c.json<Device[]>(await listDevices(c.env.DB, c.var.session, runtime.now())));
 
   app.post("/devices/code", async (c) => {
-    // 모의 계정으로 들어온 세션은 기기를 등록할 수 없다
+    // 모의 계정은 내 PC에서만 쓰므로 다른 기기를 추가할 수 없다
     if (c.var.session.mock) return fail(c, "forbidden");
     return c.json<DeviceCode>(await deviceCode(c.env.DB, c.var.session.user, runtime.now()));
   });

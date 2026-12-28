@@ -47,10 +47,12 @@ export interface Connection {
 }
 
 export interface Session {
+  /** 쿠키 값의 해시. 기기 목록에서 이 로그인을 가리킨다 */
+  id: string;
   user: string;
   mock: boolean;
-  /** 이 세션을 연 패스키. 모의 계정이거나 넥슨 키로 들어왔으면 null */
-  device: string | null;
+  /** 기한을 마지막으로 늘린 때 */
+  usedAt: number;
   /** 아직 넥슨을 연결하지 않았으면 null */
   connection: Connection | null;
 }

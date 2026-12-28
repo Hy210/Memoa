@@ -1,4 +1,4 @@
-// 기기 등록 링크를 만든다. 공개 주소에 처음 들어갈 때나, 키로도 기기로도 들어올 수 없을 때 쓴다.
+// 시작 링크를 만든다. 공개 주소에 처음 들어갈 때나, 넥슨 키로 들어올 수 없을 때 쓴다.
 // npm run invite                              로컬
 // npm run invite -- https://memoa.x.workers.dev  배포한 주소
 import { cleanCode, newCode, OWNER, sha256 } from "../src/code.ts";

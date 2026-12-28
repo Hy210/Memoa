@@ -33,7 +33,7 @@ test("캐릭터 그림은 한국 날짜로 하루 한 번만 받고 실패하면
         return picture();
       },
     };
-    const cookie = `${COOKIE}=${await openSession(db, "owner", null, now)}`;
+    const cookie = `${COOKIE}=${await openSession(db, "owner", "내 PC", now)}`;
     const get = (id: string) => createApp(runtime).request(`https://example.com/api/heroes/${id}/look`, { headers: { cookie } }, env);
     const bytes = async () => new Uint8Array(await (await get("h")).arrayBuffer());
 

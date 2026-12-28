@@ -16,7 +16,7 @@ test("도우미는 로그인 사용자의 정해진 조건 표현만 분류하�
     const tokens: string[] = [];
     for (const uid of ["one", "two", "mock-x"]) {
       await db.prepare("INSERT INTO users(id) VALUES(?)").bind(uid).run();
-      tokens.push(await openSession(db, uid, null, time));
+      tokens.push(await openSession(db, uid, "내 PC", time));
     }
     let calls = 0;
     const env: Bindings = {
@@ -80,7 +80,7 @@ test("규칙이 못 읽은 질문은 로그인 사용자만 AI로 해석하고 �
     const tokens: string[] = [];
     for (const uid of ["one", "mock-x"]) {
       await db.prepare("INSERT INTO users(id) VALUES(?)").bind(uid).run();
-      tokens.push(await openSession(db, uid, null, time));
+      tokens.push(await openSession(db, uid, "내 PC", time));
     }
     let content = "";
     const sent: string[] = [];
@@ -152,7 +152,7 @@ test("토큰이 있으면 계정 전체 사용량을 쓰고, 실패하면 앱이
     };
     const app = createApp({ now: () => time, transport, mock: no, sleep: no });
     await db.prepare("INSERT INTO users(id) VALUES('one')").run();
-    const token = await openSession(db, "one", null, time);
+    const token = await openSession(db, "one", "내 PC", time);
     const day = Math.floor(time / 86400000);
     await db.prepare("INSERT INTO assistant_usage(user_id,day,calls,neurons) VALUES('one',?,3,40)").bind(day).run();
     const env: Bindings = { DB: db, AI: { run: no }, CF_ANALYTICS_TOKEN: "synthetic", CF_ACCOUNT_ID: "account" };
@@ -204,7 +204,7 @@ test("도구 선택은 질문과 직전 칸만 AI로 보내고 형식이 다르�
     const tokens: string[] = [];
     for (const uid of ["one", "mock-x"]) {
       await db.prepare("INSERT INTO users(id) VALUES(?)").bind(uid).run();
-      tokens.push(await openSession(db, uid, null, time));
+      tokens.push(await openSession(db, uid, "내 PC", time));
     }
     const sent: string[] = [];
     const env: Bindings = {

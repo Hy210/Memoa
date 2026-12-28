@@ -41,8 +41,6 @@ export interface Dashboard {
   source: "nexon" | "mock" | null;
   /** 지금 새로 조회할 수 있는지. 키만 지우고 기록을 남겼으면 false */
   connected: boolean;
-  /** 지금 기기를 등록해 두었는지. 아니면 세션이 끝났을 때 넥슨 키가 다시 필요하다. 모의 계정은 항상 true */
-  deviceRegistered: boolean;
   /** 보유 캐릭터 전체. 레벨 내림차순. id는 서버가 만든 내부 ID이고 ocid는 보내지 않는다. */
   heroes: Hero[];
   tracked: string[];
@@ -125,18 +123,18 @@ export interface PartyChange {
   size: number;
 }
 
+/** 로그인되어 있는 기기 */
 export interface Device {
   id: string;
   name: string;
-  createdAt: number;
   usedAt: number;
   /** 지금 쓰는 기기인지 */
   current: boolean;
 }
 
 export interface EntryStatus {
-  /** 등록된 기기가 하나라도 있는지. 없으면 넥슨 키 입력부터 안내한다 */
-  registered: boolean;
+  /** 주인이 정해졌는지. 그 뒤에는 링크만으로 들어온다 */
+  started: boolean;
   /** 넥슨 키로 들어올 수 있는지. 공개 주소에서는 주인이 정해진 뒤에만 연다 */
   keyEntry: boolean;
 }
@@ -150,10 +148,8 @@ export type ErrorCode =
   | "unauthorized"
   /** 같은 곳에서 너무 자주 요청했다 */
   | "too_many"
-  /** 등록 코드가 틀렸거나 만료됐다 */
+  /** QR이나 링크의 코드가 틀렸거나 만료됐다 */
   | "invalid_code"
-  /** 패스키 응답을 확인하지 못했거나 등록되지 않은 기기다 */
-  | "passkey"
   | "forbidden" | "not_found" | "bad_request" | "unavailable" | "internal";
 /** 넥슨에서 조회하지 못한 이유 */
 export interface NexonFailure {
