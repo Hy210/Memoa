@@ -38,7 +38,7 @@
 .settings .row strong { font-weight: 500; }
 .settings .row small { display: block; color: var(--sub); }
 .settings .row .small { flex: none; min-width: 92px; min-height: 40px; }
-.settings .here { margin-left: 8px; color: var(--mint); font-size: .8125rem; }
+.settings .here { color: var(--mint); font-size: .8125rem; }
 .settings .danger { background: #4a2430; color: #ffc2c9; }
 .settings .danger:hover { background: #5f2d3c; }
 .settings .alert-hero { display: flex; flex-direction: row; gap: 8px; height: auto; margin: 4px 20px 12px; }

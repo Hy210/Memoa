@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   accountEpic, activeEvents, boardTotals, countdown, eventTitle, formatDay, formatWeek, groupEvents, guildOf, guildTotals, InvalidResponseError, isSunday, keepPast, maxParty, noticeImage, parseEvents, parseHeroes,
-  parseSchedule, pendingOf, priceOf, progressOf, recordSales, revenueOf, SALE_LIMIT, salesOf, settle, setParty, weekOf, weeksOf, weekState, withCommas,
+  parseSchedule, pendingOf, priceOf, progressOf, recordSales, revenueOf, SALE_LIMIT, salesOf, settle, setParty, sinceUse, weekOf, weeksOf, weekState, withCommas,
   type Done, type TaskItem, type Weekly,
 } from "../src/index";
 import fixtures from "./fixtures/schedules.json";
@@ -276,4 +276,10 @@ test("공지 본문에서 넥슨 주소의 첫 그림만 고른다", () => {
   expect(image('<img src="https://nexon.com.example.com/a.png"><img src="http://lwi.nexon.com/a.png"><img src="/a.png">')).toBeNull();
   expect(image("글자만 있는 공지")).toBeNull();
   expect(() => noticeImage({})).toThrow(InvalidResponseError);
+});
+
+test("마지막 사용은 한 시간 단위까지만 나눈다", () => {
+  const HOUR = 3_600_000;
+  const cases: [number, string][] = [[-5, "1시간 이내"], [HOUR - 1, "1시간 이내"], [HOUR, "1시간 전"], [24 * HOUR - 1, "23시간 전"], [24 * HOUR, "1일 전"], [29.5 * 24 * HOUR, "29일 전"]];
+  for (const [passed, text] of cases) expect(sinceUse(0, passed)).toBe(text);
 });

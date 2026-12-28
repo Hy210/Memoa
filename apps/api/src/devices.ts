@@ -4,13 +4,18 @@ import type { Session } from "./env";
 
 const DEVICE_CODE = 10 * 60_000;
 
-/** 설정의 기기 목록에 보일 이름 */
-export function guessDevice(agent: string): string {
-  if (/iPhone/.test(agent)) return "아이폰";
-  if (/iPad/.test(agent)) return "아이패드";
-  if (/Android/.test(agent)) return "안드로이드 휴대폰";
-  if (/Windows/.test(agent)) return "Windows PC";
-  return /Mac OS/.test(agent) ? "Mac" : "내 기기";
+/** 앞에 있는 것부터 확인한다. 다른 브라우저도 크롬이나 사파리라고 함께 적어 보낸다 */
+const SYSTEMS: [RegExp, string][] = [[/iPhone/, "아이폰"], [/iPad/, "아이패드"], [/Android/, "안드로이드"], [/Windows/, "Windows"], [/Mac OS/, "Mac"], [/Linux/, "리눅스"]];
+const BROWSERS: [RegExp, string][] = [
+  [/KAKAOTALK/, "카카오톡"], [/NAVER\(/, "네이버"], [/SamsungBrowser/, "삼성 인터넷"], [/Whale/, "웨일"], [/Edg(e|A|iOS)?\//, "엣지"], [/OPR\//, "오페라"],
+  [/Firefox|FxiOS/, "파이어폭스"], [/Chrome|CriOS/, "크롬"], [/Safari/, "사파리"],
+];
+
+/** 설정의 기기 목록에 보일 이름. 어떤 기기인지 모르면 null */
+export function guessDevice(agent = ""): string | null {
+  const find = (list: [RegExp, string][]) => list.find(([pattern]) => pattern.test(agent))?.[1];
+  const system = find(SYSTEMS);
+  return system ? [system, find(BROWSERS)].filter(Boolean).join(" · ") : null;
 }
 
 /** 코드가 유효하면 그 주인. 코드는 그대로 둔다 */

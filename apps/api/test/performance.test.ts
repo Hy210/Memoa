@@ -9,7 +9,7 @@ test("20캐릭터, 52주차의 대시보드 응답 크기와 상세 조회 범�
     const { db } = store;
     const now = Date.parse("2026-12-23T10:00:00+09:00");
     const connection = { id: "a", mock: "a", credential: null };
-    const session = { id: "s", connection, user: "mock-a", mock: true, usedAt: now };
+    const session = { id: "s", name: "내 기기", connection, user: "mock-a", mock: true, usedAt: now };
     const weeks = Array.from({ length: 52 }, (_, i) => weekOf(now - i * 7 * 86400000));
     const sales = Array.from({ length: 10 }, (_, i) => ({ name: "합성 보스 " + i, price: 12345678 }));
     await db.batch([

@@ -141,6 +141,7 @@ export function App({ provider, initial, onSignedOut }: Props) {
       {showSettings && (
         <Suspense>
           <Settings
+            now={now}
             source={source}
             connected={connected}
             heroes={heroes}

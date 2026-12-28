@@ -1,5 +1,5 @@
 import type { ConnectOutcome, Dashboard, Device, DeviceCode } from "@memoa/contracts";
-import { formatKst, type Hero } from "@memoa/core";
+import { formatKst, sinceUse, type Hero } from "@memoa/core";
 import { useEffect, useState, type ReactNode } from "react";
 import { renderSVG } from "uqr";
 import { useModal } from "../dialog";
@@ -96,7 +96,7 @@ function Invite({ issued, attempt }: { issued: DeviceCode } & Pick<Work, "attemp
   );
 }
 
-function Devices({ busy, confirming, attempt, confirm }: Work) {
+function Devices({ now, busy, confirming, attempt, confirm }: { now: number } & Work) {
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [issued, setIssued] = useState<DeviceCode | null>(null);
   const load = async () => setDevices(await loadDevices());
@@ -112,8 +112,8 @@ function Devices({ busy, confirming, attempt, confirm }: Work) {
       {devices?.map((device) => (
         <Row
           key={device.id}
-          title={<>{device.name}{device.current && <span className="here">지금 이 기기</span>}</>}
-          note={`마지막 사용 ${formatKst(device.usedAt)}`}
+          title={device.name}
+          note={device.current ? <span className="here">지금 이 기기</span> : `마지막 사용 ${sinceUse(device.usedAt, now)}`}
         >
           {!device.current && (
             <button type="button" className="small" disabled={busy} onClick={() => remove(device)}>{confirming === device.id ? "정말 로그아웃" : "로그아웃"}</button>
@@ -156,6 +156,7 @@ const SignOut = ({ mock, onSignOut }: { mock: boolean; onSignOut(): void }) => (
 );
 
 interface Props extends ConnectionProps {
+  now: number;
   /** 관리 중인 캐릭터 */
   heroes: Hero[];
   guild: GuildService | undefined;
@@ -163,7 +164,7 @@ interface Props extends ConnectionProps {
   onSignOut(): void;
 }
 
-export default function Settings({ heroes, guild, onClose, onSignOut, ...connection }: Props) {
+export default function Settings({ now, heroes, guild, onClose, onSignOut, ...connection }: Props) {
   const dialog = useModal();
   const { source, onExpired } = connection;
   const mock = source === "mock";
@@ -204,7 +205,7 @@ export default function Settings({ heroes, guild, onClose, onSignOut, ...connect
       {/* 다른 줄을 열면 한 번 더 눌러야 하는 버튼을 처음으로 되돌린다 */}
       <div className="folds" onClick={(event) => { if ((event.target as Element).closest("summary")) setConfirming(null); }}>
         {source === "nexon" && <FlagAlert heroes={heroes} service={guild} onExpired={onExpired} />}
-        {!mock && <Devices {...work} />}
+        {!mock && <Devices now={now} {...work} />}
         <Connection {...connection} />
         <Install />
         <hr />

@@ -1094,8 +1094,8 @@ test("도우미 대화, 수동 설정, AI 없이도 조건 선택", async ({ pag
 
 test("설정은 이름과 상태만 보여 주고 누르면 하나씩 펼치며 삭제는 한 번 더 확인한다", async ({ page }, info) => {
   let devices = [
-    { id: "a", name: "Windows PC", usedAt: now, current: true },
-    { id: "b", name: "안드로이드 휴대폰", usedAt: now - 86_400_000, current: false },
+    { id: "a", name: "Windows · 크롬", usedAt: now, current: true },
+    { id: "b", name: "안드로이드 · 삼성 인터넷", usedAt: now - 86_400_000, current: false },
   ];
   const deleted = [];
   await page.route("**/api/devices", (route) => route.fulfill({ json: devices }));
@@ -1132,7 +1132,8 @@ test("설정은 이름과 상태만 보여 주고 누르면 하나씩 펼치며 
   await fold("로그인된 기기");
   await expect(settings.getByText("지금 이 기기")).toBeVisible();
   await settings.screenshot({ path: info.outputPath("devices.png") });
-  const phone = settings.locator(".row", { hasText: "안드로이드 휴대폰" });
+  const phone = settings.locator(".row", { hasText: "안드로이드 · 삼성 인터넷" });
+  await expect(phone).toContainText(/마지막 사용 \d+일 전/);
   await phone.getByRole("button", { name: "로그아웃", exact: true }).click();
   await phone.getByRole("button", { name: "정말 로그아웃" }).click();
   await expect(phone).toHaveCount(0);

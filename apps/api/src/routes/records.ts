@@ -4,7 +4,7 @@ import { getCookie } from "hono/cookie";
 import { connect, disconnect, keyOf } from "../connection";
 import { purgeReports } from "../report";
 import { readDashboard, readRevenueWeek, saveParty, saveTracked } from "../dashboard";
-import { deviceCode, listDevices, removeDevice } from "../devices";
+import { deviceCode, guessDevice, listDevices, removeDevice } from "../devices";
 import type { Runtime } from "../env";
 import { body, fail, keepCookie, type App, type Env } from "../http";
 import { failureOf, guildRoutes } from "./guild";
@@ -27,7 +27,7 @@ export function recordRoutes(app: App, runtime: Runtime) {
     const session = await sessionOf(c.env.DB, getCookie(c, COOKIE), runtime.now());
     if (!session) return fail(c, "unauthorized");
     // 계속 쓰는 동안에는 로그인이 끝나지 않는다
-    if (await renewSession(c.env.DB, session, runtime.now())) keepCookie(c, getCookie(c, COOKIE)!);
+    if (await renewSession(c.env.DB, session, guessDevice(c.req.header("User-Agent")), runtime.now())) keepCookie(c, getCookie(c, COOKIE)!);
     c.set("session", session);
     await next();
   });

@@ -14,18 +14,19 @@ export async function sessionOf(db: D1Database, token: string | undefined, now: 
   if (!token) return null;
   const hash = await sha256(token);
   const row = await db.prepare(
-    `SELECT s.user_id, s.used_at, c.id, c.mock, c.credential
+    `SELECT s.user_id, s.name, s.used_at, c.id, c.mock, c.credential
      FROM sessions s LEFT JOIN connections c ON c.user_id = s.user_id WHERE s.token_hash = ?1 AND s.expires_at > ?2`,
-  ).bind(hash, now).first<Omit<Connection, "id"> & { user_id: string; used_at: number; id: string | null }>();
+  ).bind(hash, now).first<Omit<Connection, "id"> & { user_id: string; name: string; used_at: number; id: string | null }>();
   if (!row) return null;
-  const { user_id: user, used_at: usedAt, id, mock, credential } = row;
-  return { id: hash, user, usedAt, mock: user.startsWith(MOCK_PREFIX), connection: id === null ? null : { id, mock, credential } };
+  const { user_id: user, name, used_at: usedAt, id, mock, credential } = row;
+  return { id: hash, user, name, usedAt, mock: user.startsWith(MOCK_PREFIX), connection: id === null ? null : { id, mock, credential } };
 }
 
-/** 기한을 지금부터 다시 센다. 방금 늘렸으면 false */
-export async function renewSession(db: D1Database, { id, usedAt }: Session, now: number): Promise<boolean> {
-  if (now - usedAt < RENEW_EVERY) return false;
-  await db.prepare("UPDATE sessions SET used_at = ?2, expires_at = ?3 WHERE token_hash = ?1").bind(id, now, now + SESSION_SECONDS * 1000).run();
+/** 기한을 지금부터 다시 세고 기기 이름을 맞춘다. 방금 늘렸고 이름도 같으면 false. device는 모르면 null */
+export async function renewSession(db: D1Database, { id, name, usedAt }: Session, device: string | null, now: number): Promise<boolean> {
+  const next = device ?? name;
+  if (now - usedAt < RENEW_EVERY && next === name) return false;
+  await db.prepare("UPDATE sessions SET used_at = ?2, expires_at = ?3, name = ?4 WHERE token_hash = ?1").bind(id, now, now + SESSION_SECONDS * 1000, next).run();
   return true;
 }
 

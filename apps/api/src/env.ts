@@ -51,6 +51,8 @@ export interface Session {
   id: string;
   user: string;
   mock: boolean;
+  /** 기기 목록에 보이는 이름 */
+  name: string;
   /** 기한을 마지막으로 늘린 때 */
   usedAt: number;
   /** 아직 넥슨을 연결하지 않았으면 null */

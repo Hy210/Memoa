@@ -44,6 +44,6 @@ export const keepCookie = (c: Context<Env>, token: string) => setCookie(c, COOKI
 /** 이전 세션을 끊고 새 세션을 연다. */
 export async function enter(c: Context<Env>, runtime: Runtime, user: string) {
   await closeSession(c.env.DB, getCookie(c, COOKIE));
-  keepCookie(c, await openSession(c.env.DB, user, guessDevice(c.req.header("User-Agent") ?? ""), runtime.now()));
+  keepCookie(c, await openSession(c.env.DB, user, guessDevice(c.req.header("User-Agent")) ?? "내 기기", runtime.now()));
   return c.body(null, 204);
 }

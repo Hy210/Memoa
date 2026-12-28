@@ -32,3 +32,10 @@ export function formatDay(at: number, end = false): string {
   const date = new Date(at + KST - (end ? 1 : 0));
   return `${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일 (${"일월화수목금토"[date.getUTCDay()]})`;
 }
+
+/** 서버가 한 시간에 한 번만 기록하는 마지막 사용 시각. 한 시간보다 잘게 나누지 않는다. */
+export function sinceUse(at: number, now: number): string {
+  const hours = Math.floor((now - at) / 3_600_000);
+  if (hours < 1) return "1시간 이내";
+  return hours < 24 ? `${hours}시간 전` : `${Math.floor(hours / 24)}일 전`;
+}

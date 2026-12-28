@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import type { ConnectOutcome, ConnectResult, Dashboard, Device, DeviceCode, RefreshResult } from "@memoa/contracts";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { createApp } from "../src/app";
+import { guessDevice } from "../src/devices";
 import { cleanCode, newCode, OWNER, sha256 } from "../src/code";
 import { mockTransport } from "../src/mock";
 import { seal, unseal } from "../src/vault";
@@ -39,8 +40,8 @@ beforeEach(async () => {
   now = Date.parse("2026-12-22T13:00:00+09:00");
 });
 
-const WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)";
-const ANDROID = "Mozilla/5.0 (Linux; Android 16)";
+const WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
+const ANDROID = "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/29.0 Chrome/136.0.0.0 Mobile Safari/537.36";
 const DAY = 86_400_000;
 const send = async (cookie: string, method: string, path: string, body?: unknown, agent = WINDOWS) =>
   app.request(`${ORIGIN}/api${path}`, {
@@ -110,10 +111,10 @@ test("QR로 추가한 기기는 같은 기록을 보고, 목록에서 로그아�
 
   const { heroes } = await read<Dashboard>(send(onPc, "GET", "/dashboard"));
   await send(onPc, "PUT", "/tracked", { ids: [heroes[0]!.id] });
-  expect((await read<Dashboard>(send(onPhone, "GET", "/dashboard"))).tracked).toEqual([heroes[0]!.id]);
+  expect((await read<Dashboard>(send(onPhone, "GET", "/dashboard", undefined, ANDROID))).tracked).toEqual([heroes[0]!.id]);
 
   const devices = await read<Device[]>(send(onPc, "GET", "/devices"));
-  expect(devices.map((d) => [d.name, d.current]).sort()).toEqual([["Windows PC", true], ["안드로이드 휴대폰", false]]);
+  expect(devices.map((d) => [d.name, d.current]).sort()).toEqual([["Windows · 크롬", true], ["안드로이드 · 삼성 인터넷", false]]);
   // 목록의 값으로는 로그인할 수 없다
   expect(JSON.stringify(devices)).not.toContain(onPhone.split("=")[1]);
   const phone = devices.find((d) => !d.current)!;
@@ -340,4 +341,36 @@ test("패스키로 로그인해 둔 기기는 옮긴 뒤에도 로그인이 이�
   expect((await store.db.prepare("SELECT count(*) AS n FROM credentials").first<{ n: number }>())!.n).toBe(0);
   expect((await store.db.prepare("SELECT name, used_at, expires_at FROM sessions").all()).results)
     .toEqual([{ name: "안드로이드 휴대폰", used_at: expires - 30 * DAY, expires_at: expires }]);
+});
+
+test("브라우저 정보에서 기기와 브라우저 이름을 읽는다", () => {
+  const chrome = "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
+  const ios = "AppleWebKit/605.1.15 (KHTML, like Gecko)";
+  const cases: [string | undefined, string | null][] = [
+    [WINDOWS, "Windows · 크롬"],
+    [`Mozilla/5.0 (Windows NT 10.0; Win64; x64) ${chrome} Edg/143.0.0.0`, "Windows · 엣지"],
+    [`Mozilla/5.0 (Windows NT 10.0; Win64; x64) ${chrome} Whale/4.33.0`, "Windows · 웨일"],
+    ["Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:145.0) Gecko/20100101 Firefox/145.0", "Windows · 파이어폭스"],
+    [ANDROID, "안드로이드 · 삼성 인터넷"],
+    [`Mozilla/5.0 (Linux; Android 16; K) ${chrome}`, "안드로이드 · 크롬"],
+    [`Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) ${ios} Version/26.0 Mobile/15E148 Safari/604.1`, "아이폰 · 사파리"],
+    [`Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) ${ios} CriOS/143.0 Mobile/15E148 Safari/604.1`, "아이폰 · 크롬"],
+    [`Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ${ios} Version/26.0 Safari/605.1.15`, "Mac · 사파리"],
+    ["Mozilla/5.0 (Windows NT 10.0)", "Windows"],
+    ["curl/8.0", null],
+    [undefined, null],
+  ];
+  for (const [agent, name] of cases) expect(guessDevice(agent), agent).toBe(name);
+});
+
+test("이름 없이 남은 로그인은 그 기기로 다시 열면 이름이 채워진다", async () => {
+  const cookie = await owner();
+  const names = async () => (await store.db.prepare("SELECT name FROM sessions").all<{ name: string }>()).results.map((row) => row.name);
+  await store.db.prepare("UPDATE sessions SET name = '내 기기'").run();
+  // 어떤 기기인지 모르면 그대로 둔다
+  await send(cookie, "GET", "/dashboard", undefined, "curl/8.0");
+  expect(await names()).toEqual(["내 기기"]);
+  await send(cookie, "GET", "/dashboard");
+  expect(await names()).toEqual(["Windows · 크롬"]);
+  expect(await status(cookie)).toBe(200);
 });
